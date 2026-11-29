@@ -62,6 +62,7 @@
   /* ---------- التسجيل في الخادم ---------- */
   function ensure(ask) {
     var id = identity(); LAST_ERR = '';
+    function fail(m) { LAST_ERR = m; return 'err'; }
     if (!id) return Promise.resolve('noid');
     if (!pushOk()) return Promise.resolve('unsupported');
     var perm = Notification.permission, p = Promise.resolve(perm);
@@ -69,21 +70,21 @@
     return p.then(function (perm2) {
       if (perm2 !== 'granted') return perm2 === 'denied' ? 'denied' : 'need';
       return getReg().then(function (reg) {
-        if (!reg) return 'noreg';
+        if (!reg) return fail('لم يُسجَّل ملف التطبيق (sw.js). تأكدي أنه مرفوع بنفس مكان index.html في GitHub، ثم أغلقي التطبيق تمامًا وافتحيه من جديد.');
         return reg.pushManager.getSubscription().then(function (sub) {
           if (sub) return sub;
           return api('vapid').then(function (v) {
-            if (!v || !v.ok) throw new Error('vapid');
+            if (!v || !v.ok || !v.pub) throw new Error('مفتاح التنبيهات: ' + ((v && v.error) || 'لا يوجد رد من الخادم — تأكدي من نشر آخر إصدار من الكود بنفس الرابط'));
             return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToU8(v.pub) });
           });
         }).then(function (sub) {
           return api('pushSub', Object.assign({ sub: sub.toJSON(), off: getOff() }, id)).then(function (r) {
-            if (!r || !r.ok) { LAST_ERR = (r && r.error) || ''; return 'err'; }
+            if (!r || !r.ok) return fail('رفض الخادم التسجيل: ' + ((r && r.error) || 'بدون سبب') + (r && /غير معروف|Unknown/i.test(r.error || '') ? ' — غالبًا الكود المنشور قديم، انشري إصدارًا جديدًا.' : ''));
             return Promise.all([idbPut('api', API), idbPut('home', CFG.home), idbPut('since', r.since || Date.now())]).then(function () { lsSet('mqPushEp', sub.endpoint); return 'ok'; });
           });
         });
       });
-    }).catch(function () { return 'err'; });
+    }).catch(function (e) { return fail((e && e.message) ? e.message : 'تعذّر الاتصال بالخادم'); });
   }
 
   /* ---------- الواجهة ---------- */
@@ -163,7 +164,8 @@
       BUSY = false; ui.style.opacity = '';
       if (r === 'ok') { STATE = 'on'; paint(); settings(); }
       else if (r === 'denied' || r === 'need') ok('لم يُسمح بالإشعارات', ['فعّليها من إعدادات الجوال أو المتصفح ثم أعيدي المحاولة.']);
-      else ok('تعذّر التفعيل', [LAST_ERR || 'تأكدي من نشر آخر إصدار من الكود (Apps Script) وتشغيل installPushTriggers، ثم أعيدي المحاولة.', 'وإن ظهرت رسالة عن كلمة المرور، سجّلي الخروج ثم الدخول من جديد.']);
+      else if (r === 'unsupported') help();
+      else ok('تعذّر التفعيل', [LAST_ERR || 'حدث خطأ غير معروف.', 'إن كان السبب كلمة المرور فسجّلي الخروج ثم الدخول من جديد.']);
     });
   }
   function mountUI() {   // الجرس في الشريط العلوي، قبل زر «خروج»

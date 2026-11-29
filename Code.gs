@@ -5072,6 +5072,7 @@ function sendPush_(endpoint, cache) {   // إشعار بلا حمولة: الـ 
   catch (e) { return 0; }
 }
 
+let PUSH_LAST_ERR_ = '';   // آخر سبب فشل في الإرسال (يظهر في رسالة «تجربة إشعار»)
 const PUSH_KEEP_MS_ = 72 * 3600000, PUSH_MAX_DEV_ = 3;   // الإشعار يبقى متاحًا للجهاز 72 ساعة · أقصى عدد أجهزة لكل مستخدمة
 
 function pushH_(s) { return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s))).slice(0, 14).replace(/=/g, ''); }
@@ -5097,6 +5098,7 @@ function pushTokensFromTargets_(targets) {   // من صيغة استهداف ا�
 /* يسجّل الإشعار أولاً (لأن الجوال يستدعي pushFetch فور وصول التنبيه) ثم يرسل التنبيه لكل الأجهزة المعنية دفعة واحدة */
 function pushNotify_(tokens, title, body, cat) {
   try {
+    PUSH_LAST_ERR_ = '';
     tokens = (tokens || []).filter(Boolean);
     if (!tokens.length) return 0;
     const P = PropertiesService.getScriptProperties(), now = Date.now();
@@ -5111,7 +5113,7 @@ function pushNotify_(tokens, title, body, cat) {
         if (String(s.k).split('|').some(function (t) { return want[t]; })) eps.push(s.e);
       });
     });
-    if (!eps.length) return 0;
+    if (!eps.length) { PUSH_LAST_ERR_ = 'لا يوجد جهاز مسجّل لهذا الإشعار (فعّلي الإشعارات من الجرس أولًا).'; return 0; }
     const cache = {}, reqs = [], used = [];
     eps.forEach(function (e) {
       const auth = vapidAuth_(e, cache); if (!auth) return;
@@ -5122,11 +5124,13 @@ function pushNotify_(tokens, title, body, cat) {
     let okN = 0; const dead = {};
     UrlFetchApp.fetchAll(reqs).forEach(function (r, i) {
       const c = r.getResponseCode();
-      if (c >= 200 && c < 300) okN++; else if (c === 404 || c === 410) dead[used[i]] = 1;
+      if (c >= 200 && c < 300) okN++;
+      else if (c === 404 || c === 410) { dead[used[i]] = 1; PUSH_LAST_ERR_ = 'اشتراك الجهاز منتهٍ، فعّلي الإشعارات من جديد.'; }
+      else PUSH_LAST_ERR_ = 'ردّت خدمة الإشعارات برمز ' + c + ': ' + String(r.getContentText() || '').slice(0, 120);
     });
     if (Object.keys(dead).length) pushDrop_(dead);
     return okN;
-  } catch (e) { Logger.log('pushNotify_: ' + e.message); return 0; }
+  } catch (e) { Logger.log('pushNotify_: ' + e.message); PUSH_LAST_ERR_ = 'خطأ في الخادم: ' + e.message + ' — شغّلي installPushTriggers من المحرر ووافقي على الصلاحيات، ثم انشري إصدارًا جديدًا.'; return 0; }
 }
 function pushDrop_(set) {   // يحذف الأجهزة المنتهية أو المُوقَفة من كل المستخدمات
   const lock = LockService.getScriptLock();
@@ -5220,7 +5224,7 @@ function pushTest_(p) {
   const e = String(p.endpoint || '');
   if (!e) return { ok: false, error: 'لا يوجد جهاز مفعّل' };
   const n = pushNotify_([pushDev_(e)], 'تنبيه تجريبي ✓', 'الإشعارات تعمل على هذا الجهاز.');
-  return n ? { ok: true, sent: n } : { ok: false, error: 'تعذّر الإرسال. تأكدي من تشغيل installPushTriggers ومنح الصلاحيات ثم نشر إصدار جديد.' };
+  return n ? { ok: true, sent: n } : { ok: false, error: PUSH_LAST_ERR_ || 'تعذّر الإرسال.' };
 }
 
 /* تذكير يومي (الساعة 9 صباحاً): المراكز التي عندها إشعارات استلام/تسليم أو تقارير زيارة بانتظار توقيعها */
