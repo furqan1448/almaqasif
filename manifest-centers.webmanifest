@@ -1,0 +1,27 @@
+{
+  "name": "المقاصف - المراكز",
+  "short_name": "المقاصف",
+  "description": "نظام وحدة المقاصف - جمعية فرقان لتحفيظ القرآن الكريم",
+  "lang": "ar",
+  "dir": "rtl",
+  "id": "./marakez.html",
+  "start_url": "./marakez.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#8f1d2c",
+  "theme_color": "#8f1d2c",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

@@ -395,6 +395,7 @@ function recordAnnouncement_(p) {
     'منبثق': p.popup ? 'نعم' : ''
   });
   invalidateCache_('الإعلانات الهامة');
+  pushNotify_(pushTokensFromTargets_(targets), p.popup ? 'إشعار هام من الإدارة' : 'إعلان جديد من الإدارة', p.text);
   return { ok: true, id: id };
 }
 
@@ -630,6 +631,7 @@ function recordMeetingMinutes_(p) {
     'اليوم': now.day, 'التاريخ': now.date, 'الوقت': now.time
   });
   invalidateCache_('محاضر الاجتماعات');
+  pushNotify_(pushTokensFromTargets_(targets), 'محضر اجتماع جديد', (p.number ? 'محضر الاجتماع رقم ' + p.number + ' — ' : '') + 'متاح الآن في نظام المقاصف.');
   return { ok: true, id: id };
 }
 
@@ -1681,7 +1683,7 @@ function dispatch_(p, T0_) {
     case 'saveMasoulaProfile': return (saveMasoulaProfile_(p));
     case 'getMasoulaProfilesAdmin': return (getMasoulaProfilesAdmin_(p));
 
-    case 'ping': return ({ ok: true, serverMs: Date.now() - T0_, version: '2026-11-08-dlv-alias', batch: true, invoiceReturns: typeof cleanInvoiceReturn_ === 'function', canteenOrders: typeof submitCanteenOrder_ === 'function', lightNotices: typeof getNoticeCenterSignature_ === 'function' });
+    case 'ping': return ({ ok: true, serverMs: Date.now() - T0_, version: '2026-11-29-push', batch: true, invoiceReturns: typeof cleanInvoiceReturn_ === 'function', canteenOrders: typeof submitCanteenOrder_ === 'function', lightNotices: typeof getNoticeCenterSignature_ === 'function' });
     case 'getPurchaseCenters': return (getPurchaseCenters_());
     case 'setPurchaseCenters': return (setPurchaseCenters_(p));
     case 'getExpenseCenters': return (getExpenseCenters_());
@@ -1714,6 +1716,12 @@ function dispatch_(p, T0_) {
     case 'acknowledgeIncentiveEntries': return (acknowledgeIncentiveEntries_(p));
 
     case 'debugInfo': return (debugInfo_());
+
+    case 'vapid': return ({ ok: true, pub: vapid_().pub });
+    case 'pushSub': return (pushSubscribe_(p));
+    case 'pushUnsub': return (pushUnsubscribe_(p));
+    case 'pushFetch': return (pushFetch_(p));
+    case 'pushTest': return (pushTest_(p));
 
     default: return { ok: false, error: 'إجراء غير معروف' };
   }
@@ -3011,6 +3019,7 @@ function submitNotice_(p) {
   invalidateCache_('الإشعارات');
 
   notifyAdminNewNotice_(p.type, p.center, p.amount, now, noticeImageUrl, p.senderName);
+  pushNotify_(['admin'], 'إشعار ' + p.type + ' جديد', centerDisplay_(p.center) + ' — ' + p.amount + ' ريال' + (p.senderName ? ' — ' + p.senderName : ''));
 
   return { ok: true, id: id };
 }
@@ -3083,6 +3092,7 @@ function createAdminNotice_(p) {
     'الحالة': NOTICE_AWAIT_CENTER_, 'سجّل بواسطة': 'الإدارة'
   });
   invalidateCache_('الإشعارات');
+  pushNotify_(['c:' + dlvNorm_(center), 'cm:' + dlvNorm_(center)], 'إشعار ' + type + ' بانتظار توقيعكِ', 'المبلغ: ' + amount.toFixed(2) + ' ريال — افتحي نظام المقاصف للتوقيع.');
   return { ok: true, id: id };
 }
 
@@ -3106,6 +3116,7 @@ function centerSignNotice_(p) {
   setNoticeCell_(sh, row, 'الحالة', 'بانتظار الاطلاع');
   invalidateCache_('الإشعارات');
   notifyAdminNewNotice_(target['النوع'], target['اسم المركز'], target['المبلغ'], now, imageUrl, target['اسم المسلّمة']);
+  pushNotify_(['admin'], 'تم توقيع إشعار ' + target['النوع'], centerDisplay_(target['اسم المركز']) + ' — ' + target['المبلغ'] + ' ريال');
   return { ok: true };
 }
 
@@ -3121,6 +3132,7 @@ function recordDifficulty_(p) {
   });
   invalidateCache_('الصعوبات والمقترحات');
   notifyAdminNewDifficulty_(p.type, p.center, p.from, p.text, now);
+  pushNotify_(['admin'], (p.type || 'صعوبة') + ' جديدة' + (p.center ? ' من ' + centerDisplay_(p.center) : ''), p.text);
   return { ok: true, id: id };
 }
 
@@ -3612,6 +3624,7 @@ function saveVisitReport_(p) {
     set('يوم التوقيع', ''); set('تاريخ التوقيع', ''); set('وقت التوقيع', '');
     invalidateCache_(VISIT_REPORT_SHEET_);
     clearActionAck_('تقرير زيارة:' + p.id);   // عاد لحالة الانتظار فيُنبَّه المركز من جديد
+    pushNotify_(['c:' + dlvNorm_(center)], 'تقرير زيارة بانتظار توقيعكِ', 'عُدّل تقرير الزيارة وينتظر توقيعكِ في نظام المقاصف.');
     return { ok: true, id: p.id, updated: true };
   }
   const id = Utilities.getUuid();
@@ -3620,6 +3633,7 @@ function saveVisitReport_(p) {
     'يوم الإرسال': now.day, 'تاريخ الإرسال': now.date, 'وقت الإرسال': now.time
   });
   invalidateCache_(VISIT_REPORT_SHEET_);
+  pushNotify_(['c:' + dlvNorm_(center)], 'تقرير زيارة بانتظار توقيعكِ', 'وصلكِ تقرير زيارة جديد، تجدينه في أيقونة «تقارير الزيارة».');
   return { ok: true, id: id };
 }
 
@@ -4984,4 +4998,248 @@ function getMasoulaProfilesAdmin_(p) {
     return { name: String(r['الاسم'] || '').trim(), center: String(r['اسم المركز'] || '').trim() };
   }).filter(function (x) { return x.name; });
   return { ok: true, profiles: rows.map(profileFromRow_), masoulat: masoulat };
+}
+
+/* ======================================================================
+   تنبيهات الجوال (Web Push) — نفس فكرة «صِلة»
+   يصل الإشعار للجوال حتى والتطبيق مغلق (عند إضافة الموقع للشاشة الرئيسية).
+   - الاشتراكات تُحفظ في ورقة «اشتراكات الجوال»، والإشعارات المرسلة في ورقة «إشعارات الجوال» (تُنشأ تلقائياً).
+   - الإشعار نفسه يصل بلا نص (حدّ iOS)، والجوال يجلب العنوان والنص من هنا (إجراء pushFetch).
+   - توقيع VAPID (ES256) مكتوب بالكود بلا مكتبات. المفتاح يُولَّد تلقائياً ويبقى في خصائص السكربت.
+   ====================================================================== */
+const B0 = BigInt(0), B1 = BigInt(1), B2 = BigInt(2), B3 = BigInt(3);   // بلا حروف BigInt الحرفية (0n) لأن محرر Apps Script لا يدعمها
+const P256 = {
+  p: BigInt('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff'),
+  n: BigInt('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551'),
+  g: [BigInt('0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'), BigInt('0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5')]
+};
+function pmod_(a, m) { const r = a % m; return r >= B0 ? r : r + m; }
+function pinv_(a, m) {
+  let r0 = pmod_(a, m), r1 = m, s0 = B1, s1 = B0;
+  while (r1) { const q = r0 / r1; [r0, r1] = [r1, r0 - q * r1]; [s0, s1] = [s1, s0 - q * s1]; }
+  return pmod_(s0, m);
+}
+function padd_(A, B) {
+  if (!A) return B; if (!B) return A;
+  const p = P256.p; let l;
+  if (A[0] === B[0]) { if (pmod_(A[1] + B[1], p) === B0) return null; l = pmod_((B3 * A[0] * A[0] - B3) * pinv_(B2 * A[1], p), p); }
+  else l = pmod_((B[1] - A[1]) * pinv_(B[0] - A[0], p), p);
+  const x = pmod_(l * l - A[0] - B[0], p);
+  return [x, pmod_(l * (A[0] - x) - A[1], p)];
+}
+function pmul_(k, A) { let R = null; while (k > B0) { if (k & B1) R = padd_(R, A); A = padd_(A, A); k >>= B1; } return R; }
+function big_(bytes) { let h = '0x'; bytes.forEach(b => { h += ('0' + (b & 255).toString(16)).slice(-2); }); return BigInt(h); }
+function bytes_(x, len) { let h = x.toString(16); while (h.length < len * 2) h = '0' + h; return h.match(/../g).map(s => parseInt(s, 16)); }
+function sgn_(a) { return a.map(v => v > 127 ? v - 256 : v); }
+function b64u_(bytes) { return Utilities.base64EncodeWebSafe(sgn_(bytes)).replace(/=+$/, ''); }
+function b64us_(str) { return b64u_(Utilities.newBlob(str).getBytes()); }
+function vapid_() {   // المفتاح يُولَّد مرة واحدة داخل الخادم ويبقى في خصائص السكربت (لا يظهر في الموقع)
+  const P = PropertiesService.getScriptProperties();
+  let hex = P.getProperty('VAPID_D');
+  if (!hex) {
+    const seed = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid() + Utilities.getUuid() + Date.now());
+    hex = bytes_(pmod_(big_(seed), P256.n - B1) + B1, 32).map(b => ('0' + b.toString(16)).slice(-2)).join('');
+    P.setProperty('VAPID_D', hex);
+  }
+  const d = BigInt('0x' + hex), Q = pmul_(d, P256.g);
+  return { d: d, pub: b64u_([4].concat(bytes_(Q[0], 32), bytes_(Q[1], 32))) };
+}
+function es256_(d, msg) {
+  const z = big_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, msg)), zb = bytes_(z, 32), db = sgn_(bytes_(d, 32));
+  for (let c = 0; c < 20; c++) {   // k حتمي (RFC 6979 مبسّط)
+    const k = pmod_(big_(Utilities.computeHmacSha256Signature(sgn_(zb.concat([c])), db)), P256.n);
+    if (k === B0) continue;
+    const r = pmod_(pmul_(k, P256.g)[0], P256.n); if (r === B0) continue;
+    const s = pmod_(pinv_(k, P256.n) * (z + r * d), P256.n); if (s === B0) continue;
+    return bytes_(r, 32).concat(bytes_(s, 32));
+  }
+  throw new Error('sign');
+}
+function vapidAuth_(endpoint, cache) {
+  const aud = (/^(https:\/\/[^\/]+)/.exec(endpoint) || [])[1]; if (!aud) return null;
+  const v = vapid_();
+  if (!cache[aud]) {
+    let sub = 'mailto:admin@example.com'; try { const m = Session.getEffectiveUser().getEmail(); if (m) sub = 'mailto:' + m; } catch (e) {}
+    const input = b64us_(JSON.stringify({ typ: 'JWT', alg: 'ES256' })) + '.' + b64us_(JSON.stringify({ aud: aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: sub }));
+    cache[aud] = input + '.' + b64u_(es256_(v.d, input));
+  }
+  return 'vapid t=' + cache[aud] + ', k=' + v.pub;
+}
+function sendPush_(endpoint, cache) {   // إشعار بلا حمولة: الـ Service Worker يجلب التفاصيل من الخادم
+  const auth = vapidAuth_(endpoint, cache); if (!auth) return 0;
+  try { return UrlFetchApp.fetch(endpoint, { method: 'post', headers: { Authorization: auth, TTL: '86400', Urgency: 'high' }, muteHttpExceptions: true }).getResponseCode(); }
+  catch (e) { return 0; }
+}
+
+const PUSH_SUB_SHEET_ = 'اشتراكات الجوال', PUSH_Q_SHEET_ = 'إشعارات الجوال';
+const PUSH_SUB_HEADERS_ = ['الجمهور', 'الدور', 'المركز', 'الاسم', 'الجهاز', 'آخر تحديث'];
+const PUSH_Q_HEADERS_ = ['معرف', 'الوقت', 'الجمهور', 'العنوان', 'النص'];
+
+function pushSheet_(name, headers) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
+    sh.setRightToLeft(true);
+    sh.getRange(2, 1, sh.getMaxRows() - 1, headers.length).setNumberFormat('@');
+  }
+  return sh;
+}
+function pushDev_(endpoint) {   // معرّف قصير للجهاز (لإرسال تجربة لجهاز واحد)
+  return 'd:' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(endpoint))).slice(0, 12);
+}
+function pushSnip_(s, n) { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+
+/* رموز الجمهور:  admin = الإدارة · c:<مركز> = مديرة المركز · m:<اسم> = مسؤولة بالاسم · cm:<مركز> = كل مسؤولات المركز
+   *c = كل المديرات · *m = كل المسؤولات */
+function pushTokensFromTargets_(targets) {   // من صيغة استهداف الإعلانات: «الكل» أو «مركز:س|مسؤولة:ص»
+  const t = String(targets || '').trim();
+  if (!t || t === 'الكل') return ['*c', '*m'];
+  const out = [];
+  t.split('|').forEach(function (x) {
+    if (x.indexOf('مركز:') === 0) out.push('c:' + dlvNorm_(x.slice(5)));
+    else if (x.indexOf('مسؤولة:') === 0) out.push('m:' + dlvNorm_(x.slice(7)));
+  });
+  return out;
+}
+
+/* يسجّل الإشعار في الورقة أولاً (لأن الجوال يستدعي pushFetch فور وصول التنبيه) ثم يرسل التنبيه لكل الأجهزة المعنية دفعة واحدة */
+function pushNotify_(tokens, title, body) {
+  try {
+    tokens = (tokens || []).filter(Boolean);
+    if (!tokens.length) return 0;
+    const q = pushSheet_(PUSH_Q_SHEET_, PUSH_Q_HEADERS_);
+    q.appendRow([Utilities.getUuid(), Date.now(), tokens.join('|'), pushSnip_(title, 100), pushSnip_(body, 240)]);
+    const qn = q.getLastRow(); if (qn > 400) q.deleteRows(2, qn - 300);
+    const sub = pushSheet_(PUSH_SUB_SHEET_, PUSH_SUB_HEADERS_), last = sub.getLastRow();
+    if (last < 2) return 0;
+    const want = {}; tokens.forEach(function (t) { want[t] = 1; });
+    const targets = [];
+    sub.getRange(2, 1, last - 1, 6).getValues().forEach(function (r) {
+      if (String(r[0]).split('|').some(function (t) { return want[t]; })) targets.push(String(r[4]));
+    });
+    if (!targets.length) return 0;
+    const cache = {}, reqs = [], eps = [];
+    targets.forEach(function (e) {
+      const auth = vapidAuth_(e, cache); if (!auth) return;
+      reqs.push({ url: e, method: 'post', headers: { Authorization: auth, TTL: '86400', Urgency: 'high' }, muteHttpExceptions: true });
+      eps.push(e);
+    });
+    if (!reqs.length) return 0;
+    const res = UrlFetchApp.fetchAll(reqs);
+    let okN = 0; const dead = {};
+    res.forEach(function (r, i) {
+      const c = r.getResponseCode();
+      if (c >= 200 && c < 300) okN++; else if (c === 404 || c === 410) dead[eps[i]] = 1;
+    });
+    if (Object.keys(dead).length) pushDropEndpoints_(dead);
+    return okN;
+  } catch (e) { Logger.log('pushNotify_: ' + e.message); return 0; }
+}
+function pushDropEndpoints_(set) {   // يحذف الأجهزة المنتهية (تم إلغاء الإشعارات أو حُذف التطبيق)
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh = pushSheet_(PUSH_SUB_SHEET_, PUSH_SUB_HEADERS_), n = sh.getLastRow();
+    if (n < 2) return;
+    const eps = sh.getRange(2, 5, n - 1, 1).getValues();
+    for (let i = eps.length - 1; i >= 0; i--) { if (set[String(eps[i][0])]) sh.deleteRow(i + 2); }
+  } finally { lock.releaseLock(); }
+}
+
+/* تسجيل جهاز: p.role = center | masoula | admin، مع التحقق من الهوية (كلمة مرور المركز / الإدارة، واسم المسؤولة من الشيت) */
+function pushSubscribe_(p) {
+  const e = String((p.sub && p.sub.endpoint) || p.endpoint || '');
+  if (!/^https:\/\//.test(e) || e.length > 700) return { ok: false, error: 'اشتراك غير صالح' };
+  const role = String(p.role || ''); let tokens, center = '', name = '', who = '';
+  if (role === 'admin') {
+    const a = loginAdmin_({ password: p.password }); if (!a.ok) return a;
+    tokens = ['admin']; who = 'الإدارة';
+  } else if (role === 'center') {
+    const a = loginCenter_({ center: p.center, password: p.password }); if (!a.ok) return a;
+    center = dlvNorm_(a.center); tokens = ['c:' + center, '*c']; who = 'مديرة ' + center;
+  } else if (role === 'masoula') {
+    name = dlvNorm_(p.name);
+    const f = sheetToObjects_('المسؤولات', CACHE_SECONDS_LONG).find(function (r) { return dlvNorm_(r['الاسم']) === name; });
+    if (!name || !f) return { ok: false, error: 'اسم المسؤولة غير موجود بالشيت' };
+    center = dlvNorm_(f['اسم المركز'] || '');
+    tokens = ['m:' + name, '*m']; if (center) { tokens.push('m:' + name + '@' + center); tokens.push('cm:' + center); }
+    who = 'مسؤولة ' + name;
+  } else return { ok: false, error: 'دور غير معروف' };
+  tokens.push(pushDev_(e));
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const sh = pushSheet_(PUSH_SUB_SHEET_, PUSH_SUB_HEADERS_), n = sh.getLastRow();
+    const now = nowParts_(), row = [tokens.join('|'), role, center, name, e, now.date + ' ' + now.time];
+    let at = 0;
+    if (n >= 2) { const eps = sh.getRange(2, 5, n - 1, 1).getValues(); for (let i = 0; i < eps.length; i++) { if (String(eps[i][0]) === e) { at = i + 2; break; } } }
+    if (at) sh.getRange(at, 1, 1, 6).setNumberFormat('@').setValues([row]);   // جهاز معروف: يُستبدل جمهوره (دخلت منه مستخدمة أخرى)
+    else sh.appendRow(row);
+    // حد أقصى 5 أجهزة لنفس المستخدمة: الأقدم يُحذف
+    const m = sh.getLastRow();
+    if (m >= 2) {
+      const all = sh.getRange(2, 1, m - 1, 6).getValues(), mine = [];
+      all.forEach(function (r, i) { if (String(r[0]).split('|')[0] === tokens[0]) mine.push(i + 2); });
+      if (mine.length > 5) mine.slice(0, mine.length - 5).reverse().forEach(function (rw) { sh.deleteRow(rw); });
+    }
+  } finally { lock.releaseLock(); }
+  return { ok: true, since: Date.now() };
+}
+function pushUnsubscribe_(p) {
+  const e = String(p.endpoint || '');
+  if (!e) return { ok: true };
+  const o = {}; o[e] = 1; pushDropEndpoints_(o);
+  return { ok: true };
+}
+/* يستدعيه الـ Service Worker فور وصول التنبيه: ما الجديد لهذا الجهاز منذ آخر مرة؟ (الجهاز نفسه هو «الهوية» عبر عنوان اشتراكه السري) */
+function pushFetch_(p) {
+  const e = String(p.endpoint || '');
+  if (!e) return { ok: false, error: 'لا يوجد جهاز' };
+  const sub = pushSheet_(PUSH_SUB_SHEET_, PUSH_SUB_HEADERS_), n = sub.getLastRow();
+  if (n < 2) return { ok: true, items: [], unknown: true };
+  const rows = sub.getRange(2, 1, n - 1, 6).getValues();
+  const mine = rows.find(function (r) { return String(r[4]) === e; });
+  if (!mine) return { ok: true, items: [], unknown: true };
+  const have = {}; String(mine[0]).split('|').forEach(function (t) { have[t] = 1; });
+  const since = Math.max(Number(p.since) || 0, Date.now() - 72 * 3600000);
+  const q = pushSheet_(PUSH_Q_SHEET_, PUSH_Q_HEADERS_), last = q.getLastRow();
+  let items = [];
+  if (last >= 2) {
+    const from = Math.max(2, last - 59);
+    items = q.getRange(from, 1, last - from + 1, 5).getValues().filter(function (r) {
+      return Number(r[1]) > since && String(r[2]).split('|').some(function (t) { return have[t]; });
+    }).map(function (r) { return { id: String(r[0]), t: Number(r[1]), title: String(r[3]), body: String(r[4]) }; });
+  }
+  items.sort(function (a, b) { return a.t - b.t; });
+  return { ok: true, items: items.slice(-5), now: Date.now() };
+}
+function pushTest_(p) {
+  const e = String(p.endpoint || '');
+  if (!e) return { ok: false, error: 'لا يوجد جهاز مفعّل' };
+  const n = pushNotify_([pushDev_(e)], 'تنبيه تجريبي ✓', 'الإشعارات تعمل على هذا الجهاز.');
+  return n ? { ok: true, sent: n } : { ok: false, error: 'تعذّر الإرسال. تأكدي من تشغيل installPushTriggers ومنح الصلاحيات ثم نشر إصدار جديد.' };
+}
+
+/* تذكير يومي (الساعة 9 صباحاً): المراكز التي عندها إشعارات استلام/تسليم أو تقارير زيارة بانتظار توقيعها */
+function pushDailyReminders() {
+  const by = {};
+  actionAlertItems_('', 'مديرة').forEach(function (it) {
+    const c = it.center; if (!c) return;
+    const o = by[c] || (by[c] = { n: 0, notice: false });
+    o.n++; if (it.kind === 'notice') o.notice = true;
+  });
+  Object.keys(by).forEach(function (c) {
+    pushNotify_(by[c].notice ? ['c:' + c, 'cm:' + c] : ['c:' + c], 'تذكير: بانتظار توقيعكِ',
+      'لديكِ ' + by[c].n + ' بانتظار توقيعكِ في نظام المقاصف. افتحي التطبيق لإكمالها.');
+  });
+}
+/* شغّليها مرة واحدة من المحرر (لمنح الصلاحيات وإنشاء مفتاح التنبيهات والتذكير اليومي) */
+function installPushTriggers() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'pushDailyReminders') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('pushDailyReminders').timeBased().everyDays(1).atHour(9).create();
+  vapid_();
+  pushSheet_(PUSH_SUB_SHEET_, PUSH_SUB_HEADERS_); pushSheet_(PUSH_Q_SHEET_, PUSH_Q_HEADERS_);
+  Logger.log('تم تفعيل تنبيهات الجوال والتذكير اليومي (9 صباحاً).');
 }
