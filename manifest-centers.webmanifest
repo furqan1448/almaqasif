@@ -8,8 +8,8 @@
   "start_url": "./marakez.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#8f1d2c",
-  "theme_color": "#8f1d2c",
+  "background_color": "#771726",
+  "theme_color": "#771726",
   "icons": [
     {
       "src": "icon-192.png",

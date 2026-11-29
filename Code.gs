@@ -426,6 +426,7 @@ function updateAnnouncement_(p) {
     sh.getRange(row, colIndex_(sh, 'استهداف')).setValue(announceTargets_(p));
     sh.getRange(row, colIndex_(sh, 'منبثق')).setValue(p.popup ? 'نعم' : '');
     invalidateCache_('الإعلانات الهامة');
+    if (p.popup && p.resetAcks) pushNotify_(pushTokensFromTargets_(announceTargets_(p)), 'إشعار هام مُحدَّث من الإدارة', p.text, 'ann');
     if (p.resetAcks || !p.popup) {
       const acks = popupReadAcks_();
       if (acks[id]) { delete acks[id]; setSettingValue_(POPUP_ACK_KEY_, JSON.stringify(acks)); }
@@ -2344,6 +2345,7 @@ function recordIncentiveEntry_(p) {
     'ملاحظات': p.notes || '', 'سجّل بواسطة': byAdmin ? 'الإدارة' : ''
   });
   invalidateCache_('بطاقات التحفيز');
+  if (byAdmin && !p.signature) pushNotify_(['c:' + dlvNorm_(p.center), 'cm:' + dlvNorm_(p.center)], 'سجل بطاقات تحفيز بانتظار توقيعكِ', 'سجّلت الإدارة ' + (p.kind || '') + ' بطاقات تحفيز باسم ' + p.recipientName + '، افتحي التطبيق للتوقيع.', 'sign');
   return { ok: true, id: id };
 }
 
@@ -2635,7 +2637,17 @@ function setDeliverySchedule_(p) {
   });
   const out = { perDay: Math.max(1, Math.min(100, Number(s.perDay) || 10)), skipWeekend: s.skipWeekend !== false,
                 startH: String(s.startH || '').slice(0, 20), map: map };
+  let oldMap = {};
+  try { oldMap = (JSON.parse(getSettingValue_(DELIVERY_SCHED_KEY_) || '{}') || {}).map || {}; } catch (e) { oldMap = {}; }
   setSettingValue_(DELIVERY_SCHED_KEY_, JSON.stringify(out));
+  try {   // إشعار المراكز التي تحدّد أو تغيّر موعد تسليمها (مجمّعة حسب التاريخ ليبقى الإرسال سريعًا)
+    const byDate = {};
+    Object.keys(map).forEach(function (k) { if (oldMap[k] !== map[k]) (byDate[map[k]] = byDate[map[k]] || []).push(dlvNorm_(k)); });
+    Object.keys(byDate).forEach(function (d) {
+      const tk = []; byDate[d].forEach(function (c) { tk.push('c:' + c); tk.push('cm:' + c); });
+      pushNotify_(tk, 'موعد تسليم المقصف', 'تحدد موعد تسليم مقصف مركزكِ بتاريخ ' + d + '. افتحي التطبيق وأكّدي الاطلاع.', 'deliv');
+    });
+  } catch (e) { Logger.log('push deliv: ' + e.message); }
   return { ok: true };
 }
 
@@ -3026,6 +3038,7 @@ function submitNotice_(p) {
 }
 
 function notifyAdminNewNotice_(type, center, amount, now, noticeImageUrl, senderName) {
+  return;   // توقّف الإرسال بالإيميل: التنبيه يصل للإدارة عبر التطبيق فقط (pushNotify_)
   center = centerDisplay_(center);
   if (!ADMIN_NOTIFY_EMAIL || ADMIN_NOTIFY_EMAIL.indexOf('@example.com') !== -1) return;
   try {
@@ -3138,6 +3151,7 @@ function recordDifficulty_(p) {
 }
 
 function notifyAdminNewDifficulty_(type, center, from, text, now) {
+  return;   // توقّف الإرسال بالإيميل: التنبيه يصل للإدارة عبر التطبيق فقط (pushNotify_)
   center = centerDisplay_(center);
   from = centerDisplay_(from);
   if (!ADMIN_NOTIFY_EMAIL || ADMIN_NOTIFY_EMAIL.indexOf('@example.com') !== -1) return;
@@ -4745,10 +4759,12 @@ function submitMasoulaEval_(p) {
   }
   invalidateCache_(EVAL_SHEET_);
   notifyAdminNewEval_(center, masoula, data.term, now, !!p.id);
+  pushNotify_(['admin'], (p.id ? 'تعديل ' : '') + 'تقييم مسؤولة مقصف جديد', centerDisplay_(center) + ' — ' + masoula + ' — بانتظار درجات الوحدة والتوقيع', 'eval');
   return { ok: true, id: id };
 }
 
 function notifyAdminNewEval_(center, masoula, term, now, isEdit) {
+  return;   // توقّف الإرسال بالإيميل: التنبيه يصل للإدارة عبر التطبيق فقط (pushNotify_)
   center = centerDisplay_(center);
   if (!ADMIN_NOTIFY_EMAIL || ADMIN_NOTIFY_EMAIL.indexOf('@example.com') !== -1) return;
   try {
