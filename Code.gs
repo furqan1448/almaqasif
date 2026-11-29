@@ -395,7 +395,7 @@ function recordAnnouncement_(p) {
     'منبثق': p.popup ? 'نعم' : ''
   });
   invalidateCache_('الإعلانات الهامة');
-  pushNotify_(pushTokensFromTargets_(targets), p.popup ? 'إشعار هام من الإدارة' : 'إعلان جديد من الإدارة', p.text);
+  pushNotify_(pushTokensFromTargets_(targets), p.popup ? 'إشعار هام من الإدارة' : 'إعلان جديد من الإدارة', p.text, 'ann');
   return { ok: true, id: id };
 }
 
@@ -631,7 +631,7 @@ function recordMeetingMinutes_(p) {
     'اليوم': now.day, 'التاريخ': now.date, 'الوقت': now.time
   });
   invalidateCache_('محاضر الاجتماعات');
-  pushNotify_(pushTokensFromTargets_(targets), 'محضر اجتماع جديد', (p.number ? 'محضر الاجتماع رقم ' + p.number + ' — ' : '') + 'متاح الآن في نظام المقاصف.');
+  pushNotify_(pushTokensFromTargets_(targets), 'محضر اجتماع جديد', (p.number ? 'محضر الاجتماع رقم ' + p.number + ' — ' : '') + 'متاح الآن في نظام المقاصف.', 'ann');
   return { ok: true, id: id };
 }
 
@@ -1720,6 +1720,7 @@ function dispatch_(p, T0_) {
     case 'vapid': return ({ ok: true, pub: vapid_().pub });
     case 'pushSub': return (pushSubscribe_(p));
     case 'pushUnsub': return (pushUnsubscribe_(p));
+    case 'pushPrefs': return (pushPrefs_(p));
     case 'pushFetch': return (pushFetch_(p));
     case 'pushTest': return (pushTest_(p));
 
@@ -3019,7 +3020,7 @@ function submitNotice_(p) {
   invalidateCache_('الإشعارات');
 
   notifyAdminNewNotice_(p.type, p.center, p.amount, now, noticeImageUrl, p.senderName);
-  pushNotify_(['admin'], 'إشعار ' + p.type + ' جديد', centerDisplay_(p.center) + ' — ' + p.amount + ' ريال' + (p.senderName ? ' — ' + p.senderName : ''));
+  pushNotify_(['admin'], 'إشعار ' + p.type + ' جديد', centerDisplay_(p.center) + ' — ' + p.amount + ' ريال' + (p.senderName ? ' — ' + p.senderName : ''), 'notice');
 
   return { ok: true, id: id };
 }
@@ -3092,7 +3093,7 @@ function createAdminNotice_(p) {
     'الحالة': NOTICE_AWAIT_CENTER_, 'سجّل بواسطة': 'الإدارة'
   });
   invalidateCache_('الإشعارات');
-  pushNotify_(['c:' + dlvNorm_(center), 'cm:' + dlvNorm_(center)], 'إشعار ' + type + ' بانتظار توقيعكِ', 'المبلغ: ' + amount.toFixed(2) + ' ريال — افتحي نظام المقاصف للتوقيع.');
+  pushNotify_(['c:' + dlvNorm_(center), 'cm:' + dlvNorm_(center)], 'إشعار ' + type + ' بانتظار توقيعكِ', 'المبلغ: ' + amount.toFixed(2) + ' ريال — افتحي نظام المقاصف للتوقيع.', 'sign');
   return { ok: true, id: id };
 }
 
@@ -3116,7 +3117,7 @@ function centerSignNotice_(p) {
   setNoticeCell_(sh, row, 'الحالة', 'بانتظار الاطلاع');
   invalidateCache_('الإشعارات');
   notifyAdminNewNotice_(target['النوع'], target['اسم المركز'], target['المبلغ'], now, imageUrl, target['اسم المسلّمة']);
-  pushNotify_(['admin'], 'تم توقيع إشعار ' + target['النوع'], centerDisplay_(target['اسم المركز']) + ' — ' + target['المبلغ'] + ' ريال');
+  pushNotify_(['admin'], 'تم توقيع إشعار ' + target['النوع'], centerDisplay_(target['اسم المركز']) + ' — ' + target['المبلغ'] + ' ريال', 'notice');
   return { ok: true };
 }
 
@@ -3132,7 +3133,7 @@ function recordDifficulty_(p) {
   });
   invalidateCache_('الصعوبات والمقترحات');
   notifyAdminNewDifficulty_(p.type, p.center, p.from, p.text, now);
-  pushNotify_(['admin'], (p.type || 'صعوبة') + ' جديدة' + (p.center ? ' من ' + centerDisplay_(p.center) : ''), p.text);
+  pushNotify_(['admin'], (p.type || 'صعوبة') + ' جديدة' + (p.center ? ' من ' + centerDisplay_(p.center) : ''), p.text, 'diff');
   return { ok: true, id: id };
 }
 
@@ -3624,7 +3625,7 @@ function saveVisitReport_(p) {
     set('يوم التوقيع', ''); set('تاريخ التوقيع', ''); set('وقت التوقيع', '');
     invalidateCache_(VISIT_REPORT_SHEET_);
     clearActionAck_('تقرير زيارة:' + p.id);   // عاد لحالة الانتظار فيُنبَّه المركز من جديد
-    pushNotify_(['c:' + dlvNorm_(center)], 'تقرير زيارة بانتظار توقيعكِ', 'عُدّل تقرير الزيارة وينتظر توقيعكِ في نظام المقاصف.');
+    pushNotify_(['c:' + dlvNorm_(center)], 'تقرير زيارة بانتظار توقيعكِ', 'عُدّل تقرير الزيارة وينتظر توقيعكِ في نظام المقاصف.', 'visit');
     return { ok: true, id: p.id, updated: true };
   }
   const id = Utilities.getUuid();
@@ -3633,7 +3634,7 @@ function saveVisitReport_(p) {
     'يوم الإرسال': now.day, 'تاريخ الإرسال': now.date, 'وقت الإرسال': now.time
   });
   invalidateCache_(VISIT_REPORT_SHEET_);
-  pushNotify_(['c:' + dlvNorm_(center)], 'تقرير زيارة بانتظار توقيعكِ', 'وصلكِ تقرير زيارة جديد، تجدينه في أيقونة «تقارير الزيارة».');
+  pushNotify_(['c:' + dlvNorm_(center)], 'تقرير زيارة بانتظار توقيعكِ', 'وصلكِ تقرير زيارة جديد، تجدينه في أيقونة «تقارير الزيارة».', 'visit');
   return { ok: true, id: id };
 }
 
@@ -5076,6 +5077,7 @@ const PUSH_KEEP_MS_ = 72 * 3600000, PUSH_MAX_DEV_ = 3;   // الإشعار يب�
 function pushH_(s) { return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s))).slice(0, 14).replace(/=/g, ''); }
 function pushDev_(endpoint) { return 'd:' + pushH_(endpoint).slice(0, 12); }   // معرّف قصير للجهاز (لإرسال تجربة لجهاز واحد)
 function pushSnip_(s, n) { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+function pushOff_(a) { return (Array.isArray(a) ? a : []).map(function (x) { return String(x).slice(0, 12); }).slice(0, 10); }   // الأنواع التي أوقفتها المستخدمة
 function pushList_(raw) { try { return JSON.parse(raw || '[]') || []; } catch (e) { return []; } }
 
 /* التخزين داخل «خصائص السكربت» (بدون أي ورقة بالشيت):
@@ -5093,18 +5095,21 @@ function pushTokensFromTargets_(targets) {   // من صيغة استهداف ا�
 }
 
 /* يسجّل الإشعار أولاً (لأن الجوال يستدعي pushFetch فور وصول التنبيه) ثم يرسل التنبيه لكل الأجهزة المعنية دفعة واحدة */
-function pushNotify_(tokens, title, body) {
+function pushNotify_(tokens, title, body, cat) {
   try {
     tokens = (tokens || []).filter(Boolean);
     if (!tokens.length) return 0;
     const P = PropertiesService.getScriptProperties(), now = Date.now();
-    P.setProperty('PN_' + now + '_' + Math.floor(Math.random() * 1e6), JSON.stringify({ t: now, k: tokens.join('|'), a: pushSnip_(title, 100), b: pushSnip_(body, 240) }));
+    P.setProperty('PN_' + now + '_' + Math.floor(Math.random() * 1e6), JSON.stringify({ t: now, k: tokens.join('|'), c: cat || '', a: pushSnip_(title, 100), b: pushSnip_(body, 240) }));
     const all = P.getProperties(), want = {}, eps = [];
     tokens.forEach(function (t) { want[t] = 1; });
     Object.keys(all).forEach(function (key) {
       if (key.indexOf('PN_') === 0) { const t = Number(key.split('_')[1]); if (t && now - t > PUSH_KEEP_MS_) P.deleteProperty(key); return; }   // تنظيف القديم
       if (key.indexOf('PS_') !== 0) return;
-      pushList_(all[key]).forEach(function (s) { if (String(s.k).split('|').some(function (t) { return want[t]; })) eps.push(s.e); });
+      pushList_(all[key]).forEach(function (s) {
+        if ((s.x || []).indexOf(cat) >= 0) return;   // هذه المستخدمة أوقفت هذا النوع من إعداداتها
+        if (String(s.k).split('|').some(function (t) { return want[t]; })) eps.push(s.e);
+      });
     });
     if (!eps.length) return 0;
     const cache = {}, reqs = [], used = [];
@@ -5165,10 +5170,25 @@ function pushSubscribe_(p) {
       if (f.length !== l.length) { if (f.length) P.setProperty(key, JSON.stringify(f)); else P.deleteProperty(key); }
     });
     const key = 'PS_' + pushH_(tokens[0]), cur = pushList_(P.getProperty(key)).filter(function (s) { return s.e !== e; });
-    cur.push({ e: e, k: tokens.join('|'), t: Date.now() });
+    cur.push({ e: e, k: tokens.join('|'), t: Date.now(), x: pushOff_(p.off) });
     P.setProperty(key, JSON.stringify(cur.slice(-PUSH_MAX_DEV_)));
   } finally { lock.releaseLock(); }
   return { ok: true, since: Date.now() };
+}
+function pushPrefs_(p) {   // تغيير إعدادات الإشعارات لهذا الجهاز (أنواع الإشعارات التي تريدها المستخدمة)
+  const e = String(p.endpoint || ''); if (!e) return { ok: false };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const P = PropertiesService.getScriptProperties(), all = P.getProperties(), x = pushOff_(p.off);
+    Object.keys(all).forEach(function (key) {
+      if (key.indexOf('PS_') !== 0) return;
+      const l = pushList_(all[key]); let ch = false;
+      l.forEach(function (s) { if (s.e === e) { s.x = x; ch = true; } });
+      if (ch) P.setProperty(key, JSON.stringify(l));
+    });
+  } finally { lock.releaseLock(); }
+  return { ok: true };
 }
 function pushUnsubscribe_(p) {
   const e = String(p.endpoint || '');
@@ -5186,12 +5206,12 @@ function pushFetch_(p) {
     pushList_(all[key]).forEach(function (s) { if (s.e === e) mine = s; });
   });
   if (!mine) return { ok: true, items: [], unknown: true };
-  const have = {}; String(mine.k).split('|').forEach(function (t) { have[t] = 1; });
+  const off = mine.x || [], have = {}; String(mine.k).split('|').forEach(function (t) { have[t] = 1; });
   const since = Math.max(Number(p.since) || 0, Date.now() - PUSH_KEEP_MS_), items = [];
   Object.keys(all).forEach(function (key) {
     if (key.indexOf('PN_') !== 0) return;
     let n; try { n = JSON.parse(all[key]); } catch (err) { return; }
-    if (n && Number(n.t) > since && String(n.k).split('|').some(function (t) { return have[t]; })) items.push({ id: key, t: Number(n.t), title: String(n.a || ''), body: String(n.b || '') });
+    if (n && off.indexOf(n.c || '') < 0 && Number(n.t) > since && String(n.k).split('|').some(function (t) { return have[t]; })) items.push({ id: key, t: Number(n.t), title: String(n.a || ''), body: String(n.b || '') });
   });
   items.sort(function (x, y) { return x.t - y.t; });
   return { ok: true, items: items.slice(-5), now: Date.now() };
@@ -5213,7 +5233,7 @@ function pushDailyReminders() {
   });
   Object.keys(by).forEach(function (c) {
     pushNotify_(by[c].notice ? ['c:' + c, 'cm:' + c] : ['c:' + c], 'تذكير: بانتظار توقيعكِ',
-      'لديكِ ' + by[c].n + ' بانتظار توقيعكِ في نظام المقاصف. افتحي التطبيق لإكمالها.');
+      'لديكِ ' + by[c].n + ' بانتظار توقيعكِ في نظام المقاصف. افتحي التطبيق لإكمالها.', 'rem');
   });
 }
 /* شغّليها مرة واحدة من المحرر (لمنح الصلاحيات وإنشاء مفتاح التنبيهات والتذكير اليومي) */
