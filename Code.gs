@@ -411,6 +411,7 @@ function updateAnnouncement_(p) {
   if (!id) return { ok: false, error: 'معرف الإشعار ناقص' };
   const text = String(p.text || '').trim();
   if (!text) return { ok: false, error: 'نص الإشعار فاضي' };
+  let notifyAfter = null;   // الإرسال (اتصال خارجي بطيء) يتم بعد تحرير القفل
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
@@ -426,12 +427,13 @@ function updateAnnouncement_(p) {
     sh.getRange(row, colIndex_(sh, 'استهداف')).setValue(announceTargets_(p));
     sh.getRange(row, colIndex_(sh, 'منبثق')).setValue(p.popup ? 'نعم' : '');
     invalidateCache_('الإعلانات الهامة');
-    if (p.popup && p.resetAcks) pushNotify_(pushTokensFromTargets_(announceTargets_(p)), 'إشعار هام مُحدَّث من الإدارة', p.text, 'ann');
+    if (p.popup && p.resetAcks) notifyAfter = [pushTokensFromTargets_(announceTargets_(p)), 'إشعار هام مُحدَّث من الإدارة', p.text, 'ann'];
     if (p.resetAcks || !p.popup) {
       const acks = popupReadAcks_();
       if (acks[id]) { delete acks[id]; setSettingValue_(POPUP_ACK_KEY_, JSON.stringify(acks)); }
     }
   } finally { lock.releaseLock(); }
+  if (notifyAfter) pushNotify_.apply(null, notifyAfter);
   return { ok: true };
 }
 
@@ -491,12 +493,12 @@ function ackPopupAnnouncement_(p) {
   const role = dlvNorm_(p && p.role) === 'مسؤولة' ? 'مسؤولة' : 'مديرة';
   const center = dlvNorm_(p && p.center), name = dlvNorm_(p && p.name), id = String((p && p.id) || '').trim();
   if (!center || !id) return { ok: false, error: 'بيانات ناقصة' };
+  const live = {};   // ننظّف إقرارات الإعلانات المحذوفة حتى لا يكبر الحقل (القراءة خارج القفل لتقصير مدته)
+  sheetToObjects_('الإعلانات الهامة').forEach(function (a) { live[a['معرف']] = true; });
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
     const acks = popupReadAcks_();
-    const live = {};   // ننظّف إقرارات الإعلانات المحذوفة حتى لا يكبر الحقل
-    sheetToObjects_('الإعلانات الهامة').forEach(function (a) { live[a['معرف']] = true; });
     Object.keys(acks).forEach(function (k) { if (!live[k]) delete acks[k]; });
     if (!live[id]) return { ok: true };
     acks[id] = acks[id] || {};
@@ -581,12 +583,12 @@ function ackActionAlerts_(p) {
   const center = dlvNorm_(p && p.center), name = dlvNorm_(p && p.name);
   const keys = (Array.isArray(p && p.keys) ? p.keys : []).map(function (k) { return String(k || '').trim(); }).filter(Boolean);
   if (!center || !keys.length) return { ok: false, error: 'بيانات ناقصة' };
+  const live = {};   // ننظّف إقرارات ما تم توقيعه/حذفه حتى لا يكبر الحقل (الحساب خارج القفل لتقصير مدته)
+  actionAlertItems_('', 'مديرة').forEach(function (it) { live[it.key] = true; });
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
     const acks = actionAcksRead_();
-    const live = {};   // ننظّف إقرارات ما تم توقيعه/حذفه حتى لا يكبر الحقل
-    actionAlertItems_('', 'مديرة').forEach(function (it) { live[it.key] = true; });
     Object.keys(acks).forEach(function (k) { if (!live[k]) delete acks[k]; });
     const n = nowParts_(), ak = popupAckKey_(role, center, name);
     keys.forEach(function (k) {
@@ -785,10 +787,8 @@ function recordVisitStat_(p) {
       return visitCenterKey_(r['اسم المركز']) === center && String(r['الفترة'] || '') === period &&
         String(r['مفتاح التاريخ'] || '') === dateKey;
     }) : null;
-    const countOf = function () {
-      return sheetToObjects_(VISIT_STATS_SHEET_).filter(function (r) { return visitCenterKey_(r['اسم المركز']) === center; }).length;
-    };
-    if (existing) return { ok: true, id: existing['معرف'], center: center, count: countOf(), existed: true };
+    const before = all.filter(function (r) { return visitCenterKey_(r['اسم المركز']) === center; }).length;   // نحسبها من القراءة الأولى بدل إعادة قراءة الشيت
+    if (existing) return { ok: true, id: existing['معرف'], center: center, count: before, existed: true };
     const id = Utilities.getUuid();
     const now = nowParts_();
     appendRowByHeaders_(sh, {
@@ -797,7 +797,7 @@ function recordVisitStat_(p) {
       'اليوم': now.day, 'التاريخ': now.date, 'الوقت': now.time
     });
     invalidateCache_(VISIT_STATS_SHEET_);
-    return { ok: true, id: id, center: center, count: countOf() };
+    return { ok: true, id: id, center: center, count: before + 1 };
   } finally {
     try { lock.releaseLock(); } catch (e) {}
   }
@@ -1516,6 +1516,16 @@ function doPost(e) {
   return handleRequest_(params);
 }
 
+/* أقفال منفصلة حتى لا تُعطّل العمليات البطيئة (الإشعارات، التصدير) عمليات الحفظ:
+   القفل العام للسكربت يبقى لحفظ بيانات النظام فقط، وللإشعارات قفل المستند، وللتصدير قفل المستخدم. */
+function pushLock_() { try { return LockService.getDocumentLock() || LockService.getScriptLock(); } catch (e) { return LockService.getScriptLock(); } }
+function exportLock_() { try { return LockService.getUserLock() || LockService.getScriptLock(); } catch (e) { return LockService.getScriptLock(); } }
+const BUSY_MSG_ = 'النظام مشغول حاليًا، أعيدي المحاولة بعد لحظات.';
+function friendlyErr_(msg) {
+  msg = String(msg || '');
+  return /lock|قفل|مهلة|تأمين|Could not obtain/i.test(msg) ? BUSY_MSG_ : msg;
+}
+
 function handleRequest_(p) {
   const T0_ = Date.now();
   try {
@@ -1525,7 +1535,7 @@ function handleRequest_(p) {
     if (p && p.action === 'batch') return json_(runBatch_(p, T0_));
     return json_(dispatch_(p, T0_));
   } catch (err) {
-    return json_({ ok: false, error: err.message });
+    return json_({ ok: false, error: friendlyErr_(err.message) });
   }
 }
 
@@ -1746,7 +1756,7 @@ function exportNoticesToSheet_(p) {
             String(r[3] || ''), String(r[4] || ''), String(r[5] || '')];
   });
 
-  const lock = LockService.getScriptLock();
+  const lock = exportLock_();   // قفل مستقل: التصدير بطيء (Drive) فلا يجوز أن يحجز قفل الحفظ العام
   lock.waitLock(20000);
   try {
     const props = PropertiesService.getScriptProperties();
@@ -5149,7 +5159,7 @@ function pushNotify_(tokens, title, body, cat) {
   } catch (e) { Logger.log('pushNotify_: ' + e.message); PUSH_LAST_ERR_ = 'خطأ في الخادم: ' + e.message + ' — شغّلي installPushTriggers من المحرر ووافقي على الصلاحيات، ثم انشري إصدارًا جديدًا.'; return 0; }
 }
 function pushDrop_(set) {   // يحذف الأجهزة المنتهية أو المُوقَفة من كل المستخدمات
-  const lock = LockService.getScriptLock();
+  const lock = pushLock_();
   lock.waitLock(10000);
   try {
     const P = PropertiesService.getScriptProperties(), all = P.getProperties();
@@ -5180,7 +5190,11 @@ function pushSubscribe_(p) {
     tokens = ['m:' + name, '*m']; if (center) tokens.push('cm:' + center);
   } else return { ok: false, error: 'دور غير معروف' };
   tokens.push(pushDev_(e));
-  const lock = LockService.getScriptLock();
+  const P0 = PropertiesService.getScriptProperties(), key0 = 'PS_' + pushH_(tokens[0]), offNew = pushOff_(p.off);
+  // مسار سريع: الجهاز مسجّل أصلًا بالحساب نفسه وبالإعدادات نفسها (يحدث عند كل فتح للتطبيق) فلا حاجة لقفل ولا لقراءة كل الخصائص
+  const have = pushList_(P0.getProperty(key0)).find(function (s) { return s.e === e; });
+  if (have && String(have.k) === tokens.join('|') && JSON.stringify(have.x || []) === JSON.stringify(offNew)) return { ok: true, since: Date.now() };
+  const lock = pushLock_();
   lock.waitLock(15000);
   try {
     const P = PropertiesService.getScriptProperties(), all = P.getProperties();
@@ -5197,7 +5211,7 @@ function pushSubscribe_(p) {
 }
 function pushPrefs_(p) {   // تغيير إعدادات الإشعارات لهذا الجهاز (أنواع الإشعارات التي تريدها المستخدمة)
   const e = String(p.endpoint || ''); if (!e) return { ok: false };
-  const lock = LockService.getScriptLock();
+  const lock = pushLock_();
   lock.waitLock(10000);
   try {
     const P = PropertiesService.getScriptProperties(), all = P.getProperties(), x = pushOff_(p.off);
