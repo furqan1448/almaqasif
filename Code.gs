@@ -5003,7 +5003,7 @@ function getMasoulaProfilesAdmin_(p) {
 /* ======================================================================
    تنبيهات الجوال (Web Push) — نفس فكرة «صِلة»
    يصل الإشعار للجوال حتى والتطبيق مغلق (عند إضافة الموقع للشاشة الرئيسية).
-   - الاشتراكات تُحفظ في ورقة «اشتراكات الجوال»، والإشعارات المرسلة في ورقة «إشعارات الجوال» (تُنشأ تلقائياً).
+   - الاشتراكات والإشعارات تُحفظ في «خصائص السكربت» (Script Properties) بدون أي ورقة بالشيت.
    - الإشعار نفسه يصل بلا نص (حدّ iOS)، والجوال يجلب العنوان والنص من هنا (إجراء pushFetch).
    - توقيع VAPID (ES256) مكتوب بالكود بلا مكتبات. المفتاح يُولَّد تلقائياً ويبقى في خصائص السكربت.
    ====================================================================== */
@@ -5071,28 +5071,16 @@ function sendPush_(endpoint, cache) {   // إشعار بلا حمولة: الـ 
   catch (e) { return 0; }
 }
 
-const PUSH_SUB_SHEET_ = 'اشتراكات الجوال', PUSH_Q_SHEET_ = 'إشعارات الجوال';
-const PUSH_SUB_HEADERS_ = ['الجمهور', 'الدور', 'المركز', 'الاسم', 'الجهاز', 'آخر تحديث'];
-const PUSH_Q_HEADERS_ = ['معرف', 'الوقت', 'الجمهور', 'العنوان', 'النص'];
+const PUSH_KEEP_MS_ = 72 * 3600000, PUSH_MAX_DEV_ = 3;   // الإشعار يبقى متاحًا للجهاز 72 ساعة · أقصى عدد أجهزة لكل مستخدمة
 
-function pushSheet_(name, headers) {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let sh = ss.getSheetByName(name);
-  if (!sh) {
-    sh = ss.insertSheet(name);
-    sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
-    sh.setRightToLeft(true);
-    sh.getRange(2, 1, sh.getMaxRows() - 1, headers.length).setNumberFormat('@');
-  }
-  return sh;
-}
-function pushDev_(endpoint) {   // معرّف قصير للجهاز (لإرسال تجربة لجهاز واحد)
-  return 'd:' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(endpoint))).slice(0, 12);
-}
+function pushH_(s) { return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s))).slice(0, 14).replace(/=/g, ''); }
+function pushDev_(endpoint) { return 'd:' + pushH_(endpoint).slice(0, 12); }   // معرّف قصير للجهاز (لإرسال تجربة لجهاز واحد)
 function pushSnip_(s, n) { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+function pushList_(raw) { try { return JSON.parse(raw || '[]') || []; } catch (e) { return []; } }
 
-/* رموز الجمهور:  admin = الإدارة · c:<مركز> = مديرة المركز · m:<اسم> = مسؤولة بالاسم · cm:<مركز> = كل مسؤولات المركز
-   *c = كل المديرات · *m = كل المسؤولات */
+/* التخزين داخل «خصائص السكربت» (بدون أي ورقة بالشيت):
+   PS_<مستخدمة> = أجهزتها [{e: عنوان الاشتراك, k: رموز الجمهور, t}]   ·   PN_<وقت>_<رقم> = إشعار {t, k, a: العنوان, b: النص}
+   رموز الجمهور:  admin = الإدارة · c:<مركز> = مديرة المركز · m:<اسم> = مسؤولة بالاسم · cm:<مركز> = كل مسؤولات المركز · *c = كل المديرات · *m = كل المسؤولات */
 function pushTokensFromTargets_(targets) {   // من صيغة استهداف الإعلانات: «الكل» أو «مركز:س|مسؤولة:ص»
   const t = String(targets || '').trim();
   if (!t || t === 'الكل') return ['*c', '*m'];
@@ -5104,47 +5092,47 @@ function pushTokensFromTargets_(targets) {   // من صيغة استهداف ا�
   return out;
 }
 
-/* يسجّل الإشعار في الورقة أولاً (لأن الجوال يستدعي pushFetch فور وصول التنبيه) ثم يرسل التنبيه لكل الأجهزة المعنية دفعة واحدة */
+/* يسجّل الإشعار أولاً (لأن الجوال يستدعي pushFetch فور وصول التنبيه) ثم يرسل التنبيه لكل الأجهزة المعنية دفعة واحدة */
 function pushNotify_(tokens, title, body) {
   try {
     tokens = (tokens || []).filter(Boolean);
     if (!tokens.length) return 0;
-    const q = pushSheet_(PUSH_Q_SHEET_, PUSH_Q_HEADERS_);
-    q.appendRow([Utilities.getUuid(), Date.now(), tokens.join('|'), pushSnip_(title, 100), pushSnip_(body, 240)]);
-    const qn = q.getLastRow(); if (qn > 400) q.deleteRows(2, qn - 300);
-    const sub = pushSheet_(PUSH_SUB_SHEET_, PUSH_SUB_HEADERS_), last = sub.getLastRow();
-    if (last < 2) return 0;
-    const want = {}; tokens.forEach(function (t) { want[t] = 1; });
-    const targets = [];
-    sub.getRange(2, 1, last - 1, 6).getValues().forEach(function (r) {
-      if (String(r[0]).split('|').some(function (t) { return want[t]; })) targets.push(String(r[4]));
+    const P = PropertiesService.getScriptProperties(), now = Date.now();
+    P.setProperty('PN_' + now + '_' + Math.floor(Math.random() * 1e6), JSON.stringify({ t: now, k: tokens.join('|'), a: pushSnip_(title, 100), b: pushSnip_(body, 240) }));
+    const all = P.getProperties(), want = {}, eps = [];
+    tokens.forEach(function (t) { want[t] = 1; });
+    Object.keys(all).forEach(function (key) {
+      if (key.indexOf('PN_') === 0) { const t = Number(key.split('_')[1]); if (t && now - t > PUSH_KEEP_MS_) P.deleteProperty(key); return; }   // تنظيف القديم
+      if (key.indexOf('PS_') !== 0) return;
+      pushList_(all[key]).forEach(function (s) { if (String(s.k).split('|').some(function (t) { return want[t]; })) eps.push(s.e); });
     });
-    if (!targets.length) return 0;
-    const cache = {}, reqs = [], eps = [];
-    targets.forEach(function (e) {
+    if (!eps.length) return 0;
+    const cache = {}, reqs = [], used = [];
+    eps.forEach(function (e) {
       const auth = vapidAuth_(e, cache); if (!auth) return;
       reqs.push({ url: e, method: 'post', headers: { Authorization: auth, TTL: '86400', Urgency: 'high' }, muteHttpExceptions: true });
-      eps.push(e);
+      used.push(e);
     });
     if (!reqs.length) return 0;
-    const res = UrlFetchApp.fetchAll(reqs);
     let okN = 0; const dead = {};
-    res.forEach(function (r, i) {
+    UrlFetchApp.fetchAll(reqs).forEach(function (r, i) {
       const c = r.getResponseCode();
-      if (c >= 200 && c < 300) okN++; else if (c === 404 || c === 410) dead[eps[i]] = 1;
+      if (c >= 200 && c < 300) okN++; else if (c === 404 || c === 410) dead[used[i]] = 1;
     });
-    if (Object.keys(dead).length) pushDropEndpoints_(dead);
+    if (Object.keys(dead).length) pushDrop_(dead);
     return okN;
   } catch (e) { Logger.log('pushNotify_: ' + e.message); return 0; }
 }
-function pushDropEndpoints_(set) {   // يحذف الأجهزة المنتهية (تم إلغاء الإشعارات أو حُذف التطبيق)
+function pushDrop_(set) {   // يحذف الأجهزة المنتهية أو المُوقَفة من كل المستخدمات
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    const sh = pushSheet_(PUSH_SUB_SHEET_, PUSH_SUB_HEADERS_), n = sh.getLastRow();
-    if (n < 2) return;
-    const eps = sh.getRange(2, 5, n - 1, 1).getValues();
-    for (let i = eps.length - 1; i >= 0; i--) { if (set[String(eps[i][0])]) sh.deleteRow(i + 2); }
+    const P = PropertiesService.getScriptProperties(), all = P.getProperties();
+    Object.keys(all).forEach(function (key) {
+      if (key.indexOf('PS_') !== 0) return;
+      const l = pushList_(all[key]), f = l.filter(function (s) { return !set[s.e]; });
+      if (f.length !== l.length) { if (f.length) P.setProperty(key, JSON.stringify(f)); else P.deleteProperty(key); }
+    });
   } finally { lock.releaseLock(); }
 }
 
@@ -5152,67 +5140,60 @@ function pushDropEndpoints_(set) {   // يحذف الأجهزة المنتهية
 function pushSubscribe_(p) {
   const e = String((p.sub && p.sub.endpoint) || p.endpoint || '');
   if (!/^https:\/\//.test(e) || e.length > 700) return { ok: false, error: 'اشتراك غير صالح' };
-  const role = String(p.role || ''); let tokens, center = '', name = '', who = '';
+  const role = String(p.role || ''); let tokens, center = '', name = '';
   if (role === 'admin') {
     const a = loginAdmin_({ password: p.password }); if (!a.ok) return a;
-    tokens = ['admin']; who = 'الإدارة';
+    tokens = ['admin'];
   } else if (role === 'center') {
     const a = loginCenter_({ center: p.center, password: p.password }); if (!a.ok) return a;
-    center = dlvNorm_(a.center); tokens = ['c:' + center, '*c']; who = 'مديرة ' + center;
+    center = dlvNorm_(a.center); tokens = ['c:' + center, '*c'];
   } else if (role === 'masoula') {
     name = dlvNorm_(p.name);
     const f = sheetToObjects_('المسؤولات', CACHE_SECONDS_LONG).find(function (r) { return dlvNorm_(r['الاسم']) === name; });
     if (!name || !f) return { ok: false, error: 'اسم المسؤولة غير موجود بالشيت' };
     center = dlvNorm_(f['اسم المركز'] || '');
-    tokens = ['m:' + name, '*m']; if (center) { tokens.push('m:' + name + '@' + center); tokens.push('cm:' + center); }
-    who = 'مسؤولة ' + name;
+    tokens = ['m:' + name, '*m']; if (center) tokens.push('cm:' + center);
   } else return { ok: false, error: 'دور غير معروف' };
   tokens.push(pushDev_(e));
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
-    const sh = pushSheet_(PUSH_SUB_SHEET_, PUSH_SUB_HEADERS_), n = sh.getLastRow();
-    const now = nowParts_(), row = [tokens.join('|'), role, center, name, e, now.date + ' ' + now.time];
-    let at = 0;
-    if (n >= 2) { const eps = sh.getRange(2, 5, n - 1, 1).getValues(); for (let i = 0; i < eps.length; i++) { if (String(eps[i][0]) === e) { at = i + 2; break; } } }
-    if (at) sh.getRange(at, 1, 1, 6).setNumberFormat('@').setValues([row]);   // جهاز معروف: يُستبدل جمهوره (دخلت منه مستخدمة أخرى)
-    else sh.appendRow(row);
-    // حد أقصى 5 أجهزة لنفس المستخدمة: الأقدم يُحذف
-    const m = sh.getLastRow();
-    if (m >= 2) {
-      const all = sh.getRange(2, 1, m - 1, 6).getValues(), mine = [];
-      all.forEach(function (r, i) { if (String(r[0]).split('|')[0] === tokens[0]) mine.push(i + 2); });
-      if (mine.length > 5) mine.slice(0, mine.length - 5).reverse().forEach(function (rw) { sh.deleteRow(rw); });
-    }
+    const P = PropertiesService.getScriptProperties(), all = P.getProperties();
+    Object.keys(all).forEach(function (key) {   // الجهاز يُفصل عن أي حساب سُجّل به سابقًا (دخلت منه مستخدمة أخرى)
+      if (key.indexOf('PS_') !== 0) return;
+      const l = pushList_(all[key]), f = l.filter(function (s) { return s.e !== e; });
+      if (f.length !== l.length) { if (f.length) P.setProperty(key, JSON.stringify(f)); else P.deleteProperty(key); }
+    });
+    const key = 'PS_' + pushH_(tokens[0]), cur = pushList_(P.getProperty(key)).filter(function (s) { return s.e !== e; });
+    cur.push({ e: e, k: tokens.join('|'), t: Date.now() });
+    P.setProperty(key, JSON.stringify(cur.slice(-PUSH_MAX_DEV_)));
   } finally { lock.releaseLock(); }
   return { ok: true, since: Date.now() };
 }
 function pushUnsubscribe_(p) {
   const e = String(p.endpoint || '');
-  if (!e) return { ok: true };
-  const o = {}; o[e] = 1; pushDropEndpoints_(o);
+  if (e) { const o = {}; o[e] = 1; pushDrop_(o); }
   return { ok: true };
 }
-/* يستدعيه الـ Service Worker فور وصول التنبيه: ما الجديد لهذا الجهاز منذ آخر مرة؟ (الجهاز نفسه هو «الهوية» عبر عنوان اشتراكه السري) */
+/* يستدعيه الـ Service Worker فور وصول التنبيه: ما الجديد لهذا الجهاز منذ آخر مرة؟ (عنوان اشتراك الجهاز السري هو «هويته») */
 function pushFetch_(p) {
   const e = String(p.endpoint || '');
   if (!e) return { ok: false, error: 'لا يوجد جهاز' };
-  const sub = pushSheet_(PUSH_SUB_SHEET_, PUSH_SUB_HEADERS_), n = sub.getLastRow();
-  if (n < 2) return { ok: true, items: [], unknown: true };
-  const rows = sub.getRange(2, 1, n - 1, 6).getValues();
-  const mine = rows.find(function (r) { return String(r[4]) === e; });
+  const all = PropertiesService.getScriptProperties().getProperties();
+  let mine = null;
+  Object.keys(all).forEach(function (key) {
+    if (mine || key.indexOf('PS_') !== 0) return;
+    pushList_(all[key]).forEach(function (s) { if (s.e === e) mine = s; });
+  });
   if (!mine) return { ok: true, items: [], unknown: true };
-  const have = {}; String(mine[0]).split('|').forEach(function (t) { have[t] = 1; });
-  const since = Math.max(Number(p.since) || 0, Date.now() - 72 * 3600000);
-  const q = pushSheet_(PUSH_Q_SHEET_, PUSH_Q_HEADERS_), last = q.getLastRow();
-  let items = [];
-  if (last >= 2) {
-    const from = Math.max(2, last - 59);
-    items = q.getRange(from, 1, last - from + 1, 5).getValues().filter(function (r) {
-      return Number(r[1]) > since && String(r[2]).split('|').some(function (t) { return have[t]; });
-    }).map(function (r) { return { id: String(r[0]), t: Number(r[1]), title: String(r[3]), body: String(r[4]) }; });
-  }
-  items.sort(function (a, b) { return a.t - b.t; });
+  const have = {}; String(mine.k).split('|').forEach(function (t) { have[t] = 1; });
+  const since = Math.max(Number(p.since) || 0, Date.now() - PUSH_KEEP_MS_), items = [];
+  Object.keys(all).forEach(function (key) {
+    if (key.indexOf('PN_') !== 0) return;
+    let n; try { n = JSON.parse(all[key]); } catch (err) { return; }
+    if (n && Number(n.t) > since && String(n.k).split('|').some(function (t) { return have[t]; })) items.push({ id: key, t: Number(n.t), title: String(n.a || ''), body: String(n.b || '') });
+  });
+  items.sort(function (x, y) { return x.t - y.t; });
   return { ok: true, items: items.slice(-5), now: Date.now() };
 }
 function pushTest_(p) {
@@ -5240,6 +5221,5 @@ function installPushTriggers() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'pushDailyReminders') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('pushDailyReminders').timeBased().everyDays(1).atHour(9).create();
   vapid_();
-  pushSheet_(PUSH_SUB_SHEET_, PUSH_SUB_HEADERS_); pushSheet_(PUSH_Q_SHEET_, PUSH_Q_HEADERS_);
   Logger.log('تم تفعيل تنبيهات الجوال والتذكير اليومي (9 صباحاً).');
 }
