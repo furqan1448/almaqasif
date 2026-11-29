@@ -5068,9 +5068,19 @@ function vapid_() {   // المفتاح يُولَّد مرة واحدة داخ�
     hex = bytes_(pmod_(big_(seed), P256.n - B1) + B1, 32).map(b => ('0' + b.toString(16)).slice(-2)).join('');
     P.setProperty('VAPID_D', hex);
   }
-  const d = BigInt('0x' + hex), Q = pmul_(d, P256.g);
-  return { d: d, pub: b64u_([4].concat(bytes_(Q[0], 32), bytes_(Q[1], 32))) };
+  if (VAPID_MEMO_ && VAPID_MEMO_.hex === hex) return VAPID_MEMO_.v;
+  const d = BigInt('0x' + hex);
+  // المفتاح العام ثابت لهذا المفتاح الخاص: نحسبه مرة واحدة ونحفظه، لأن حسابه (ضرب نقطي على المنحنى) بطيء جدًا في Apps Script
+  let pub = P.getProperty('VAPID_PUB');
+  if (!pub || P.getProperty('VAPID_PUB_FOR') !== hex) {
+    const Q = pmul_(d, P256.g);
+    pub = b64u_([4].concat(bytes_(Q[0], 32), bytes_(Q[1], 32)));
+    P.setProperty('VAPID_PUB', pub); P.setProperty('VAPID_PUB_FOR', hex);
+  }
+  VAPID_MEMO_ = { hex: hex, v: { d: d, pub: pub } };
+  return VAPID_MEMO_.v;
 }
+let VAPID_MEMO_ = null;
 function es256_(d, msg) {
   const z = big_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, msg)), zb = bytes_(z, 32), db = sgn_(bytes_(d, 32));
   for (let c = 0; c < 20; c++) {   // k حتمي (RFC 6979 مبسّط)
@@ -5086,9 +5096,19 @@ function vapidAuth_(endpoint, cache) {
   const aud = (/^(https:\/\/[^\/]+)/.exec(endpoint) || [])[1]; if (!aud) return null;
   const v = vapid_();
   if (!cache[aud]) {
-    let sub = 'mailto:admin@example.com'; try { const m = Session.getEffectiveUser().getEmail(); if (m) sub = 'mailto:' + m; } catch (e) {}
-    const input = b64us_(JSON.stringify({ typ: 'JWT', alg: 'ES256' })) + '.' + b64us_(JSON.stringify({ aud: aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: sub }));
-    cache[aud] = input + '.' + b64u_(es256_(v.d, input));
+    // التوقيع (ES256 بـ BigInt) يستغرق وقتًا طويلًا، فنحفظ الرمز لكل جهة ونعيد استخدامه ما دامت صلاحيته تزيد على 3 ساعات
+    const P = PropertiesService.getScriptProperties(), pk = 'VJ_' + pushH_(aud), nowS = Math.floor(Date.now() / 1000);
+    try {
+      const sv = JSON.parse(P.getProperty(pk) || 'null');
+      if (sv && sv.pub === v.pub && sv.exp - nowS > 3 * 3600 && sv.t) cache[aud] = sv.t;
+    } catch (e) {}
+    if (!cache[aud]) {
+      let sub = 'mailto:admin@example.com'; try { const m = Session.getEffectiveUser().getEmail(); if (m) sub = 'mailto:' + m; } catch (e) {}
+      const exp = nowS + 12 * 3600;
+      const input = b64us_(JSON.stringify({ typ: 'JWT', alg: 'ES256' })) + '.' + b64us_(JSON.stringify({ aud: aud, exp: exp, sub: sub }));
+      cache[aud] = input + '.' + b64u_(es256_(v.d, input));
+      try { P.setProperty(pk, JSON.stringify({ t: cache[aud], exp: exp, pub: v.pub })); } catch (e) {}
+    }
   }
   return 'vapid t=' + cache[aud] + ', k=' + v.pub;
 }
