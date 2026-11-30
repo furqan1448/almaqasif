@@ -1632,13 +1632,15 @@ tr.am-done td { background:#eaf6ee; }
 
 <script>window.PDF_LIBS_ENABLED = true; /* مكتبات الـPDF تتحمّل بالخلفية - انظر config.js */</script>
 <script src="logo-config.js"></script>
-<script src="config.js"></script>
+<script src="config.js?v=2"></script>
 <script src="shell.js?v=10" defer></script>
 <script src="price-menu.js"></script>
 <script src="receipt-plan.js"></script>
 <script src="autosave.js"></script>
 <script>
 let isLoggedIn = sessionStorage.getItem('maqasif_admin') === 'yes';
+/* التبويب المفتوح قبل تحديث الصفحة: نقرأه هنا قبل أن يمسحه أول استدعاء لـ showAdminTab */
+const ADMIN_TAB_SAVED_ = (function () { try { return sessionStorage.getItem('maqasif_admin_tab') || ''; } catch (e) { return ''; } })();
 let allPending = [];
 let currentNotice = null;
 
@@ -1686,6 +1688,7 @@ function doLogin() {
 
 function logout() {
   sessionStorage.removeItem('maqasif_admin');
+  try { sessionStorage.removeItem('maqasif_admin_tab'); } catch (e) {}
   sessionStorage.removeItem('maqasif_admin_pw');
   document.getElementById('dashScreen').classList.add('hidden');
   document.getElementById('loginScreen').classList.remove('hidden');
@@ -1785,7 +1788,16 @@ function initAdminHome_() {
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initAdminHome_); else initAdminHome_();
 
+/* بعد تحديث الصفحة: نرجع المستخدمة إلى القسم نفسه بدل الرئيسية (بعد اكتمال تحميل الصفحة حتى تكون كل المتغيرات جاهزة) */
+function restoreAdminTab_() {
+  if (!isLoggedIn || !ADMIN_TAB_SAVED_) return;
+  const p = document.getElementById(ADMIN_TAB_SAVED_);
+  if (p && p.classList.contains('admin-tab-panel')) showAdminTab(ADMIN_TAB_SAVED_);
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', restoreAdminTab_); else restoreAdminTab_();
+
 function showAdminTab(tabId) {
+  try { if (tabId) sessionStorage.setItem('maqasif_admin_tab', tabId); else sessionStorage.removeItem('maqasif_admin_tab'); } catch (e) {}
   if (tabId) adminRecordRecent_(tabId); else setTimeout(renderAdminRecent_, 0);
   if (tabId !== 'invoicesTab' && tabId !== 'salesTab') { ['amBackBar','amBackBar2'].forEach(function (i) { const b = document.getElementById(i); if (b) b.style.display = 'none'; }); }
   document.getElementById('adminHomeView').classList.toggle('hidden', !!tabId);
@@ -5884,6 +5896,7 @@ function renderVrSaved_() {
       '<td>' + toArabicDigits(rep.data.visitNumber || '') + '</td>' +
       '<td>' + vrStatusHtml_(rep) + '</td>' +
       '<td><div class="row-actions">' +
+        '<a href="#" onclick="viewSavedVisitReport(\'' + rep.id + '\'); return false;">عرض</a>' +
         '<a href="#" onclick="printSavedVisitReport(\'' + rep.id + '\'); return false;">تحميل PDF</a>' +
         (rep.status === 'تم التوقيع'
           ? '<a href="#" onclick="amendSavedVisitReport(\'' + rep.id + '\'); return false;">تعديل التاريخ/النوع</a>' +
@@ -5910,6 +5923,11 @@ function vrOptsFromSaved_(rep) {
     signatureDataUrl: rep.headSignature || '', sigScale: (Number(f.sigScale) || 100) / 100,
     directorSignatureDataUrl: rep.directorSignature || ''
   };
+}
+
+function viewSavedVisitReport(id) {
+  const rep = vrSavedList_.find(function (x) { return x.id === id; });
+  if (rep) viewVisitReportWindow(vrOptsFromSaved_(rep));
 }
 
 function printSavedVisitReport(id) {

@@ -858,6 +858,59 @@ async function printVisitReportWindow(opts) {
   }
 }
 
+/* -------- عرض التقرير (بلا تنزيل): نفس ملف الـPDF يُفتح للمعاينة بتبويب جديد، وإن مُنعت النوافذ المنبثقة يظهر داخل الصفحة -------- */
+function vrShowPdfModal_(url, title) {
+  const old = document.getElementById('vrPdfViewModal');
+  if (old) old.remove();
+  const m = document.createElement('div');
+  m.id = 'vrPdfViewModal';
+  m.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:99999;background:rgba(0,0,0,0.6);display:flex;flex-direction:column;';
+  const bar = document.createElement('div');
+  bar.style.cssText = 'display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 14px;background:#8C1A2C;color:#fff;font-weight:700;';
+  const t = document.createElement('span');
+  t.textContent = title || 'عرض التقرير';
+  const x = document.createElement('button');
+  x.type = 'button';
+  x.textContent = 'إغلاق';
+  x.style.cssText = 'background:#fff;color:#8C1A2C;border:0;border-radius:8px;padding:6px 16px;font-weight:700;font-family:inherit;cursor:pointer;';
+  x.onclick = function () { m.remove(); };
+  bar.appendChild(t);
+  bar.appendChild(x);
+  const fr = document.createElement('iframe');
+  fr.src = url;
+  fr.style.cssText = 'flex:1;border:0;background:#fff;width:100%;';
+  m.appendChild(bar);
+  m.appendChild(fr);
+  document.body.appendChild(m);
+}
+
+async function viewVisitReportWindow(opts) {
+  /* نفتح التبويب فورًا (داخل نقرة المستخدمة) قبل العمل غير المتزامن حتى لا يمنعه المتصفح */
+  let win = null;
+  try { win = window.open('', '_blank'); } catch (e) { win = null; }
+  if (win) {
+    try { win.document.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>تقرير الزيارة</title></head><body style="font-family:sans-serif;text-align:center;padding:40px;color:#8C1A2C;">جارٍ تجهيز التقرير…</body></html>'); } catch (e) {}
+  }
+  const fail = function (msg) { try { if (win) win.close(); } catch (e) {} alert(msg); };
+  window.PDF_LIBS_ENABLED = true;
+  if (typeof html2pdf === 'undefined') { try { await ensurePdfLibs_(); } catch (e) {} }
+  if (typeof html2pdf === 'undefined' || !document.getElementById('vrPdfHost')) {
+    fail('تعذّر تحميل أداة إنشاء PDF، تأكدي من اتصالك بالإنترنت وحاولي مرة أخرى');
+    return;
+  }
+  try {
+    const host = renderVisitReportToHost_(opts);
+    if (!host) { try { if (win) win.close(); } catch (e) {} return; }
+    const blob = await visitReportPdfBlob_(host, visitReportFileName_(opts));
+    const url = URL.createObjectURL(blob);
+    if (win && !win.closed) { win.location.href = url; }
+    else { vrShowPdfModal_(url, 'تقرير الزيارة'); }
+    setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 10 * 60 * 1000);
+  } catch (e) {
+    fail('تعذّر إنشاء ملف PDF، حاولي مرة أخرى');
+  }
+}
+
 function printVisitReportWindowLegacy_(opts) {
   const win = window.open('', '_blank');
   if (!win) {

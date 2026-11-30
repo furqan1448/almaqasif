@@ -719,6 +719,8 @@ input.no-spin { -moz-appearance: textfield; appearance: textfield; }
 <script>
 let currentCenter = sessionStorage.getItem('maqasif_center') || '';
 let isReadOnlyCenter = sessionStorage.getItem('maqasif_center_readonly') === '1';
+/* القسم المفتوح قبل تحديث الصفحة: نقرأه هنا قبل أن يمسحه أول استدعاء لـ showView */
+let _restoreView_ = (function () { try { return sessionStorage.getItem('maqasif_view_center') || ''; } catch (e) { return ''; } })();
 let currentNoticeType = '';
 let currentNoticeReason = '';
 let currentNoticeDataUrl = '';
@@ -892,6 +894,8 @@ function doLogin() {
 }
 
 function logout() {
+  try { sessionStorage.removeItem('maqasif_view_center'); } catch (e) {}
+  _restoreView_ = '';
   if (typeof deliveryNoticeReset_ === 'function') deliveryNoticeReset_();
   if (typeof popupNoticeReset_ === 'function') popupNoticeReset_();
   if (typeof actionAlertReset_ === 'function') actionAlertReset_();
@@ -913,6 +917,11 @@ function showDashboard() {
   document.getElementById('centerNameChip').textContent = currentCenter;
   applyReadOnlyRestrictions();
   showView('homeView');
+  if (_restoreView_) {   /* بعد تحديث الصفحة: نرجع للقسم نفسه بدل الرئيسية (بعد اكتمال تحميل الصفحة) */
+    const rv = _restoreView_; _restoreView_ = '';
+    const goRv = function () { if (document.getElementById(rv)) showView(rv); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', goRv); else goRv();
+  }
   refreshPendingBadge();
   loadHomeAnnouncements();
   initEvalTile_();
@@ -941,6 +950,7 @@ function applyReadOnlyRestrictions() {
 }
 
 function showView(id) {
+  try { if (id && id !== 'homeView' && id !== 'noticeFormView') sessionStorage.setItem('maqasif_view_center', id); else sessionStorage.removeItem('maqasif_view_center'); } catch (e) {}
   ['homeView', 'salesView', 'noticeFormView', 'noticesView', 'invoicesView', 'returnsView', 'attachmentsView', 'difficultiesView', 'announcementsView', 'priceListView', 'cardsDeliverView', 'cardsReceiveView', 'cardsFollowupView', 'meetingMinutesView', 'ordersView', 'visitReportsView', 'masoulaEvalView'].forEach(function (v) {
     document.getElementById(v).classList.toggle('hidden', v !== id);
   });
