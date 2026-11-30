@@ -762,7 +762,7 @@ tr.am-done td { background:#eaf6ee; }
       <div class="card"><h3 style="margin-top:0;color:var(--maroon);font-size:1rem;">🧾 إشعارات المركز <span id="caNtCount" style="color:#8a7d76;font-size:0.8rem;"></span></h3>
         <div class="table-scroll"><table class="log-table"><thead><tr><th>النوع</th><th>المبلغ</th><th>المسلّمة</th><th>التاريخ</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody id="caNtBody"></tbody></table></div></div>
       <div class="card"><h3 style="margin-top:0;color:var(--maroon);font-size:1rem;">📄 الفواتير <span id="caInvCount" style="color:#8a7d76;font-size:0.8rem;"></span></h3>
-        <div class="table-scroll"><table class="log-table"><thead><tr><th>النوع</th><th>رقم الفاتورة</th><th>المصدر</th><th>التاريخ</th><th>رأس المال</th><th>الربح</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody id="caInvBody"></tbody></table></div></div>
+        <div class="table-scroll"><table class="log-table"><thead><tr><th>النوع</th><th>رقم الفاتورة</th><th>المصدر</th><th>التاريخ</th><th>رأس المال</th><th>الربح</th><th>المبلغ الإجمالي</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody id="caInvBody"></tbody></table></div><div id="caInvSum"></div></div>
       <div class="card"><h3 style="margin-top:0;color:var(--maroon);font-size:1rem;">📊 المبيعات <span id="caSalesCount" style="color:#8a7d76;font-size:0.8rem;"></span></h3>
         <div class="table-scroll"><table class="log-table"><thead><tr><th>اليوم</th><th>التاريخ</th><th>المبلغ</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody id="caSalesBody"></tbody></table></div></div>
     </div>
@@ -7149,8 +7149,10 @@ function caRenderInv_() {
   document.getElementById('caInvCount').textContent = '(' + caInv_.length + ')';
   document.getElementById('caInvBody').innerHTML = caInv_.length ? caInv_.map(function (v, i) {
     const p = invoiceRowParts_(v);
-    return '<tr><td>' + caEsc_(p.type) + '</td><td>' + caEsc_(v['رقم الفاتورة'] || '—') + '</td><td>' + caEsc_(v['مصدر الفاتورة'] || '—') + '</td><td>' + caEsc_(toHijriStr(v['التاريخ'])) + '</td><td>' + p.amount.toFixed(2) + '</td><td>' + p.profit.toFixed(2) + '</td><td>' + caEsc_(v['ملاحظات'] || '') + '</td><td>' + caActs_('inv', i) + '</td></tr>';
-  }).join('') : caEmpty_(8, 'لا توجد فواتير');
+    return '<tr><td>' + caEsc_(p.type) + '</td><td>' + caEsc_(v['رقم الفاتورة'] || '—') + '</td><td>' + caEsc_(v['مصدر الفاتورة'] || '—') + '</td><td>' + caEsc_(toHijriStr(v['التاريخ'])) + '</td><td>' + p.amount.toFixed(2) + '</td><td>' + p.profit.toFixed(2) + '</td><td><b>' + p.effect.toFixed(2) + '</b></td><td>' + caEsc_(v['ملاحظات'] || '') + '</td><td>' + caActs_('inv', i) + '</td></tr>';
+  }).join('') : caEmpty_(9, 'لا توجد فواتير');
+  const sumBox = document.getElementById('caInvSum');
+  if (sumBox) sumBox.innerHTML = caInv_.length ? invoiceSummaryHtml_(invoiceSummary_(caInv_)) : '';
 }
 function caRenderSales_() {
   const list = sortSalesNewestFirst_(caSales_.slice());
