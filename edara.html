@@ -761,7 +761,7 @@ tr.am-done td { background:#eaf6ee; }
       </div>
       <div class="card"><h3 style="margin-top:0;color:var(--maroon);font-size:1rem;">🧾 إشعارات المركز <span id="caNtCount" style="color:#8a7d76;font-size:0.8rem;"></span></h3>
         <div class="table-scroll"><table class="log-table"><thead><tr><th>النوع</th><th>المبلغ</th><th>المسلّمة</th><th>التاريخ</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody id="caNtBody"></tbody></table></div></div>
-      <div class="card"><h3 style="margin-top:0;color:var(--maroon);font-size:1rem;">📄 الفواتير <span id="caInvCount" style="color:#8a7d76;font-size:0.8rem;"></span></h3>
+      <div class="card"><h3 style="margin-top:0;color:var(--maroon);font-size:1rem;">📄 الفواتير <span id="caInvCount" style="color:#8a7d76;font-size:0.8rem;"></span> <button class="btn outline" type="button" onclick="caAddInv_()" style="width:auto;padding:4px 12px;font-size:0.85rem;margin-inline-start:8px;">➕ إضافة فاتورة</button></h3>
         <div class="table-scroll"><table class="log-table"><thead><tr><th>النوع</th><th>رقم الفاتورة</th><th>المصدر</th><th>التاريخ</th><th>رأس المال</th><th>الربح</th><th>المبلغ الإجمالي</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody id="caInvBody"></tbody></table></div><div id="caInvSum"></div></div>
       <div class="card"><h3 style="margin-top:0;color:var(--maroon);font-size:1rem;">📊 المبيعات <span id="caSalesCount" style="color:#8a7d76;font-size:0.8rem;"></span></h3>
         <div class="table-scroll"><table class="log-table"><thead><tr><th>اليوم</th><th>التاريخ</th><th>المبلغ</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody id="caSalesBody"></tbody></table></div></div>
@@ -7181,6 +7181,33 @@ function caModal_(title, fields, onSave, afterSave, setup) {
   document.getElementById('caModalOv').style.display = 'flex';
   if (setup) setup();
 }
+/* إضافة قيد (فاتورة/مشتريات/مصروفات) من الإدارة داخل حساب المركز، ويظهر لدى المركز موسومًا «تم تسجيلها من قبل الإدارة» */
+function caAddInv_() {
+  const center = caCenter_;
+  if (!center) return;
+  caModal_('إضافة فاتورة — ' + center, [
+    { id: 'no', label: 'رقم الفاتورة', value: '' },
+    { id: 'src', label: 'مصدر الفاتورة', value: '' },
+    { id: 'date', label: 'التاريخ', type: 'date', value: todayStr() },
+    { id: 'amt', label: 'رأس المال (ريال)', type: 'number', value: '' },
+    { id: 'prf', label: 'الربح (ريال)', type: 'number', value: '' },
+    { id: 'notes', label: 'ملاحظات', value: '' }
+  ], function (f) {
+    const type = document.getElementById('caAddType').value;
+    if (!(Number(f.amt) > 0)) return Promise.resolve({ ok: false, error: 'أدخلي المبلغ' });
+    const pw = aevPw_(true);
+    if (!pw) return Promise.resolve({ ok: false, error: 'كلمة مرور الإدارة مطلوبة' });
+    return callApi('recordInvoice', {
+      adminPw: pw, center: center, entryType: type, invoiceNumber: String(f.no || '').trim(), invoiceSource: String(f.src || '').trim(),
+      date: f.date || todayStr(), totalAmount: Number(f.amt), profit: type === 'مصروفات' ? 0 : (Number(f.prf) || 0), notes: String(f.notes || '').trim()
+    }).then(function (r) { if (!r || !r.ok) aevAuthFailed_(r); return r; });
+  }, null, function () {
+    document.getElementById('caModalExtra').innerHTML =
+      '<label>نوع القيد</label><select id="caAddType" onchange="var t=this.value,a=document.getElementById(\'caF_amt\'),pr=document.getElementById(\'caF_prf\');a.previousElementSibling.textContent=t===\'فاتورة\'?\'رأس المال (ريال)\':(t===\'مشتريات\'?\'قيمة المشتريات (ريال)\':\'المبلغ (ريال)\');pr.style.display=pr.previousElementSibling.style.display=t===\'مصروفات\'?\'none\':\'\';">' +
+      '<option value="فاتورة">فاتورة</option><option value="مشتريات">مشتريات</option><option value="مصروفات">مصروفات</option></select>';
+  });
+}
+
 function caEdit_(kind, i) {
   if (kind === 'sale') {
     const v = caSales_[i];
