@@ -428,7 +428,7 @@ tr.am-done td { background:#eaf6ee; }
       <div class="card vs-fold-card">
         <details class="vs-fold">
           <summary>
-            <span class="vs-fold-title">مكافآت متعاونات المقاصف (١٠٪ من المبيعات)</span>
+            <span class="vs-fold-title">مكافآت متعاونات المقاصف (١٠٪ من المطلوب تسليمه)</span>
             <span class="vs-fold-count no" id="rewardSumCount">…</span>
             <span class="vs-fold-arrow" aria-hidden="true">▾</span>
           </summary>
@@ -448,7 +448,7 @@ tr.am-done td { background:#eaf6ee; }
             </div>
           </div>
           <table class="log-table">
-            <thead><tr><th>المركز</th><th>مجموع المبيعات</th><th>المكافأة المفترضة (مقرّبة)</th><th>المبلغ في الإشعار</th><th>الحالة</th></tr></thead>
+            <thead><tr><th>المركز</th><th>المطلوب تسليمه (بيان الفواتير)</th><th>المكافأة المفترضة (مقرّبة)</th><th>المبلغ في الإشعار</th><th>الحالة</th></tr></thead>
             <tbody id="rewardSumTbody"><tr><td colspan="5">جاري التحميل...</td></tr></tbody>
             <tfoot><tr><td>الإجمالي</td><td id="rewardSumSales">0</td><td id="rewardSumReward">0</td><td id="rewardSumPaid">0</td><td></td></tr></tfoot>
           </table>
@@ -2979,15 +2979,17 @@ function loadRewardSummary_() {
   const term = document.getElementById('rewardTermFilter').value || 'current';
   rewardSummaryTerm_ = term;
   tbody.innerHTML = '<tr><td colspan="5">جاري التحميل...</td></tr>';
-  Promise.all([callApi('getSales', { term: term }), callApi('getAllNotices', { term: term })]).then(function (res) {
+  Promise.all([callApi('getInvoices', { term: term }), callApi('getAllNotices', { term: term })]).then(function (res) {
     if (term !== rewardSummaryTerm_) return;
-    const sales = (res[0] && res[0].ok && res[0].sales) || [];
+    const invs = (res[0] && res[0].ok && res[0].invoices) || [];
+    const byCenter = {};
+    invs.forEach(function (x) { const c = String(x['اسم المركز'] || '').trim(); if (c) (byCenter[c] = byCenter[c] || []).push(x); });
     const nr = res[1] || {};
     const notices = [].concat(nr.pending || [], nr.done || []).filter(isRewardNotice_);
     const map = {};
     const row = function (c) { c = String(c || '').trim(); return map[c] || (map[c] = { center: c, sales: 0, paid: 0, count: 0, pending: 0 }); };
     (centersListCache || []).forEach(row);
-    sales.forEach(function (x) { if (String(x['اسم المركز'] || '').trim()) row(x['اسم المركز']).sales += Number(x['المبلغ']) || 0; });
+    Object.keys(byCenter).forEach(function (c) { row(c).sales = Math.max(0, invoiceSummary_(byCenter[c]).deliverable); });
     notices.forEach(function (n) {
       const r = row(n['اسم المركز']);
       r.paid += Number(n['المبلغ']) || 0; r.count++;
@@ -3040,37 +3042,38 @@ function renderRewardSummary_() {
 function exportRewardSummary_() {
   if (!rewardSummaryRows_.length) { alert('لا توجد بيانات لتصديرها'); return; }
   exportToExcel(rewardSummaryRows_.map(function (r) {
-    return { 'المركز': r.center, 'مجموع المبيعات': r.sales, 'المكافأة المفترضة (١٠٪)': r.reward, 'المبلغ في الإشعار': r.count ? r.paid : '', 'الحالة': r.status };
+    return { 'المركز': r.center, 'المطلوب تسليمه': r.sales, 'المكافأة المفترضة (١٠٪)': r.reward, 'المبلغ في الإشعار': r.count ? r.paid : '', 'الحالة': r.status };
   }), 'مكافآت-المتعاونات', 'المكافآت');
 }
 
 function printRewardSummary_() {
   if (!rewardSummaryRows_.length) { alert('لا توجد بيانات لطباعتها'); return; }
-  printReport('مكافآت متعاونات المقاصف (١٠٪ من المبيعات)', rewardTermLabel_(rewardSummaryTerm_), [
-    { key: 'center', label: 'المركز' }, { key: 'sales', label: 'مجموع المبيعات' }, { key: 'reward', label: 'المكافأة المفترضة' },
+  printReport('مكافآت متعاونات المقاصف (١٠٪ من المطلوب تسليمه)', rewardTermLabel_(rewardSummaryTerm_), [
+    { key: 'center', label: 'المركز' }, { key: 'sales', label: 'المطلوب تسليمه' }, { key: 'reward', label: 'المكافأة المفترضة' },
     { key: 'paid', label: 'المبلغ في الإشعار' }, { key: 'status', label: 'الحالة' }
   ], rewardSummaryRows_.map(function (r) {
     return { center: r.center, sales: r.sales.toFixed(2), reward: String(r.reward), paid: r.count ? r.paid.toFixed(2) : '—', status: r.status };
   }));
 }
 
-/* عند فتح إشعار تسليم مكافأة: يُقارن المبلغ المكتوب بـ ١٠٪ من مبيعات المركز في فصل الإشعار */
+/* عند فتح إشعار تسليم مكافأة: يُقارن المبلغ المكتوب بـ ١٠٪ من «المطلوب تسليمه» في بيان الفواتير (رأس المال + الربح) لفصل الإشعار */
 function checkRewardNotice_(n) {
   const box = document.getElementById('rewardCheckBox'), body = document.getElementById('rewardCheckBody');
   if (!box) return;
   if (!n || !isRewardNotice_(n) || hasMasoula_(n['اسم المركز'])) { box.classList.add('hidden'); return; }
   box.classList.remove('hidden');
-  body.textContent = 'جارِ حساب المبلغ المفترض من سجل البيع اليومي...';
+  body.textContent = 'جارِ حساب المبلغ المفترض من بيان الفواتير...';
   const id = n['معرف'];
   const term = String(n['فصل الأرشفة'] || '').trim() || 'current';
-  callApi('getSales', { center: n['اسم المركز'], term: term }).then(function (r) {
+  callApi('getInvoices', { center: n['اسم المركز'], term: term }).then(function (r) {
     if (!currentNotice || currentNotice['معرف'] !== id) return;
-    const total = ((r && r.ok && r.sales) || []).reduce(function (t, x) { return t + (Number(x['المبلغ']) || 0); }, 0);
-    const reward = Math.round(total * REWARD_RATE_)   /* تقريب لأقرب ريال: 11.3 ← 11، و11.6 ← 12 */;
+    const list = (r && r.ok && r.invoices) || [];
+    const due = list.length ? invoiceSummary_(list).deliverable : 0;
+    const reward = Math.max(0, Math.round(due * REWARD_RATE_))   /* تقريب لأقرب ريال: 11.3 ← 11، و11.6 ← 12 */;
     const amount = Number(n['المبلغ']) || 0;
     const same = Math.abs(amount - reward) <= 0.01;
     body.innerHTML = 'المبلغ المكتوب في الإشعار: <b>' + amount.toFixed(2) + ' ريال</b><br>' +
-      'المبلغ المفترض (١٠٪ مقرّبة لأقرب ريال من مبيعات ' + rewardTermLabel_(term) + ' البالغة ' + total.toFixed(2) + ' ريال): <b>' + reward + ' ريال</b><br>' +
+      'المبلغ المفترض (١٠٪ مقرّبة لأقرب ريال من «المطلوب تسليمه» في بيان الفواتير ' + rewardTermLabel_(term) + ' البالغ ' + due.toFixed(2) + ' ريال): <b>' + reward + ' ريال</b><br>' +
       (same ? '<span style="color:#1f6b40;font-weight:700;">✔ المبلغ مطابق</span>'
             : '<span style="color:#b3261e;font-weight:700;">⚠ المبلغ غير مطابق، والفرق ' + Math.abs(amount - reward).toFixed(2) + ' ريال</span>');
   }).catch(function () { body.textContent = 'تعذّر حساب المبلغ المفترض.'; });
