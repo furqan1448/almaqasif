@@ -285,3 +285,61 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
+
+
+/* ===== تفريغ خانات البحث تلقائياً =====
+   خانة البحث تُستعمل للوصول للشيء فقط، فلا يبقى فيها ما كُتب:
+   - عند الانتقال من شاشة/تبويب لآخر.
+   - عند الرجوع للصفحة (زر الرجوع أو العودة للتطبيق من الخلفية).
+   لا يمسّ حقول البيانات ولا القوائم القابلة للكتابة المرتبطة باختيار مركز (as-select).
+   يعمل في marakez.html و masoulat.html و edara.html (يُضاف بعد autosave.js). */
+(function () {
+  'use strict';
+
+  var SEL = 'input[type="search"], input[enterkeyhint="search"], input[id$="Search"], input[id*="Search"], input.search-box, input.rs-search, input.ann-seen-search';
+
+  function isSearchBox(el) {
+    if (!el || el.disabled || el.readOnly) return false;
+    if (el.closest('[data-noad]') || /(^|\s)as-select(\s|$)/.test(el.className || '')) return false;   // اختيار مركز = بيانات
+    var t = (el.type || '').toLowerCase();
+    if (t === 'password' || t === 'hidden' || t === 'checkbox' || t === 'radio' || t === 'file') return false;
+    return true;
+  }
+
+  function clearBox(el) {
+    if (!el.value) return;
+    el.value = '';
+    try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}   // تُحدّث القائمة المعروضة
+  }
+
+  function clearAll() {
+    Array.prototype.forEach.call(document.querySelectorAll(SEL), function (el) {
+      if (isSearchBox(el)) clearBox(el);
+    });
+    /* حالات محفوظة في المتغيرات تُعاد كتابتها في الخانة عند إعادة رسم الشاشة */
+    try { if (typeof amQuery_ !== 'undefined') amQuery_ = ''; } catch (e) {}
+    try { if (typeof rsFilter_ !== 'undefined' && rsFilter_) rsFilter_.q = ''; } catch (e) {}
+  }
+
+  function wrap(name) {
+    var fn = window[name];
+    if (typeof fn !== 'function' || fn.__srWrapped) return;
+    var w = function () {
+      clearAll();                       // نفرّغ البحث قبل مغادرة الشاشة الحالية
+      return fn.apply(this, arguments);
+    };
+    w.__srWrapped = true;
+    window[name] = w;
+  }
+
+  function init() {
+    wrap('showView');
+    wrap('showAdminTab');
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+
+  window.addEventListener('pageshow', function (e) { if (e.persisted) clearAll(); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') clearAll(); });
+})();
