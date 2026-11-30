@@ -109,7 +109,7 @@
   function remLabel(btn, done) { btn.className = 'sh-rem' + (done ? ' done' : ''); btn.textContent = done ? '✔ أُرسل' : '📲 تذكير'; }
   function remText(it, name) {
     var what = it.kind === 'visit' ? 'تقرير الزيارة' : 'الإشعار';
-    return 'السلام عليكم ورحمة الله وبركاته\n' + (name ? 'الأستاذة/ ' + name + ' — ' : '') + 'مديرة ' + it.center + '\n\n' +
+    return 'السلام عليكم ورحمة الله وبركاته\n\n' +
       'نفيدكم بأن ' + what + ' بانتظار توقيعكم في نظام وحدة المقاصف، ونأمل التكرم بالدخول إلى النظام وتوقيعه في أقرب وقت ممكن.\n\nشاكرين لكم تعاونكم.';
   }
   function remindBtn(it) {
