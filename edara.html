@@ -762,7 +762,7 @@ tr.am-done td { background:#eaf6ee; }
       <div class="card"><h3 style="margin-top:0;color:var(--maroon);font-size:1rem;">🧾 إشعارات المركز <span id="caNtCount" style="color:#8a7d76;font-size:0.8rem;"></span></h3>
         <div class="table-scroll"><table class="log-table"><thead><tr><th>النوع</th><th>المبلغ</th><th>المسلّمة</th><th>التاريخ</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody id="caNtBody"></tbody></table></div></div>
       <div class="card"><h3 style="margin-top:0;color:var(--maroon);font-size:1rem;">📄 الفواتير <span id="caInvCount" style="color:#8a7d76;font-size:0.8rem;"></span> <button class="btn outline" type="button" onclick="caAddInv_()" style="width:auto;padding:4px 12px;font-size:0.85rem;margin-inline-start:8px;">➕ إضافة فاتورة</button></h3>
-        <div class="table-scroll"><table class="log-table"><thead><tr><th>النوع</th><th>رقم الفاتورة</th><th>المصدر</th><th>التاريخ</th><th>رأس المال</th><th>الربح</th><th>المبلغ الإجمالي</th><th>ملاحظات</th><th>حالة المراجعة</th><th>إجراء</th></tr></thead><tbody id="caInvBody"></tbody></table></div><div id="caInvSum"></div></div>
+        <div class="table-scroll"><table class="log-table"><thead><tr><th>النوع</th><th>رقم الفاتورة</th><th>المصدر</th><th>التاريخ</th><th>رأس المال</th><th>الربح</th><th>المبلغ الإجمالي</th><th>ملاحظات</th><th>ملاحظات الإدارة</th><th>حالة المراجعة</th><th>إجراء</th></tr></thead><tbody id="caInvBody"></tbody></table></div><div id="caInvSum"></div></div>
       <div class="card"><h3 style="margin-top:0;color:var(--maroon);font-size:1rem;">📊 المبيعات <span id="caSalesCount" style="color:#8a7d76;font-size:0.8rem;"></span></h3>
         <div class="table-scroll"><table class="log-table"><thead><tr><th>اليوم</th><th>التاريخ</th><th>المبلغ</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody id="caSalesBody"></tbody></table></div></div>
     </div>
@@ -7129,7 +7129,7 @@ function caBack_() { showAdminTab('amountsTab'); }
 function caLoad_() {
   const c = caCenter_, term = document.getElementById('caTerm').value || 'current';
   const wait = function (id, n) { document.getElementById(id).innerHTML = '<tr><td colspan="' + n + '">جاري التحميل...</td></tr>'; };
-  wait('caNtBody', 6); wait('caInvBody', 10); wait('caSalesBody', 5);
+  wait('caNtBody', 6); wait('caInvBody', 11); wait('caSalesBody', 5);
   callApi('getCenterNotices', { center: c, term: term }).then(function (r) { caNt_ = (r && r.notices) || []; caRenderNt_(); });
   callApi('getInvoices', { center: c, term: term }).then(function (r) { caInv_ = sortInvoicesNewestFirst_((r && r.invoices) || []); caRenderInv_(); });
   callApi('getSales', { center: c, term: term }).then(function (r) { caSales_ = (r && r.sales) || []; caRenderSales_(); });
@@ -7149,10 +7149,27 @@ function caRenderInv_() {
   document.getElementById('caInvCount').textContent = '(' + caInv_.length + ')';
   document.getElementById('caInvBody').innerHTML = caInv_.length ? caInv_.map(function (v, i) {
     const p = invoiceRowParts_(v);
-    return '<tr><td>' + caEsc_(p.type) + '</td><td>' + caEsc_(v['رقم الفاتورة'] || '—') + '</td><td>' + caEsc_(v['مصدر الفاتورة'] || '—') + '</td><td>' + caEsc_(toHijriStr(v['التاريخ'])) + '</td><td>' + p.amount.toFixed(2) + '</td><td>' + p.profit.toFixed(2) + '</td><td><b>' + p.effect.toFixed(2) + '</b></td><td>' + caEsc_(v['ملاحظات'] || '') + '</td><td><input type="checkbox" ' + (v['حالة المراجعة'] ? 'checked' : '') + ' onchange="caToggleReview_(' + i + ', this)" title="تمت المراجعة" style="width:20px;height:20px;margin:0;accent-color:#1f6b40;"></td><td>' + caActs_('inv', i) + '</td></tr>';
-  }).join('') : caEmpty_(10, 'لا توجد فواتير');
+    return '<tr><td>' + caEsc_(p.type) + '</td><td>' + caEsc_(v['رقم الفاتورة'] || '—') + '</td><td>' + caEsc_(v['مصدر الفاتورة'] || '—') + '</td><td>' + caEsc_(toHijriStr(v['التاريخ'])) + '</td><td>' + p.amount.toFixed(2) + '</td><td>' + p.profit.toFixed(2) + '</td><td><b>' + p.effect.toFixed(2) + '</b></td><td>' + caEsc_(v['ملاحظات'] || '') + '</td><td><input type="text" maxlength="300" value="' + caEsc_(v['ملاحظات الإدارة'] || '') + '" placeholder="اكتبي ملاحظة..." onchange="caSaveAdminNote_(' + i + ', this)" style="width:150px;min-width:110px;padding:5px 6px;font-size:0.8rem;margin:0;"></td><td><input type="checkbox" ' + (v['حالة المراجعة'] ? 'checked' : '') + ' onchange="caToggleReview_(' + i + ', this)" title="تمت المراجعة" style="width:20px;height:20px;margin:0;accent-color:#1f6b40;"></td><td>' + caActs_('inv', i) + '</td></tr>';
+  }).join('') : caEmpty_(11, 'لا توجد فواتير');
   const sumBox = document.getElementById('caInvSum');
   if (sumBox) sumBox.innerHTML = caInv_.length ? invoiceSummaryHtml_(invoiceSummary_(caInv_)) : '';
+}
+/* «ملاحظات الإدارة» على الفاتورة: تُحفظ عند الخروج من الخانة، ويصل المركز ومسؤولاته إشعار بها */
+function caSaveAdminNote_(i, inp) {
+  const v = caInv_[i]; if (!v) return;
+  const prev = v['ملاحظات الإدارة'] || '', note = inp.value.trim();
+  if (note === prev) return;
+  const pw = aevPw_(true);
+  if (!pw) { inp.value = prev; return; }
+  inp.disabled = true;
+  callApi('setInvoiceAdminNote', { row: v._row, note: note, adminPw: pw }).then(function (r) {
+    inp.disabled = false;
+    if (!r || !r.ok) { aevAuthFailed_(r); throw new Error((r && r.error) || ''); }
+    v['ملاحظات الإدارة'] = note;
+  }).catch(function () {
+    inp.disabled = false; inp.value = prev;
+    alert('تعذّر حفظ الملاحظة، حاولي مرة أخرى. وإن لم تكن نسخة Code.gs المنشورة محدّثة فانشري إصدارًا جديدًا.');
+  });
 }
 /* علامة «حالة المراجعة» لكل فاتورة (تُحفظ في شيت الفواتير) */
 function caToggleReview_(i, box) {

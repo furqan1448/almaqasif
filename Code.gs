@@ -1588,6 +1588,7 @@ function dispatch_(p, T0_) {
     case 'updateInvoice': return (updateInvoice_(p));
     case 'deleteInvoice': return (deleteInvoice_(p));
     case 'setInvoiceReview': return (setInvoiceReview_(p));
+    case 'setInvoiceAdminNote': return (setInvoiceAdminNote_(p));
 
     case 'getAttendance': return (getAttendance_(p));
     case 'recordAttendance': return (recordAttendance_(p));
@@ -2851,6 +2852,35 @@ function setInvoiceReview_(p) {
   sh.getRange(row, colIndex_(sh, INV_REVIEW_COL_)).setValue(on ? '✔' : '');
   invalidateCache_('الفواتير');
   return { ok: true, reviewed: on };
+}
+
+/* ملاحظات الإدارة على الفاتورة: عمود «ملاحظات الإدارة» في شيت «الفواتير» (يُنشأ تلقائياً) تكتبه الإدارة وتراه المراكز، ويصلهم إشعار عند كتابة ملاحظة جديدة */
+const INV_ADMIN_NOTE_COL_ = 'ملاحظات الإدارة';
+function setInvoiceAdminNote_(p) {
+  let isAdmin = false; try { isAdmin = !!loginAdmin_({ password: p.adminPw }).ok; } catch (e) {}
+  if (!isAdmin) return { ok: false, auth: true, error: 'كلمة مرور الإدارة غير صحيحة' };
+  const row = Number(p.row);
+  if (!(row >= 2)) return { ok: false, error: 'السطر غير صحيح' };
+  const note = String(p.note || '').trim().slice(0, 300);
+  const sh = sheet_('الفواتير');
+  if (colIndex_(sh, INV_ADMIN_NOTE_COL_) === -1) {
+    sh.getRange(1, sh.getLastColumn() + 1).setValue(INV_ADMIN_NOTE_COL_).setFontWeight('bold');
+    delete _headerRowCache_[sh.getSheetId()];
+  }
+  const noteCol = colIndex_(sh, INV_ADMIN_NOTE_COL_);
+  const old = String(sh.getRange(row, noteCol).getValue() || '').trim();
+  sh.getRange(row, noteCol).setValue(note);
+  invalidateCache_('الفواتير');
+  if (note && note !== old) {   // إشعار للمركز ومسؤولاته بالملاحظة الجديدة أو المعدّلة
+    const cc = colIndex_(sh, 'اسم المركز'), tc = colIndex_(sh, ENTRY_TYPE_COL_), nc = colIndex_(sh, 'رقم الفاتورة');
+    const center = cc !== -1 ? String(sh.getRange(row, cc).getValue() || '').trim() : '';
+    if (center) {
+      const num = nc !== -1 ? sh.getRange(row, nc).getValue() : '';
+      const what = cleanEntryType_(tc !== -1 ? sh.getRange(row, tc).getValue() : '') + (num ? ' رقم ' + num : '');
+      pushNotify_(['c:' + dlvNorm_(center), 'cm:' + dlvNorm_(center)], 'ملاحظة من الإدارة على ' + what, pushSnip_(note, 140), 'inv');
+    }
+  }
+  return { ok: true, note: note };
 }
 
 function deleteInvoice_(p) {
