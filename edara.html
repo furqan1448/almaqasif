@@ -762,7 +762,7 @@ tr.am-done td { background:#eaf6ee; }
       <div class="card"><h3 style="margin-top:0;color:var(--maroon);font-size:1rem;">🧾 إشعارات المركز <span id="caNtCount" style="color:#8a7d76;font-size:0.8rem;"></span></h3>
         <div class="table-scroll"><table class="log-table"><thead><tr><th>النوع</th><th>المبلغ</th><th>المسلّمة</th><th>التاريخ</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody id="caNtBody"></tbody></table></div></div>
       <div class="card"><h3 style="margin-top:0;color:var(--maroon);font-size:1rem;">📄 الفواتير <span id="caInvCount" style="color:#8a7d76;font-size:0.8rem;"></span> <button class="btn outline" type="button" onclick="caAddInv_()" style="width:auto;padding:4px 12px;font-size:0.85rem;margin-inline-start:8px;">➕ إضافة فاتورة</button></h3>
-        <div class="table-scroll"><table class="log-table"><thead><tr><th>النوع</th><th>رقم الفاتورة</th><th>المصدر</th><th>التاريخ</th><th>رأس المال</th><th>الربح</th><th>المبلغ الإجمالي</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody id="caInvBody"></tbody></table></div><div id="caInvSum"></div></div>
+        <div class="table-scroll"><table class="log-table"><thead><tr><th>النوع</th><th>رقم الفاتورة</th><th>المصدر</th><th>التاريخ</th><th>رأس المال</th><th>الربح</th><th>المبلغ الإجمالي</th><th>ملاحظات</th><th>حالة المراجعة</th><th>إجراء</th></tr></thead><tbody id="caInvBody"></tbody></table></div><div id="caInvSum"></div></div>
       <div class="card"><h3 style="margin-top:0;color:var(--maroon);font-size:1rem;">📊 المبيعات <span id="caSalesCount" style="color:#8a7d76;font-size:0.8rem;"></span></h3>
         <div class="table-scroll"><table class="log-table"><thead><tr><th>اليوم</th><th>التاريخ</th><th>المبلغ</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody id="caSalesBody"></tbody></table></div></div>
     </div>
@@ -7129,7 +7129,7 @@ function caBack_() { showAdminTab('amountsTab'); }
 function caLoad_() {
   const c = caCenter_, term = document.getElementById('caTerm').value || 'current';
   const wait = function (id, n) { document.getElementById(id).innerHTML = '<tr><td colspan="' + n + '">جاري التحميل...</td></tr>'; };
-  wait('caNtBody', 6); wait('caInvBody', 8); wait('caSalesBody', 5);
+  wait('caNtBody', 6); wait('caInvBody', 10); wait('caSalesBody', 5);
   callApi('getCenterNotices', { center: c, term: term }).then(function (r) { caNt_ = (r && r.notices) || []; caRenderNt_(); });
   callApi('getInvoices', { center: c, term: term }).then(function (r) { caInv_ = sortInvoicesNewestFirst_((r && r.invoices) || []); caRenderInv_(); });
   callApi('getSales', { center: c, term: term }).then(function (r) { caSales_ = (r && r.sales) || []; caRenderSales_(); });
@@ -7149,10 +7149,24 @@ function caRenderInv_() {
   document.getElementById('caInvCount').textContent = '(' + caInv_.length + ')';
   document.getElementById('caInvBody').innerHTML = caInv_.length ? caInv_.map(function (v, i) {
     const p = invoiceRowParts_(v);
-    return '<tr><td>' + caEsc_(p.type) + '</td><td>' + caEsc_(v['رقم الفاتورة'] || '—') + '</td><td>' + caEsc_(v['مصدر الفاتورة'] || '—') + '</td><td>' + caEsc_(toHijriStr(v['التاريخ'])) + '</td><td>' + p.amount.toFixed(2) + '</td><td>' + p.profit.toFixed(2) + '</td><td><b>' + p.effect.toFixed(2) + '</b></td><td>' + caEsc_(v['ملاحظات'] || '') + '</td><td>' + caActs_('inv', i) + '</td></tr>';
-  }).join('') : caEmpty_(9, 'لا توجد فواتير');
+    return '<tr><td>' + caEsc_(p.type) + '</td><td>' + caEsc_(v['رقم الفاتورة'] || '—') + '</td><td>' + caEsc_(v['مصدر الفاتورة'] || '—') + '</td><td>' + caEsc_(toHijriStr(v['التاريخ'])) + '</td><td>' + p.amount.toFixed(2) + '</td><td>' + p.profit.toFixed(2) + '</td><td><b>' + p.effect.toFixed(2) + '</b></td><td>' + caEsc_(v['ملاحظات'] || '') + '</td><td><input type="checkbox" ' + (v['حالة المراجعة'] ? 'checked' : '') + ' onchange="caToggleReview_(' + i + ', this)" title="تمت المراجعة" style="width:20px;height:20px;margin:0;accent-color:#1f6b40;"></td><td>' + caActs_('inv', i) + '</td></tr>';
+  }).join('') : caEmpty_(10, 'لا توجد فواتير');
   const sumBox = document.getElementById('caInvSum');
   if (sumBox) sumBox.innerHTML = caInv_.length ? invoiceSummaryHtml_(invoiceSummary_(caInv_)) : '';
+}
+/* علامة «حالة المراجعة» لكل فاتورة (تُحفظ في شيت الفواتير) */
+function caToggleReview_(i, box) {
+  const v = caInv_[i]; if (!v) return;
+  const want = box.checked;
+  box.disabled = true;
+  callApi('setInvoiceReview', { row: v._row, reviewed: want }).then(function (r) {
+    box.disabled = false;
+    if (!r || !r.ok) throw new Error((r && r.error) || '');
+    v['حالة المراجعة'] = want ? '✔' : '';
+  }).catch(function () {
+    box.disabled = false; box.checked = !want;
+    alert('تعذّر حفظ حالة المراجعة، حاولي مرة أخرى.');
+  });
 }
 function caRenderSales_() {
   const list = sortSalesNewestFirst_(caSales_.slice());
@@ -7233,6 +7247,7 @@ function caEdit_(kind, i) {
       if (f.amt === '' || !(Number(f.amt) >= 0)) return Promise.resolve({ ok: false, error: 'أدخلي مبلغًا صحيحًا' });
       const d = { row: v._row, invoiceNumber: f.no, invoiceSource: f.src, date: f.date, totalAmount: f.amt, notes: f.notes };
       if (f.prf !== undefined) d.profit = f.prf === '' ? 0 : f.prf;
+      d.adminPw = aevPw_(false);
       return callApi('updateInvoice', d);
     });
   } else {
@@ -7372,6 +7387,7 @@ function editInvoiceFromStatement_(i) {
       if (rp > prf + 0.005) return Promise.resolve({ ok: false, error: 'مجموع خصم الرجيع من الربح أكبر من الربح' });
       d.returns = items;
     }
+    d.adminPw = aevPw_(false);
     return callApi('updateInvoice', d).then(function (r) {
       if (r && r.ok && items.length && !r.returnSaved) alert('تنبيه: حُفظت الفاتورة لكن لم يُحفظ الرجيع، لأن نسخة الـ Web App المنشورة قديمة. انشري إصدارًا جديدًا من Code.gs (نشر ← إدارة عمليات النشر ← تعديل ← إصدار جديد).');
       return r;

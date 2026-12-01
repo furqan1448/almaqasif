@@ -1587,6 +1587,7 @@ function dispatch_(p, T0_) {
     case 'getInvoices': return (getInvoices_(p));
     case 'updateInvoice': return (updateInvoice_(p));
     case 'deleteInvoice': return (deleteInvoice_(p));
+    case 'setInvoiceReview': return (setInvoiceReview_(p));
 
     case 'getAttendance': return (getAttendance_(p));
     case 'recordAttendance': return (recordAttendance_(p));
@@ -2723,6 +2724,16 @@ function cleanInvoiceReturn_(p, type, amount, profit) {
   };
 }
 
+/* إشعار فوري لمديرة المركز ومسؤولاته عند تسجيل الإدارة قيدًا في بيان الفواتير أو تعديله (النوع «inv» يمكن إيقافه من إعدادات الجرس) */
+function pushInvoiceByAdmin_(center, edited, type, number) {
+  try {
+    center = String(center || '').trim(); if (!center) return;
+    const what = cleanEntryType_(type) + (number ? ' رقم ' + number : '');
+    pushNotify_(['c:' + dlvNorm_(center), 'cm:' + dlvNorm_(center)], edited ? 'تعديل في بيان الفواتير' : 'قيد جديد في بيان الفواتير',
+      (edited ? 'عدّلت الإدارة ' : 'سجّلت الإدارة ') + what + ' في بيان الفواتير لمركزكِ. افتحي التطبيق للاطلاع.', 'inv');
+  } catch (e) { Logger.log('pushInvoiceByAdmin_: ' + e.message); }
+}
+
 const ADMIN_REG_COL_ = 'سجّلتها الإدارة';
 function recordInvoice_(p) {
   let byAdmin = false;
@@ -2755,6 +2766,7 @@ function recordInvoice_(p) {
     'سجّلتها الإدارة': byAdmin ? 'نعم' : ''
   });
   invalidateCache_('الفواتير');
+  if (byAdmin) pushInvoiceByAdmin_(p.center, false, type, p.invoiceNumber);
   return { ok: true, id: id, returnSaved: ret.count > 0 };
 }
 
@@ -2815,7 +2827,30 @@ function updateInvoice_(p) {
     if (t === 'مصروفات') sh.getRange(row, colIndex_(sh, 'الربح')).setValue(0);
   }
   invalidateCache_('الفواتير');
+  if (p.adminPw) {   // التعديل من الإدارة فقط (يُتحقَّق من كلمة المرور؛ وإن لم تصح يُحفظ التعديل بلا إشعار)
+    let isAdmin = false; try { isAdmin = !!loginAdmin_({ password: p.adminPw }).ok; } catch (e) {}
+    if (isAdmin) {
+      const tc = colIndex_(sh, ENTRY_TYPE_COL_), nc = colIndex_(sh, 'رقم الفاتورة'), cc = colIndex_(sh, 'اسم المركز');
+      pushInvoiceByAdmin_(cc !== -1 ? sh.getRange(row, cc).getValue() : '', true, tc !== -1 ? sh.getRange(row, tc).getValue() : '', nc !== -1 ? sh.getRange(row, nc).getValue() : '');
+    }
+  }
   return { ok: true, returnSaved: returnSaved };
+}
+
+/* حالة مراجعة الفاتورة بالإدارة: علامة ✔ في عمود «حالة المراجعة» (يُنشأ تلقائياً في شيت «الفواتير» إن لم يوجد) */
+const INV_REVIEW_COL_ = 'حالة المراجعة';
+function setInvoiceReview_(p) {
+  const row = Number(p.row);
+  if (!(row >= 2)) return { ok: false, error: 'السطر غير صحيح' };
+  const sh = sheet_('الفواتير');
+  if (colIndex_(sh, INV_REVIEW_COL_) === -1) {
+    sh.getRange(1, sh.getLastColumn() + 1).setValue(INV_REVIEW_COL_).setFontWeight('bold');
+    delete _headerRowCache_[sh.getSheetId()];
+  }
+  const on = (p.reviewed === true || p.reviewed === 'true');
+  sh.getRange(row, colIndex_(sh, INV_REVIEW_COL_)).setValue(on ? '✔' : '');
+  invalidateCache_('الفواتير');
+  return { ok: true, reviewed: on };
 }
 
 function deleteInvoice_(p) {
