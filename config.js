@@ -777,6 +777,8 @@ async function printReport(title, subtitle, columns, rows, totals) {
       '.fp-page th,.fp-page td{border:1px solid #C2AA85;padding:7px 8px;text-align:center;line-height:1.5}' +
       '.fp-page th{background:#e8dcc8;color:#6e1523}.fp-page tbody tr:nth-child(even){background:#fcf8f6}' +
       '.fp-page .tot{margin-top:12px;text-align:left;font-weight:800;font-size:16px;color:#6e1523}' +
+      '.fp-page table.sm{width:60%;margin:14px 0 0 auto;font-size:14px}.fp-page table.sm td{text-align:right;font-weight:700}.fp-page table.sm td:last-child{text-align:center;width:35%}' +
+      '.fp-page table.sm tr.h td{background:#e8dcc8;color:#6e1523}.fp-page table.sm tr.s td:first-child{padding-right:22px;font-weight:500}.fp-page table.sm tr.n td{background:#8C1A2C;color:#fff}' +
       '.fp-page .pn{position:absolute;bottom:12px;left:0;right:0;text-align:center;font-size:12px;color:#8a7d76}</style>';
     const head = '<tr>' + columns.map(function (c) { return '<th>' + c.label + '</th>'; }).join('') + '</tr>';
     const trs = rows.map(function (r) {
@@ -787,6 +789,11 @@ async function printReport(title, subtitle, columns, rows, totals) {
     if (totals && totals.key) {
       const sum = rows.reduce(function (s, r) { return s + (Number(r[totals.key]) || 0); }, 0);
       totHtml = '<div class="tot">' + (totals.label || 'الإجمالي') + ': ' + sum.toFixed(2) + '</div>';
+    }
+    if (totals && totals.lines && totals.lines.length) {
+      totHtml = '<table class="sm"><tbody>' + totals.lines.map(function (l) {
+        return '<tr class="' + (l.cls || '') + '"><td>' + l.label + '</td><td>' + (l.value === '' || l.value === undefined ? '' : Number(l.value).toFixed(2)) + '</td></tr>';
+      }).join('') + '</tbody></table>';
     }
     /* قياس الأحجام الفعلية ثم توزيع الصفوف على الصفحات */
     host.style.cssText = 'position:fixed;left:-20000px;top:0;width:794px;pointer-events:none;';
