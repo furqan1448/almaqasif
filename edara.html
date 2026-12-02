@@ -3045,10 +3045,15 @@ function createAdminNotice_() {
     setBtnBusy(btn, false);
     if (!r || !r.ok) return fail((r && r.error) || 'تعذّر إنشاء الإشعار');
     ok.style.display = 'block';
+    /* نموذج جديد بالكامل بعد الإرسال: لا يبقى المركز ولا الاسم ولا غيرهما */
+    document.getElementById('anCenter').value = '';
+    document.getElementById('anCenter').dispatchEvent(new Event('change', { bubbles: true }));   // يمسح الاسم المعبّأ تلقائيًا واقتراحاته
+    document.getElementById('anType').selectedIndex = 0;
     document.getElementById('anSender').value = '';
     document.getElementById('anSender').dataset.auto = '';
     document.getElementById('anAmount').value = '';
-    document.getElementById('anCenter').dispatchEvent(new Event('change', { bubbles: true }));
+    document.getElementById('anTerm').selectedIndex = 0;
+    document.getElementById('anYear').selectedIndex = 0;
     renderMonthChips('anMonthChips');
     loadPending();
   }).catch(function () { setBtnBusy(btn, false); fail('تعذّر الاتصال بالخادم'); });
