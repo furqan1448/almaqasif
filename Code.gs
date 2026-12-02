@@ -1661,6 +1661,8 @@ function dispatch_(p, T0_) {
     case 'submitCanteenOrder': return (submitCanteenOrder_(p));
     case 'getCanteenOrders': return (getCanteenOrders_(p));
     case 'setCanteenOrderStatus': return (setCanteenOrderStatus_(p));
+    case 'updateCanteenOrder': return (updateCanteenOrder_(p));
+    case 'deleteCanteenOrder': return (deleteCanteenOrder_(p));
     case 'updateNotice': return (updateNotice_(p));
     case 'deleteNotice': return (deleteNotice_(p));
     case 'exportNoticesToSheet': return (exportNoticesToSheet_(p));
@@ -4549,6 +4551,7 @@ function setCanteenOrderStatus_(p) {
    واللصق (واتساب أو غيره). الرسالة كلها نص حقيقي وليست صورة، فيمكن تحديد أي جزء منها ونسخه. */
 function canteenOrderText_(o, center) {
   const L = [];
+  if (o.kind) { L.push('⚠️ ' + o.kind); L.push(''); }
   L.push('طلبات بضاعة المقصف لمركز / ' + center);
   L.push('الفترة: ' + o.period);
   L.push('الفصل الدراسي: ' + o.term + ' — ' + o.year);
@@ -4603,11 +4606,140 @@ function canteenOrderPdf_(o, center) {
   return Utilities.newBlob(html, MimeType.HTML, 'order.html').getAs(MimeType.PDF).setName(name);
 }
 
+/* ---- تعديل الطلب أو حذفه بعد إرساله (من صفحة المركز) ----
+   يُسمح فقط لنفس المركز صاحب الطلب، وما دام الطلب «جديد» (لم يُنفَّذ بعد).
+   عند التعديل أو الحذف يصل وحدة المقاصف بريد يوضّح ذلك، ويُحدَّث الشيت. */
+function findOrderRow_(sh, id) {
+  if (!sh || sh.getLastRow() < 2) return null;
+  const idCol = colIndex_(sh, 'معرف');
+  if (idCol === -1) return null;
+  const ids = sh.getRange(2, idCol, sh.getLastRow() - 1, 1).getValues();
+  for (let i = 0; i < ids.length; i++) {
+    if (String(ids[i][0]).trim() === id) return i + 2;
+  }
+  return null;
+}
+
+function readOrderRow_(sh, row) {
+  const lastCol = sh.getLastColumn();
+  const head = sh.getRange(1, 1, 1, lastCol).getDisplayValues()[0].map(function (x) { return String(x).trim(); });
+  const vals = sh.getRange(row, 1, 1, lastCol).getDisplayValues()[0];
+  const o = {};
+  head.forEach(function (k, j) { if (k) o[k] = vals[j]; });
+  return o;
+}
+
+function checkOrderAccess_(sh, p) {
+  const id = String(p.id || '').trim();
+  const center = String(p.center || '').trim();
+  if (!id) return { error: 'معرف الطلب مطلوب' };
+  if (!center) return { error: 'اسم المركز مطلوب' };
+  if (!sh) return { error: 'شيت الطلبات غير موجود' };
+  const row = findOrderRow_(sh, id);
+  if (!row) return { error: 'لم يُعثر على الطلب، ربما حُذف سابقاً.' };
+  const o = readOrderRow_(sh, row);
+  if (String(o['اسم المركز'] || '').trim() !== center) return { error: 'لا يمكنكِ تعديل طلب مركز آخر.' };
+  if (String(o['الحالة'] || '').trim() === 'تم التنفيذ') return { error: 'لا يمكن تعديل الطلب أو حذفه بعد تنفيذه من وحدة المقاصف.' };
+  return { row: row, order: o };
+}
+
+function updateCanteenOrder_(p) {
+  const sh = sheet_(ORDERS_SHEET_NAME_);
+  const acc = checkOrderAccess_(sh, p);
+  if (acc.error) return { ok: false, error: acc.error };
+
+  const period = String(p.period || '').trim();
+  if (ORDER_PERIODS_.indexOf(period) === -1) return { ok: false, error: 'الفترة مطلوبة (صباحي أو مسائي)' };
+  const term = String(p.term || '').trim().slice(0, 30);
+  const year = String(p.year || '').trim().slice(0, 30);
+  if (!term || !year) return { ok: false, error: 'الفصل الدراسي والعام مطلوبان' };
+  const raw = Array.isArray(p.items) ? p.items : [];
+  if (raw.length > 300) return { ok: false, error: 'عدد الأصناف كبير جداً' };
+  const items = [];
+  raw.forEach(function (it) {
+    if (!it) return;
+    const name = String(it.name || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    const unit = String(it.unit || '').trim();
+    const qty = Math.floor(Number(it.qty));
+    if (!name || ORDER_UNITS_.indexOf(unit) === -1 || !(qty > 0) || qty > 9999) return;
+    items.push({ name: name, unit: unit, qty: qty, other: !!it.other });
+  });
+  if (!items.length) return { ok: false, error: 'لا توجد أصناف صالحة في الطلب (حدّدي الصنف والوحدة والعدد)' };
+
+  const role = String(p.role || '').trim().slice(0, 30);
+  const masoulaName = String(p.masoulaName || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  const managerName = String(p.managerName || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  const notes = String(p.notes || '').trim().slice(0, 500);
+  const details = items.map(function (it) {
+    return (it.other ? '(صنف آخر) ' : '') + it.name + ' — ' + it.qty + ' ' + it.unit;
+  }).join('\n');
+
+  // عمود «آخر تعديل» يُضاف تلقائياً للشيتات القديمة عند أول تعديل
+  let editCol = colIndex_(sh, 'آخر تعديل');
+  if (editCol === -1) {
+    editCol = sh.getLastColumn() + 1;
+    sh.getRange(1, editCol).setValue('آخر تعديل').setFontWeight('bold');
+    _headerRowCache_ = {};
+  }
+  const now = nowParts_();
+  const setCell = function (name, value) {
+    const c = colIndex_(sh, name);
+    if (c !== -1) sh.getRange(acc.row, c).setValue(value);
+  };
+  setCell('الفترة', period); setCell('الفصل الدراسي', term); setCell('العام', year);
+  setCell('مسؤولة المقصف', masoulaName); setCell('مديرة المركز', managerName);
+  setCell('عدد الأصناف', items.length); setCell('تفاصيل الطلب', details); setCell('ملاحظات', notes);
+  sh.getRange(acc.row, editCol).setNumberFormat('@').setValue(now.date + ' ' + now.time);
+
+  const orig = acc.order;
+  const emailSent = notifyCanteenOrder_({
+    center: String(orig['اسم المركز'] || '').trim(), period: period, term: term, year: year,
+    masoulaName: masoulaName, managerName: managerName, notes: notes, items: items,
+    now: { day: orig['اليوم'] || now.day, date: orig['التاريخ'] || now.date, time: orig['الوقت'] || now.time },
+    role: role, kind: 'هذا الطلب مُعدَّل: أرسله المركز سابقاً وعدّله بتاريخ ' + now.date + ' ' + now.time + '، والمعتمد هو البيانات أدناه'
+  });
+  return { ok: true, count: items.length, emailSent: emailSent };
+}
+
+function deleteCanteenOrder_(p) {
+  const sh = sheet_(ORDERS_SHEET_NAME_);
+  const acc = checkOrderAccess_(sh, p);
+  if (acc.error) return { ok: false, error: acc.error };
+  const o = acc.order;
+  const items = parseOrderDetails_(o['تفاصيل الطلب']).map(function (it) {
+    return { name: it.name, unit: it.unit, qty: it.qty, other: !!it.other };
+  });
+  const now = nowParts_();
+  sh.deleteRow(acc.row);
+  _headerRowCache_ = {};
+
+  let emailSent = false;
+  try {
+    if (ORDERS_NOTIFY_EMAIL && ORDERS_NOTIFY_EMAIL.indexOf('@example.com') === -1) {
+      const center = centerDisplay_(String(o['اسم المركز'] || '').trim());
+      const text = canteenOrderText_({
+        center: center, period: o['الفترة'] || '', term: o['الفصل الدراسي'] || '', year: o['العام'] || '',
+        masoulaName: o['مسؤولة المقصف'] || '', managerName: o['مديرة المركز'] || '', notes: o['ملاحظات'] || '',
+        items: items, now: { day: o['اليوم'] || '', date: o['التاريخ'] || '', time: o['الوقت'] || '' },
+        kind: 'تم إلغاء هذا الطلب من المركز بتاريخ ' + now.date + ' ' + now.time + ' — لا يلزم تنفيذه'
+      }, center);
+      MailApp.sendEmail({
+        to: ORDERS_NOTIFY_EMAIL,
+        subject: ('إلغاء طلب مقصف — ' + center + ' — ' + (o['الفترة'] || '') + ' — ' + (o['التاريخ'] || '')).replace(/[\r\n]+/g, ' '),
+        body: text, name: 'نظام وحدة المقاصف'
+      });
+      emailSent = true;
+    }
+  } catch (e) { Logger.log('تعذّر إرسال بريد إلغاء الطلب: ' + e); }
+  return { ok: true, emailSent: emailSent };
+}
+
+
 function notifyCanteenOrder_(o) {
   if (!ORDERS_NOTIFY_EMAIL || ORDERS_NOTIFY_EMAIL.indexOf('@example.com') !== -1) return false;
   try {
     const center = centerDisplay_(o.center);
-    const subject = ('طلب مقصف — ' + center + ' — ' + o.period + ' — ' + o.now.date)
+    const subject = ((o.kind ? o.kind + ' — ' : '') + 'طلب مقصف — ' + center + ' — ' + o.period + ' — ' + o.now.date)
       .replace(/[\r\n]+/g, ' ');
 
     const B = 'border:1px solid #d6d6d6;';
@@ -4642,6 +4774,7 @@ function notifyCanteenOrder_(o) {
         '<div style="font-size:12px;opacity:.85;">جمعية فرقان لتحفيظ القرآن الكريم — وحدة المقاصف</div>' +
         '<div style="font-size:18px;font-weight:bold;margin-top:2px;">طلبات بضاعة المقصف لمركز / ' + htmlEsc_(center) + '</div></div>' +
       '<div style="border:1px solid #e2e2e2;border-top:0;padding:14px 16px;border-radius:0 0 10px 10px;">' +
+      (o.kind ? '<div style="background:#fff4d6;border:1px solid #e6c667;border-radius:8px;padding:8px 12px;font-weight:bold;color:#7a5a00;margin-bottom:12px;">⚠️ ' + htmlEsc_(o.kind) + '</div>' : '') +
       '<table style="font-size:14px;border-collapse:collapse;margin-bottom:12px;">' +
         info('الفترة', o.period) + info('الفصل الدراسي', o.term + ' — ' + o.year) +
         info('تاريخ الطلب', o.now.day + ' ' + o.now.date + ' — ' + o.now.time) +

@@ -52,7 +52,7 @@
     GROUPS.push(g);
   }
 
-  var ST = { built: false, role: '', others: [], onlySel: false, q: '', sendBusy: false };
+  var ST = { built: false, role: '', others: [], onlySel: false, q: '', sendBusy: false, editId: '' };
   var $ = function (id) { return document.getElementById(id); };
 
   /* ---- أدوات صغيرة ---- */
@@ -110,11 +110,13 @@
       '<div id="ordHistPane" class="hidden">' +
         '<div class="card ord-card">' +
           '<h3 class="ord-title">الطلبات السابقة</h3>' +
-          '<p class="ord-sub">الطلبات التي أُرسلت من مركزكم، الأحدث أولًا. اضغطي على الطلب لعرض أصنافه.</p>' +
+          '<p class="ord-sub">الطلبات التي أُرسلت من مركزكم، الأحدث أولًا. اضغطي على الطلب لعرض أصنافه، ويمكنكِ تعديل الطلب أو حذفه ما دام لم يُنفَّذ بعد.</p>' +
+          '<div class="success-msg" id="ordHistOk"></div>' +
           '<div id="ordHistList"><div class="ord-empty">جارٍ التحميل...</div></div>' +
         '</div>' +
       '</div>' +
       '<div id="ordNewPane">' +
+      '<div id="ordEditBar" class="hidden"><div class="ord-editbar" style="background:#fff4d6;border:1.5px solid #e6c667;color:#7a5a00;border-radius:12px;padding:10px 14px;margin:10px 0 12px;font-weight:700;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;"><span>✏️ أنتِ تعدّلين طلباً سبق إرساله. عند «حفظ التعديلات» يصل وحدة المقاصف إشعار بالتعديل.</span><button type="button" class="btn outline" id="ordCancelEdit" style="width:auto;margin:0;padding:6px 14px;font-size:0.85rem;">إلغاء التعديل</button></div></div>' +
       '<div class="success-msg" id="ordSuccess"></div>' +
       '<div class="card ord-card">' +
         '<h3 class="ord-title">طلبات المقاصف</h3>' +
@@ -225,6 +227,7 @@
     $('ordAddOther').addEventListener('click', function () { addOther(true); });
     $('ordTabNew').addEventListener('click', function () { showPane(false); });
     $('ordTabHist').addEventListener('click', function () { showPane(true); });
+    $('ordCancelEdit').addEventListener('click', function () { if (confirm('إلغاء التعديل؟ لن تُحفظ أي تغييرات على الطلب.')) leaveEdit(); });
     ['ordPeriod', 'ordTerm', 'ordYear'].forEach(function (id) {
       $(id).addEventListener('change', function () { $(id).classList.toggle('ord-bad', !$(id).value); });
     });
@@ -343,20 +346,39 @@
     }
     if (!items.length) { showError('لم تحدّدي أي صنف بعد. اختاري الوحدة واكتبي العدد لصنف واحد على الأقل.'); return; }
 
-    if (!confirm('سيتم إرسال الطلب (' + ar(items.length) + ' ' + (items.length === 1 ? 'صنف' : 'أصناف') + ') إلى وحدة المقاصف. هل تريدين المتابعة؟')) return;
+    var editing = ST.editId;
+    var cnt = ar(items.length) + ' ' + (items.length === 1 ? 'صنف' : 'أصناف');
+    if (!confirm(editing ? 'سيتم حفظ التعديلات على الطلب (' + cnt + ') وإشعار وحدة المقاصف بها. هل تريدين المتابعة؟'
+                         : 'سيتم إرسال الطلب (' + cnt + ') إلى وحدة المقاصف. هل تريدين المتابعة؟')) return;
 
     var btn = $('ordSend');
     ST.sendBusy = true;
     setBtnBusy(btn, true, 'جارِ الإرسال...');
-    callApi('submitCanteenOrder', {
+    var payload = {
       center: currentCenter, role: ST.role, period: period, term: term, year: year,
       masoulaName: masoulaName, managerName: managerName, notes: $('ordNotes').value.trim(), items: items
-    }).then(function (r) {
+    };
+    if (editing) payload.id = editing;
+    callApi(editing ? 'updateCanteenOrder' : 'submitCanteenOrder', payload).then(function (r) {
       ST.sendBusy = false;
       setBtnBusy(btn, false);
-      if (!r || !r.ok) { showError((r && r.error) || 'تعذّر إرسال الطلب، حاولي مرة أخرى.'); return; }
+      if (!r || !r.ok) {
+        showError((r && r.error) || (editing ? 'تعذّر حفظ التعديلات، حاولي مرة أخرى.' : 'تعذّر إرسال الطلب، حاولي مرة أخرى.'));
+        if (editing) loadHistory();
+        return;
+      }
       ls('maqasif_ord_manager', managerName);
       if (ST.role !== ROLE_MASOULA) ls('maqasif_ord_masoula', masoulaName);
+      if (editing) {
+        leaveEdit();
+        loadHistory();
+        showPane(true);
+        histMsg(r.emailSent === false
+          ? 'تم حفظ التعديلات ✅ لكن تعذّر إرسال إشعار البريد، يُرجى إبلاغ وحدة المقاصف.'
+          : 'تم حفظ التعديلات ✅ وأُشعرت وحدة المقاصف بالتعديل.');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
       reset();
       loadHistory();
       var ok = $('ordSuccess');
@@ -369,7 +391,7 @@
     }).catch(function () {
       ST.sendBusy = false;
       setBtnBusy(btn, false);
-      showError('تعذّر الاتصال بالخادم، تأكدي من الإنترنت ثم حاولي مرة أخرى. (إن لم يصلكِ تأكيد فلا تكرّري الإرسال أكثر من مرة قبل التأكد.)');
+      showError(editing ? 'تعذّر الاتصال بالخادم، تأكدي من الإنترنت ثم حاولي مرة أخرى.' : 'تعذّر الاتصال بالخادم، تأكدي من الإنترنت ثم حاولي مرة أخرى. (إن لم يصلكِ تأكيد فلا تكرّري الإرسال أكثر من مرة قبل التأكد.)');
     });
   }
 
@@ -440,19 +462,105 @@
         (who ? '<div class="ord-hist-meta" style="margin:6px 0 8px;">' + who + '</div>' : '') +
         histItemsTable(o) +
         (o['ملاحظات'] ? '<div class="ord-hist-notes"><b>ملاحظات: </b>' + esc(o['ملاحظات']) + '</div>' : '') +
+        (o['آخر تعديل'] ? '<div class="ord-hist-meta" style="margin:6px 0;">✏️ عُدّل بتاريخ: ' + esc(hijri(String(o['آخر تعديل']).split(' ')[0]) + ' ' + (String(o['آخر تعديل']).split(' ')[1] || '')) + '</div>' : '') +
         '<div class="ord-hist-btns">' +
           '<button type="button" class="btn outline ord-pdf" data-i="' + i + '" data-m="save">📄 حفظ PDF</button>' +
           '<button type="button" class="btn outline ord-pdf" data-i="' + i + '" data-m="share">مشاركة</button>' +
           '<button type="button" class="btn outline ord-copy" data-i="' + i + '">نسخ نص الطلب</button>' +
         '</div>' +
+        (done || (typeof isReadOnlyCenter !== 'undefined' && isReadOnlyCenter) ? '' :
+          '<div class="ord-hist-btns">' +
+            '<button type="button" class="btn outline ord-edit" data-i="' + i + '">✏️ تعديل الطلب</button>' +
+            '<button type="button" class="btn outline ord-del" data-i="' + i + '" style="color:#b3261e;border-color:#b3261e;">🗑️ حذف الطلب</button>' +
+          '</div>') +
       '</details>';
     }).join('');
     Array.prototype.forEach.call(box.querySelectorAll('.ord-pdf'), function (b) {
       b.addEventListener('click', function () { canteenOrderPdf(HIST[+b.getAttribute('data-i')], b.getAttribute('data-m'), b); });
     });
+    Array.prototype.forEach.call(box.querySelectorAll('.ord-edit'), function (b) {
+      b.addEventListener('click', function () { startEdit(HIST[+b.getAttribute('data-i')]); });
+    });
+    Array.prototype.forEach.call(box.querySelectorAll('.ord-del'), function (b) {
+      b.addEventListener('click', function () { deleteOrder(HIST[+b.getAttribute('data-i')], b); });
+    });
     Array.prototype.forEach.call(box.querySelectorAll('.ord-copy'), function (b) {
       b.addEventListener('click', function () { copyText(orderText(HIST[+b.getAttribute('data-i')]), b); });
     });
+  }
+  /* ---- تعديل الطلب أو حذفه بعد الإرسال ---- */
+  function histMsg(t) {
+    var ok = $('ordHistOk');
+    ok.textContent = t; ok.style.display = 'block';
+    setTimeout(function () { ok.style.display = 'none'; }, 9000);
+  }
+  function setSel(id, val) {
+    var el = $(id); val = String(val || '');
+    el.value = val;
+    if (val && el.value !== val) {   // قيمة غير موجودة في القائمة (مثلاً عام قديم): نضيفها حتى لا تضيع
+      var op = document.createElement('option'); op.value = val; op.textContent = val; el.appendChild(op); el.value = val;
+    }
+    el.classList.toggle('ord-bad', !el.value);
+  }
+  /* الصنف المحفوظ «الاسم (النوع)»: نردّه إلى صنف الجدول ونوعه */
+  function matchItem(x) {
+    var best = null;
+    ITEMS.forEach(function (it) {
+      var det = null;
+      if (x.name === it.n) det = '';
+      else if (x.name.indexOf(it.n + ' (') === 0 && x.name.charAt(x.name.length - 1) === ')') det = x.name.slice(it.n.length + 2, -1);
+      if (det !== null && (!best || it.n.length > best.it.n.length)) best = { it: it, det: det };
+    });
+    return best;
+  }
+  function restoreNames() {
+    var isMasoula = ST.role === ROLE_MASOULA;
+    var sessionName = (typeof currentName === 'string') ? currentName : '';
+    $('ordMasoula').value = (isMasoula && sessionName) ? sessionName : ls('maqasif_ord_masoula');
+    $('ordManager').value = ls('maqasif_ord_manager');
+  }
+  function leaveEdit() {
+    ST.editId = '';
+    $('ordEditBar').classList.add('hidden');
+    $('ordSend').querySelector('span').textContent = 'إرسال الطلب';
+    reset();
+    restoreNames();
+  }
+  function startEdit(o) {
+    if (!o) return;
+    if (o['الحالة'] === 'تم التنفيذ') { alert('لا يمكن تعديل طلب تم تنفيذه.'); return; }
+    if (!ST.editId && selectedCount() > 0 && !confirm('في نموذج «طلب جديد» أصناف لم تُرسَل بعد، وسيُستبدل بها محتوى الطلب المراد تعديله. هل تريدين المتابعة؟')) return;
+    reset();
+    var it = [], oth = [];
+    (o.items || []).forEach(function (x) {
+      var m = x.other ? null : matchItem(x);
+      if (m && m.it.units.indexOf(x.unit) !== -1) it.push([m.it.n, x.unit, x.qty, m.det]);
+      else oth.push([x.name, UNITS_OTHER.indexOf(x.unit) !== -1 ? x.unit : '', x.qty || 0]);
+    });
+    window.ordersAutosave_.apply({ it: it, o: oth });
+    setSel('ordPeriod', o['الفترة']); setSel('ordTerm', o['الفصل الدراسي']); setSel('ordYear', o['العام']);
+    $('ordMasoula').value = o['مسؤولة المقصف'] || '';
+    $('ordManager').value = o['مديرة المركز'] || '';
+    $('ordNotes').value = o['ملاحظات'] || '';
+    ST.editId = o['معرف'];
+    $('ordEditBar').classList.remove('hidden');
+    $('ordSend').querySelector('span').textContent = 'حفظ التعديلات';
+    $('ordError').style.display = 'none';
+    updateBar();
+    showPane(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function deleteOrder(o, btn) {
+    if (!o) return;
+    if (!confirm('حذف هذا الطلب نهائياً؟ سيصل وحدة المقاصف إشعار بإلغائه، ولا يمكن التراجع عن الحذف.')) return;
+    setBtnBusy(btn, true, 'جارٍ الحذف...');
+    callApi('deleteCanteenOrder', { id: o['معرف'], center: (typeof currentCenter !== 'undefined') ? currentCenter : '' }).then(function (r) {
+      setBtnBusy(btn, false);
+      if (!r || !r.ok) { alert((r && r.error) || 'تعذّر حذف الطلب، حاولي مرة أخرى.'); loadHistory(); return; }
+      if (ST.editId === o['معرف']) leaveEdit();
+      loadHistory();
+      histMsg('تم حذف الطلب ✅ وأُشعرت وحدة المقاصف بإلغائه.');
+    }).catch(function () { setBtnBusy(btn, false); alert('تعذّر الاتصال بالخادم، حاولي مرة أخرى.'); });
   }
   function copyText(text, btn) {
     var done = function () { var t = btn.textContent; btn.textContent = 'تم النسخ ✔'; setTimeout(function () { btn.textContent = t; }, 1800); };
@@ -533,8 +641,8 @@
 
     var isMasoula = ST.role === ROLE_MASOULA;
     var sessionName = (typeof currentName === 'string') ? currentName : '';
-    if (!$('ordMasoula').value) $('ordMasoula').value = (isMasoula && sessionName) ? sessionName : ls('maqasif_ord_masoula');
-    if (!$('ordManager').value) $('ordManager').value = ls('maqasif_ord_manager');
+    if (!ST.editId && !$('ordMasoula').value) $('ordMasoula').value = (isMasoula && sessionName) ? sessionName : ls('maqasif_ord_masoula');
+    if (!ST.editId && !$('ordManager').value) $('ordManager').value = ls('maqasif_ord_manager');
     $('ordError').style.display = 'none';
     showPane(false);
     loadHistory();
