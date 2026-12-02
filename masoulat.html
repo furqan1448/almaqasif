@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com">
 <title>مسؤولات المقاصف</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -710,7 +712,7 @@ input.no-spin { -moz-appearance: textfield; appearance: textfield; }
 <canvas id="noticeCanvas" width="900" height="710" style="display:none;"></canvas>
 
 <script src="logo-config.js"></script>
-<script src="config.js"></script>
+<script src="config.js?v=4"></script>
 <script src="shell.js?v=10" defer></script>
 <script src="price-menu.js"></script>
 <script src="autosave.js"></script>
@@ -864,6 +866,7 @@ function doLogin() {
 }
 
 function logout() {
+  try { _persistClear_(); } catch (e) {}
   try { sessionStorage.removeItem('maqasif_view_masoula'); } catch (e) {}
   _restoreView_ = '';
   if (typeof deliveryNoticeReset_ === 'function') deliveryNoticeReset_();
@@ -1967,7 +1970,7 @@ function annUnreadLeft_() {
 
 function loadHomeAnnouncements() {
   const box = document.getElementById('announceBanner');
-  callApi('getAnnouncementsFor', { center: currentCenter, masoula: currentName, _t: Date.now() }).then(function (r) {
+  callApi('getAnnouncementsFor', { center: currentCenter, masoula: currentName }).then(function (r) {
     const unread = (r.announcements || []).filter(function (a) { return !a['مقروء']; });
     box.innerHTML = '';
     annSetBadge_(unread.length);
@@ -2003,7 +2006,7 @@ function loadHomeAnnouncements() {
 function loadAnnouncementsList() {
   const box = document.getElementById('announcementsList');
   box.innerHTML = 'جاري التحميل...';
-  callApi('getAnnouncementsFor', { center: currentCenter, masoula: currentName, _t: Date.now() }).then(function (r) {
+  callApi('getAnnouncementsFor', { center: currentCenter, masoula: currentName }).then(function (r) {
     const list = r.announcements || [];
     if (!r.ok || !list.length) {
       box.innerHTML = 'لا توجد إشعارات حالياً';
@@ -2907,6 +2910,29 @@ function renderFaqList_() {
   if (n === 1) faqToggle_(list.firstChild, list.firstChild.querySelector('.faq-q'));
 }
 
+</script>
+
+<script>
+/* التحديث الفوري: لما أي شخص يضيف أو يعدّل شيء، الشاشة المفتوحة تتحدّث لوحدها (بدون ما تحدّثين الصفحة).
+   ما تُحدَّث وأنتِ تكتبين بحقل أو وفي نافذة مفتوحة. شاشات الإدخال ما تُلمس أبداً. */
+window.liveRefresh_ = function (changed) {
+  var dash = document.getElementById('dashScreen');
+  if (!dash || dash.classList.contains('hidden') || !(typeof currentName !== 'undefined' && currentName)) return;
+  var MAP = {
+    homeView: ['refreshPendingBadge', 'loadHomeAnnouncements'],
+    salesView: ['loadSales'], noticesView: ['loadNotices'], invoicesView: ['loadInvoices'], returnsView: ['loadReturns'],
+    difficultiesView: ['loadDifficulties'], attachmentsView: ['loadAttachments'], announcementsView: ['loadAnnouncementsList'],
+    meetingMinutesView: ['loadMeetingMinutesList'], cardsFollowupView: ['loadCardsFollowup_']
+  };
+  var id = Object.keys(MAP).filter(function (v) { var el = document.getElementById(v); return el && !el.classList.contains('hidden'); })[0];
+  var y = window.scrollY;
+  if (id) MAP[id].forEach(function (fn) { if (typeof window[fn] === 'function') { try { window[fn](); } catch (e) {} } });
+  // إشعار منبثق جديد من الإدارة يطلع كنافذة مباشرة
+  if (changed.indexOf('الإعلانات الهامة') !== -1 && !document.getElementById('popNoticeOv') && typeof popupNoticeInit_ === 'function') {
+    try { popupNoticeInit_('مسؤولة', currentName, currentCenter); } catch (e) {}
+  }
+  [60, 250, 600].forEach(function (ms) { setTimeout(function () { if (Math.abs(window.scrollY - y) > 4) window.scrollTo(0, y); }, ms); });
+};
 </script>
 </body>
 </html>

@@ -1405,8 +1405,10 @@ function formatSheetDate_(d) {
 
 /* ذاكرة داخل نفس الطلب: لو نفس الشيت انطلب أكثر من مرة بنفس الطلب ما نعيد فك الكاش */
 const REQ_SHEET_MEMO_ = {};
+const REQ_TOUCHED_ = {};   // الشيتات اللي قرأها هذا الطلب (نرسل «رقم نسختها» للمتصفح ليعرف متى يتغيّر ما عرضه)
 
 function sheetToObjects_(name, cacheSeconds) {
+  REQ_TOUCHED_[name] = 1;
   if (REQ_SHEET_MEMO_[name]) return REQ_SHEET_MEMO_[name].slice();
   const duration = cacheSeconds || CACHE_SECONDS;
   const cache = getCache_();
@@ -1534,14 +1536,46 @@ function friendlyErr_(msg) {
   return /lock|قفل|مهلة|تأمين|Could not obtain/i.test(msg) ? BUSY_MSG_ : msg;
 }
 
+/* ------------------- التحديث الفوري (بدون ما أحد يحدّث الصفحة) -------------------
+   كل شيت له «رقم نسخة» يتغيّر مع أي حفظ/تعديل/حذف (invalidateCache_). نرسل مع كل ردّ قراءة أرقام نسخ الشيتات
+   اللي انبنى عليها (حقل _sh)، والمتصفح يسأل كل ثواني سؤالاً خفيفاً واحداً (getSheetGens) ما يلمس الشيتات أبداً،
+   وإذا اختلف الرقم يعرف إن اللي يعرضه تغيّر فيجلب الجديد ويحدّث الشاشة لوحدها. */
+function resetTouched_() { Object.keys(REQ_TOUCHED_).forEach(function (k) { delete REQ_TOUCHED_[k]; }); }
+
+function sheetGens_(names) {
+  const out = {};
+  if (!names || !names.length) return out;
+  try {
+    const got = getCache_().getAll(names.map(function (n) { return 'gen_' + n; }));
+    names.forEach(function (n) { out[n] = currentCacheGen_(n, got['gen_' + n]); });
+  } catch (e) {}
+  return out;
+}
+
+function getSheetGens_(p) {
+  const names = (Array.isArray(p && p.names) ? p.names : []).map(String).filter(Boolean).slice(0, 40);
+  return { ok: true, gens: sheetGens_(names) };
+}
+
+function tagSheets_(action, res) {
+  try {
+    if (String(action || '').indexOf('get') !== 0 || !res || typeof res !== 'object' || Array.isArray(res)) return res;
+    const names = Object.keys(REQ_TOUCHED_);
+    if (names.length) res._sh = sheetGens_(names);
+  } catch (e) {}
+  return res;
+}
+
 function handleRequest_(p) {
   const T0_ = Date.now();
   try {
+    if (p && p.action === 'getSheetGens') return json_(getSheetGens_(p));   // سؤال التحديث الفوري: أخف طلب بالنظام
     const aliasMaps = centerAliasMaps_();
     DISPLAY_MAP_ = aliasMaps.any ? aliasMaps.toDisplay : null;
     if (aliasMaps.any) p = mapStringsDeep_(p, aliasMaps.toReal);   // الاسم المعروض -> الأصلي قبل المعالجة
+    resetTouched_();   // قراءة «المراكز» لأسماء العرض أعلاه ما تُحسب كاعتماد للردّ
     if (p && p.action === 'batch') return json_(runBatch_(p, T0_));
-    return json_(dispatch_(p, T0_));
+    return json_(tagSheets_(p && p.action, dispatch_(p, T0_)));
   } catch (err) {
     return json_({ ok: false, error: friendlyErr_(err.message) });
   }
@@ -1561,7 +1595,8 @@ function runBatch_(p, T0_) {
     const a = String(sub.action || '');
     if (a.indexOf('get') !== 0 && a !== 'ping') return { ok: false, error: 'غير مسموح ضمن الدفعة' };
     try {
-      return dispatch_(sub, T0_);
+      resetTouched_();
+      return tagSheets_(a, dispatch_(sub, T0_));
     } catch (err) {
       return { ok: false, error: err.message };
     }
@@ -1704,7 +1739,8 @@ function dispatch_(p, T0_) {
     case 'saveMasoulaProfile': return (saveMasoulaProfile_(p));
     case 'getMasoulaProfilesAdmin': return (getMasoulaProfilesAdmin_(p));
 
-    case 'ping': return ({ ok: true, serverMs: Date.now() - T0_, version: '2026-11-29-push', batch: true, invoiceReturns: typeof cleanInvoiceReturn_ === 'function', canteenOrders: typeof submitCanteenOrder_ === 'function', lightNotices: typeof getNoticeCenterSignature_ === 'function' });
+    case 'getSheetGens': return (getSheetGens_(p));
+    case 'ping': return ({ ok: true, serverMs: Date.now() - T0_, version: '2026-12-02-live', batch: true, invoiceReturns: typeof cleanInvoiceReturn_ === 'function', canteenOrders: typeof submitCanteenOrder_ === 'function', lightNotices: typeof getNoticeCenterSignature_ === 'function' });
     case 'getPurchaseCenters': return (getPurchaseCenters_());
     case 'setPurchaseCenters': return (setPurchaseCenters_(p));
     case 'getExpenseCenters': return (getExpenseCenters_());

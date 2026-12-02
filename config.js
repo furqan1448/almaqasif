@@ -14,9 +14,93 @@ const EVAL_GUIDE_URL = "https://drive.google.com/drive/folders/1n5lGGI2arz5tuIUW
      نفس الطلب الجالس بدل ما يبعت طلب مكرر.
    - أي إجراء غير "get..." (حفظ/تعديل/حذف/تسجيل دخول) يفرّغ هذا التخزين تلقائياً
      فور نجاحه، عشان أي قراءة بعده ترجع البيانات المحدّثة دايماً ولا يصير تعارض. */
-const _apiCache_ = new Map();
+
+/* ------------------- ذاكرة القراءات: أسرع + تتحدّث فورياً -------------------
+   1) تُحفظ نتائج القراءة بالمتصفح (localStorage) فتُعرض الشاشة فوراً من آخر نسخة، وبنفس اللحظة يُجلب الجديد
+      بالخلفية وتتحدّث الشاشة لو تغيّر شيء (بدل الانتظار ثواني على كل شاشة).
+   2) الحذف من الذاكرة يصير فور تغيّر أي شيت (التحديث الفوري بالأسفل) بدل انتظار انتهاء المدة.
+   لا تُحفظ الطلبات اللي فيها كلمة مرور أو _t (الجلب الإجباري). */
+const PERSIST_PREFIX_ = 'mqc2|';
+const PERSIST_MAX_AGE_MS_ = 12 * 3600 * 1000;
+const PERSIST_MAX_ENTRY_ = 250000;
+
+function _persistable_(action, data) {
+  if (String(action).indexOf('get') !== 0 || action === 'getCanteenOrders') return false;
+  const d = data || {};
+  for (const k in d) { if (k === '_t' || /pw|pass|token|sig/i.test(k)) return false; }
+  return true;
+}
+function _persistGet_(key) {
+  try {
+    const s = localStorage.getItem(PERSIST_PREFIX_ + key);
+    if (!s) return null;
+    const o = JSON.parse(s);
+    if (!o || Date.now() - o.t > PERSIST_MAX_AGE_MS_) { localStorage.removeItem(PERSIST_PREFIX_ + key); return null; }
+    return o;
+  } catch (e) { return null; }
+}
+function _persistRemove_(key) { try { localStorage.removeItem(PERSIST_PREFIX_ + key); } catch (e) {} }
+function _persistClear_() {
+  try {
+    const del = [];
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf(PERSIST_PREFIX_) === 0) del.push(k); }
+    del.forEach(function (k) { localStorage.removeItem(k); });
+  } catch (e) {}
+}
+function _persistTrim_() {
+  try {
+    const all = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.indexOf(PERSIST_PREFIX_) === 0) { let t = 0; try { t = JSON.parse(localStorage.getItem(k)).t || 0; } catch (e) {} all.push({ k: k, t: t }); }
+    }
+    all.sort(function (a, b) { return a.t - b.t; });
+    all.slice(0, Math.ceil(all.length / 2) + 1).forEach(function (x) { localStorage.removeItem(x.k); });
+  } catch (e) {}
+}
+function _persistSet_(key, value) {
+  try {
+    const s = JSON.stringify({ t: Date.now(), v: value });
+    if (s.length > PERSIST_MAX_ENTRY_) return;
+    try { localStorage.setItem(PERSIST_PREFIX_ + key, s); }
+    catch (e) { _persistTrim_(); try { localStorage.setItem(PERSIST_PREFIX_ + key, s); } catch (e2) {} }
+  } catch (e) {}
+}
+
+class _ApiMap_ extends Map {
+  clear() { super.clear(); _persistClear_(); }                       // أي حفظ/تعديل (أو إجبار تحديث) يمسح النسخ المحفوظة
+  delete(k) { _persistRemove_(k); return super.delete(k); }
+}
+const _apiCache_ = new _ApiMap_();
 const _apiInFlight_ = new Map();
-const API_CACHE_MS = 90000;
+const API_CACHE_MS = 300000;   // 5 دقائق: آمنة لأن التحديث الفوري يمسح أي نسخة تتغيّر خلال ثواني
+
+function _apiSig_(v) { try { return JSON.stringify(v, function (k, x) { return k === '_sh' ? undefined : x; }); } catch (e) { return String(Math.random()); } }
+
+function _cacheStore_(key, action, data, result) {
+  if (!result || result.ok === false) return;     // لا نخزّن الأخطاء
+  Map.prototype.set.call(_apiCache_, key, {
+    value: result, time: Date.now(), used: Date.now(), action: action, data: data,
+    sheets: result._sh || null, persist: _persistable_(action, data)
+  });
+  if (_apiCache_.size > 400) {
+    let n = 0;
+    for (const k of Array.from(_apiCache_.keys())) { if (n++ >= 100) break; Map.prototype.delete.call(_apiCache_, k); }
+  }
+  if (_persistable_(action, data)) _persistSet_(key, result);
+}
+
+const _revalidating_ = new Set();
+function _revalidate_(action, data, key, oldValue) {
+  if (_revalidating_.has(key)) return;
+  _revalidating_.add(key);
+  _queueRead_(Object.assign({ action: action }, data || {})).then(function (result) {
+    if (!result || result.ok === false) return;
+    const changed = _apiSig_(result) !== _apiSig_(oldValue);
+    _cacheStore_(key, action, data, result);
+    if (changed && window._liveNotify_) window._liveNotify_(result._sh ? Object.keys(result._sh) : []);
+  }).catch(function () {}).then(function () { _revalidating_.delete(key); });
+}
 
 function _apiCacheKey_(action, data) {
   const clean = Object.assign({}, data || {});
@@ -68,12 +152,26 @@ async function _fetchWithRetry_(url, opts, attempts, isRead) {
 async function callApi(action, data) {
   const isRead = action.indexOf('get') === 0;
   const key = isRead ? _apiCacheKey_(action, data) : null;
+  const noStore = !!(data && data._t);      // _t = جلب إجباري: ما نخزّنه ولا نعرض نسخة قديمة منه
 
-  if (isRead) {
+  if (isRead && !noStore) {
+    const now = Date.now();
     const cached = _apiCache_.get(key);
-    if (cached && (Date.now() - cached.time) < API_CACHE_MS) return cached.value;
-    if (_apiInFlight_.has(key)) return _apiInFlight_.get(key);
+    if (cached) {
+      cached.used = now;
+      if (now - cached.time < (cached.sheets ? API_CACHE_MS : 90000)) return cached.value;
+      // انتهت مدتها: نعرضها فوراً ونجلب الجديد بالخلفية (تتحدّث الشاشة لو تغيّر شيء)
+      if (cached.persist && now - cached.time < PERSIST_MAX_AGE_MS_) { _revalidate_(action, data, key, cached.value); return cached.value; }
+    } else if (_persistable_(action, data)) {
+      const p = _persistGet_(key);
+      if (p) {
+        Map.prototype.set.call(_apiCache_, key, { value: p.v, time: p.t, used: now, action: action, data: data, sheets: (p.v && p.v._sh) || null, persist: true });
+        _revalidate_(action, data, key, p.v);
+        return p.v;
+      }
+    }
   }
+  if (isRead && _apiInFlight_.has(key)) return _apiInFlight_.get(key);
 
   const payload = Object.assign({ action: action }, data || {});
   const requestPromise = isRead ? _queueRead_(payload) : _fetchWithRetry_(API_URL, {
@@ -92,7 +190,7 @@ async function callApi(action, data) {
   _apiInFlight_.set(key, requestPromise);
   try {
     const result = await requestPromise;
-    _apiCache_.set(key, { value: result, time: Date.now() });
+    if (!noStore) _cacheStore_(key, action, data, result);
     return result;
   } finally {
     _apiInFlight_.delete(key);
@@ -3341,4 +3439,102 @@ function renderToSignBanner_(list) {
     }).catch(function () {});
   };
   window.actionAlertReset_ = function () { ctx = null; items = []; close(); };
+})();
+
+
+/* ------------------- التحديث الفوري -------------------
+   كل ~15 ثانية (والصفحة ظاهرة) يسأل المتصفح السيرفر سؤالاً خفيفاً: «هل تغيّر أي شيت بنيت عليه الشاشة؟».
+   لو تغيّر: يمسح النسخ القديمة، يجلب الجديد دفعة وحدة، ثم يستدعي window.liveRefresh_ (تعرّفها كل صفحة) لتحدّث
+   الشاشة المفتوحة. ما يحدّث وأنتِ تكتبين بحقل أو وفي نافذة مفتوحة، ويرجع يحاول بعد ثواني. يتباطأ لو ما فيه حركة. */
+(function () {
+  if (window.__liveSync_) return; window.__liveSync_ = true;
+  const POLL_ACTIVE_MS = 15000, POLL_IDLE_MS = 45000, IDLE_AFTER_MS = 5 * 60 * 1000, RECENT_USE_MS = 3 * 60 * 1000;
+  let lastAct = Date.now(), timer = null, busy = false, errs = 0, lastPoll = 0;
+  let pending = {}, pendTimer = null, tries = 0;
+
+  ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) {
+    window.addEventListener(ev, function () { lastAct = Date.now(); }, { passive: true, capture: true });
+  });
+
+  function sheetsInUse() {
+    const set = {}, now = Date.now();
+    _apiCache_.forEach(function (e) {
+      if (e && e.sheets && now - (e.used || e.time) < 20 * 60 * 1000) Object.keys(e.sheets).forEach(function (n) { set[n] = 1; });
+    });
+    return Object.keys(set).slice(0, 40);
+  }
+
+  function safe() {
+    if (document.hidden) return false;
+    const a = document.activeElement;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !a.readOnly && !/^(checkbox|radio|button|submit)$/.test(a.type || '')) return false;
+    if (a && a.isContentEditable) return false;
+    const ids = ['ackOverlay', 'popNoticeOv', 'actAlertOv', 'dlvNoticeOv'];
+    for (let i = 0; i < ids.length; i++) { const el = document.getElementById(ids[i]); if (el && !el.classList.contains('hidden')) return false; }
+    return true;
+  }
+
+  function flush() {
+    pendTimer = null;
+    const names = Object.keys(pending);
+    if (!names.length) return;
+    if (!safe()) { if (++tries <= 8) pendTimer = setTimeout(flush, 3000); else { pending = {}; tries = 0; } return; }
+    pending = {}; tries = 0;
+    if (typeof window.liveRefresh_ === 'function') { try { window.liveRefresh_(names); } catch (e) {} }
+  }
+  window._liveNotify_ = function (names) {
+    (names || []).forEach(function (n) { pending[n] = 1; });
+    if (!Object.keys(pending).length) pending['*'] = 1;
+    if (!pendTimer) pendTimer = setTimeout(flush, 300);
+  };
+
+  function applyGens(gens) {
+    const now = Date.now(), changed = {}, refetch = [];
+    Array.from(_apiCache_.keys()).forEach(function (key) {
+      const e = _apiCache_.get(key);
+      if (!e || !e.sheets) return;
+      let stale = false;
+      Object.keys(e.sheets).forEach(function (n) { if (gens[n] && e.sheets[n] && gens[n] !== e.sheets[n]) { stale = true; changed[n] = 1; } });
+      if (!stale) return;
+      _apiCache_.delete(key);
+      if (now - (e.used || e.time) < RECENT_USE_MS && e.action) refetch.push(e);
+    });
+    const names = Object.keys(changed);
+    if (!names.length) return;
+    if (!refetch.length) { window._liveNotify_(names); return; }
+    Promise.all(refetch.map(function (e) { return callApi(e.action, e.data).catch(function () {}); })).then(function () { window._liveNotify_(names); });
+  }
+
+  async function poll() {
+    timer = null;
+    if (busy) return schedule();
+    const names = sheetsInUse();
+    if (document.hidden || !names.length || (navigator.onLine === false)) return schedule();
+    busy = true; lastPoll = Date.now();
+    try {
+      const res = await _fetchWithTimeout_(API_URL, { method: 'POST', body: JSON.stringify({ action: 'getSheetGens', names: names }) }, 12000);
+      const r = await res.json();
+      if (r && r.ok && r.gens) { errs = 0; applyGens(r.gens); } else errs++;
+    } catch (e) { errs++; }
+    busy = false;
+    schedule();
+  }
+  function schedule() {
+    if (timer) clearTimeout(timer);
+    const base = (Date.now() - lastAct > IDLE_AFTER_MS) ? POLL_IDLE_MS : POLL_ACTIVE_MS;
+    const wait = Math.min(base * Math.pow(2, Math.min(errs, 3)), 120000) * (0.85 + Math.random() * 0.3);
+    timer = setTimeout(poll, wait);
+  }
+  function pollNow() {
+    if (Date.now() - lastPoll < 3000) return;
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(poll, 50);
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) pollNow(); });
+  window.addEventListener('online', pollNow);
+  window.addEventListener('focus', pollNow);
+  schedule();
+
+  /* تسخين السيرفر وقت فتح صفحة الدخول (قبل ما تكتبين بياناتك) */
+  try { if (/(^|\/)(index\.html)?$/.test(location.pathname)) setTimeout(function () { fetch(API_URL, { method: 'POST', body: JSON.stringify({ action: 'ping' }), keepalive: true }).catch(function () {}); }, 80); } catch (e) {}
 })();
