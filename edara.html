@@ -4360,14 +4360,14 @@ function loadAnnouncementsAdmin() {
         '<div style="width:100%;">' +
           '<div>' + (a['النص'] || '') + '</div>' +
           '<div class="meta">' + (isPopup ? '🔔 منبثق · ' : '') + 'إلى: ' + announceTargetLabel_(a['استهداف']) + ' · ' + (a['اليوم'] || '') + ' ' + toHijriStr(a['التاريخ']) + '</div>' +
-          (isPopup ? '<div class="ann-seen" data-id="' + a['معرف'] + '"></div>' : '') +
+          '<div class="ann-seen" data-id="' + a['معرف'] + '"></div>' +
           '<div class="row-actions" style="margin-top:6px;justify-content:flex-start;gap:14px;">' +
             '<a href="#" onclick="startEditAnnouncement(\'' + a['معرف'] + '\'); return false;">تعديل</a>' +
             '<a href="#" onclick="deleteAnnouncementRow(' + a._row + '); return false;">حذف</a>' +
           '</div>' +
         '</div>';
       box.appendChild(div);
-      if (isPopup) renderAnnounceSeen_(div.querySelector('.ann-seen'), a, acks[a['معرف']] || {});
+      renderAnnounceSeen_(div.querySelector('.ann-seen'), a, acks[a['معرف']] || {});
     });
   });
 }

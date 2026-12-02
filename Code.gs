@@ -453,7 +453,15 @@ function getAnnouncementsFor_(p) {
       return false;
     });
   });
-  return { ok: true, announcements: matched.reverse() };
+  // مقروء = ضغطت هذه المديرة/المسؤولة «تم الاطلاع» (الإقرار محفوظ بالخادم). غير المقروء يظهر بالرئيسية، والمقروء يبقى بأيقونة «إشعارات هامة» فقط.
+  const acks = popupReadAcks_();
+  const ackKey = center ? popupAckKey_(masoula ? 'مسؤولة' : 'مديرة', center, masoula) : '';
+  const out = matched.map(function (a) {
+    const o = Object.assign({}, a), m = acks[a['معرف']];
+    o['مقروء'] = !!(ackKey && m && m[ackKey]);
+    return o;
+  });
+  return { ok: true, announcements: out.reverse() };
 }
 
 function deleteAnnouncement_(p) {
