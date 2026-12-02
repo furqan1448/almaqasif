@@ -17,12 +17,24 @@
     cardsFollowupView: 1, tasksView: 1,
     // الإدارة
     visitReportTab: 1, meetingMinutesTab: 1, attendanceTab: 1, gradesTab: 1, termTab: 1, statsTab: 1,
-    regStatsTab: 1, pledgesTab: 1, tasksStatusTab: 1, noticesTab: 1, canteenSurveyTab: 1, salesTab: 1, visitStatsTab: 1,
+    regStatsTab: 1, pledgesTab: 1, tasksStatusTab: 1, canteenSurveyTab: 1, salesTab: 1, visitStatsTab: 1,
     returnsTab: 1, ordersAdminTab: 1, difficultiesTab: 1
   };
 
   /* أجزاء خاصة لا تُلتقط بالحقول العادية (صفوف تُضاف ديناميكياً) */
   var EXT = {
+    noticesTab: function () {
+      if (typeof toggleAdminNoticeForm_ !== 'function') return null;
+      return {
+        collect: function () { var f = document.getElementById('anForm'); return { open: !!(f && !f.classList.contains('hidden')) }; },
+        meaningful: function () { return false; },
+        apply: function (d) {
+          var f = document.getElementById('anForm');
+          if (d && d.open && f && f.classList.contains('hidden')) toggleAdminNoticeForm_();   // يُعبّأ المركز والفصل والعام ثم تُستعاد القيم
+        },
+        reset: function () {}
+      };
+    },
     ordersView: function () { return window.ordersAutosave_ || null; },
     invoicesView: function () {
       if (typeof readInvoiceReturns_ !== 'function' || typeof addInvoiceReturnRow_ !== 'function') return null;
@@ -68,6 +80,7 @@
   /* هل الحقل يُحفظ في المسودة؟ */
   function fieldOk(el) {
     if (!el || !el.id || el.disabled || el.closest('[data-noad]')) return false;
+    if (el.closest('#noticesTab #detailView')) return false;   // معاينة الإشعار المستلم وتوقيع الاطلاع: ليست نموذج إدخال
     var t = (el.type || '').toLowerCase();
     if (/^(password|file|hidden|button|submit|reset|image|search)$/.test(t)) return false;
     if (/search|filter/i.test(el.id) || /filter|search/i.test(el.className || '')) return false;

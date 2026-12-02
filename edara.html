@@ -1638,7 +1638,119 @@ tr.am-done td { background:#eaf6ee; }
 <script src="shell.js?v=10" defer></script>
 <script src="price-menu.js"></script>
 <script src="receipt-plan.js"></script>
-<script src="autosave.js"></script>
+<script src="autosave.js?v=2"></script>
+<script>
+/* ===== تعبئة اسم المديرة/المسؤولة تلقائياً عند اختيار المركز (نماذج «نيابةً عن المركز») =====
+   - إنشاء إشعار نيابةً عن المركز: «اسم المسلّمة» = مسؤولة المقصف إن وُجدت، وإلا مديرة المركز.
+   - تسجيل بطاقة تحفيز: «اسم المستلمة» حسب الصفة المختارة (مديرة المركز / مسؤولة المقصف) عند نوع «استلام».
+   الاسم المعبّأ قابل للتعديل والمسح؛ ولا يُحفظ كمسودة ما لم تعدّليه بنفسك. */
+(function () {
+  'use strict';
+  var data = null, loading = null;
+
+  function norm(t) {
+    return String(t || '').replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي')
+      .replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
+  }
+  function load() {
+    if (data) return Promise.resolve(data);
+    if (loading) return loading;
+    var pw = '';
+    try { pw = sessionStorage.getItem('maqasif_admin_pw') || ''; } catch (e) {}
+    if (!pw || typeof callApi !== 'function') return Promise.resolve({});
+    loading = callApi('getCenterContacts', { password: pw }).then(function (r) {
+      loading = null;
+      if (r && r.ok) { data = {}; Object.keys(r.contacts || {}).forEach(function (k) { data[norm(k)] = r.contacts[k]; }); }
+      return data || {};
+    }, function () { loading = null; return {}; });
+    return loading;
+  }
+  function contactsOf(center) {
+    return load().then(function (d) { return d[norm(center)] || { masoulat: [], directors: [] }; });
+  }
+
+  /* مربع اقتراحات صغير تحت الحقل عند وجود أكثر من اسم (مثلاً فترتان صباحية ومسائية) */
+  function hintBox(input) {
+    var b = input.parentNode.querySelector('.ob-hint[data-for="' + input.id + '"]');
+    if (!b) {
+      b = document.createElement('div');
+      b.className = 'ob-hint';
+      b.setAttribute('data-for', input.id);
+      b.style.cssText = 'display:none;flex-wrap:wrap;gap:6px;align-items:center;margin:-4px 0 10px;font-size:0.85rem;color:#8a7d76;';
+      input.parentNode.insertBefore(b, input.nextSibling);
+    }
+    return b;
+  }
+  function setAuto(input, names) {
+    var hint = hintBox(input);
+    hint.innerHTML = ''; hint.style.display = 'none';
+    var cur = input.value.trim();
+    var editable = !cur || cur === input.dataset.auto;          // لا نستبدل ما كتبته المستخدمة بنفسها
+    if (editable) {
+      input.value = names[0] || '';
+      input.dataset.auto = names[0] || '';
+    }
+    if (names.length > 1) {
+      hint.style.display = 'flex';
+      hint.appendChild(document.createTextNode('أسماء أخرى في المركز:'));
+      names.forEach(function (n) {
+        var bt = document.createElement('button');
+        bt.type = 'button'; bt.textContent = n;
+        bt.style.cssText = 'border:1px solid var(--gold-light,#d9c9a3);background:#fff;color:var(--maroon,#8C1A2C);border-radius:999px;padding:3px 12px;font-family:inherit;font-size:0.85rem;cursor:pointer;';
+        bt.onclick = function () {
+          input.value = n; input.dataset.auto = n;
+          input.dispatchEvent(new Event('input', { bubbles: true }));   // اختيار صريح من المستخدمة: يُعدّ تعديلاً
+        };
+        hint.appendChild(bt);
+      });
+    }
+  }
+  function clearAuto(input) {
+    if (input.value.trim() && input.value.trim() === input.dataset.auto) input.value = '';
+    input.dataset.auto = '';
+    var h = input.parentNode.querySelector('.ob-hint[data-for="' + input.id + '"]');
+    if (h) { h.innerHTML = ''; h.style.display = 'none'; }
+  }
+
+  /* إشعار نيابةً عن المركز */
+  function fillNotice() {
+    var c = document.getElementById('anCenter'), n = document.getElementById('anSender');
+    if (!c || !n) return;
+    if (!c.value) { clearAuto(n); return; }
+    var center = c.value;
+    contactsOf(center).then(function (x) {
+      if (c.value !== center) return;                              // تغيّر الاختيار أثناء التحميل
+      var names = x.masoulat.length ? x.masoulat : x.directors;
+      if (names.length) setAuto(n, names); else clearAuto(n);
+    });
+  }
+
+  /* بطاقة تحفيز نيابةً عن المديرة/المسؤولة */
+  function fillCard() {
+    var c = document.getElementById('adCardCenter'), n = document.getElementById('adCardRecipient');
+    var k = document.getElementById('adCardKind'), r = document.getElementById('adCardRole');
+    if (!c || !n || !k || !r) return;
+    if (!c.value || k.value !== 'استلام') { clearAuto(n); return; }   // في «تسليم» الاسم لمنسوبة، فلا يُعبَّأ
+    var center = c.value, role = r.value;
+    contactsOf(center).then(function (x) {
+      if (c.value !== center || r.value !== role || k.value !== 'استلام') return;
+      var names = role === 'مسؤولة المقصف' ? x.masoulat : x.directors;
+      if (names.length) setAuto(n, names); else clearAuto(n);
+    });
+  }
+
+  document.addEventListener('change', function (e) {
+    var id = e.target && e.target.id;
+    if (id === 'anCenter') fillNotice();
+    else if (id === 'adCardCenter' || id === 'adCardRole' || id === 'adCardKind') fillCard();
+  });
+  /* عند فتح النموذجين نجهّز القائمة مسبقاً لتكون التعبئة فورية */
+  document.addEventListener('click', function (e) {
+    if (e.target.closest && e.target.closest('#anToggleBtn')) load();
+  });
+  document.addEventListener('DOMContentLoaded', function () { setTimeout(load, 1500); });
+})();
+</script>
 <script>
 let isLoggedIn = sessionStorage.getItem('maqasif_admin') === 'yes';
 /* التبويب المفتوح قبل تحديث الصفحة: نقرأه هنا قبل أن يمسحه أول استدعاء لـ showAdminTab */

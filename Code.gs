@@ -1760,6 +1760,7 @@ function dispatch_(p, T0_) {
     case 'loginSupervision': return (loginSupervision_(p));
     case 'loginAdmin': return (loginAdmin_(p));
     case 'getDirectors': return (getDirectors_(p));
+    case 'getCenterContacts': return (getCenterContacts_(p));
 
     case 'recordDifficulty': return (recordDifficulty_(p));
     case 'getDifficulties': return (getDifficulties_(p));
@@ -2170,6 +2171,44 @@ function getDirectors_(p) {
     });
   }
   return { ok: true, directors: out };
+}
+
+/* ------------------- أسماء المديرات والمسؤولات لكل مركز (تعبئة تلقائية في نماذج «نيابةً عن المركز») -------------------
+   تُرجع لكل مركز: مسؤولات المقصف من ورقة «المسؤولات»، ومديرات المركز من ورقة «أرقام المديرات» (دون اشتراط وجود الجوال). */
+function getCenterContacts_(p) {
+  const auth = loginAdmin_({ password: p && (p.password || p.adminPw) });
+  if (!auth.ok) return { ok: false, auth: true, error: auth.error };
+  const out = {};
+  const slot = function (c) { return out[c] || (out[c] = { masoulat: [], directors: [] }); };
+  const addUnique = function (arr, v) { if (v && arr.indexOf(v) === -1) arr.push(v); };
+
+  sheetToObjects_('المسؤولات', CACHE_SECONDS_LONG).forEach(function (r) {
+    const c = String(r['اسم المركز'] || '').trim(), n = String(r['الاسم'] || '').trim();
+    if (c && n) addUnique(slot(c).masoulat, n);
+  });
+
+  const sh = sheet_(DIRECTORS_SHEET_);
+  if (sh) {
+    const values = sh.getDataRange().getValues();
+    if (values.length > 1) {
+      const head = values[0].map(function (h) { return String(h).trim(); });
+      const col = function (names) {
+        for (let i = 0; i < names.length; i++) { const k = head.indexOf(names[i]); if (k !== -1) return k; }
+        return -1;
+      };
+      const cC = col(['اسم المركز', 'المركز']), cN = col(['اسم المديرة', 'المديرة']);
+      if (cC !== -1 && cN !== -1) {
+        let last = '';
+        for (let r = 1; r < values.length; r++) {
+          const c = String(values[r][cC] || '').trim();
+          if (c) last = c;
+          const n = String(values[r][cN] || '').trim();
+          if (last && n) addUnique(slot(last).directors, n);
+        }
+      }
+    }
+  }
+  return { ok: true, contacts: out };
 }
 
 /* ------------------- المبيعات اليومية ------------------- */
