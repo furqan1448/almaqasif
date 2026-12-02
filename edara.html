@@ -1059,8 +1059,18 @@ tr.am-done td { background:#eaf6ee; }
           <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>عدد الإشعارات المعروضة</span><strong id="incomeReceiptsCount">0</strong></div>
           <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>إجمالي المعروض</span><strong id="incomeReceiptsTotal2" style="color:var(--maroon);">0</strong></div>
         </div>
+        <div class="card" style="background:var(--cream);box-shadow:none;margin-top:14px;">
+          <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>إيرادات المقاصف (قيمة الاستلام)</span><strong id="incSumRevenue">0</strong></div>
+          <div style="padding:4px 0 0;font-weight:700;">المصروفات</div>
+          <div style="display:flex;justify-content:space-between;padding:2px 14px 2px 0;font-size:0.92rem;"><span>(−) مكافأة متعاونة المقصف</span><span id="incSumReward">0</span></div>
+          <div style="display:flex;justify-content:space-between;padding:2px 14px 4px 0;font-size:0.92rem;"><span>(−) رسوم الحفل</span><span id="incSumFee">0</span></div>
+          <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>إجمالي المصروفات</span><strong id="incSumExpenses">0</strong></div>
+          <div style="display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid var(--gold-light);margin-top:4px;"><span>الصافي</span><strong id="incSumNet" style="color:var(--maroon);">0</strong></div>
+          <div style="color:#8a7d76;font-size:0.8rem;margin-top:4px;">الملخص يشمل كل إشعارات الفصل المختار، بغض النظر عن فلتر النوع.</div>
+        </div>
         <div class="export-row">
           <button class="btn outline" onclick="exportIncomeReceipts()">⬇️ Excel</button>
+          <button class="btn outline" onclick="printIncomeReceipts()">⬇️ PDF</button>
         </div>
       </div>
     </div>
@@ -5256,7 +5266,23 @@ function filteredIncomeReceipts_() {
   return currentIncomeReceipts.filter(function (n) { return !k || n.kind === k; });
 }
 
+function incomeNoticesSummary_() {
+  const sum = function (k) { return currentIncomeReceipts.filter(function (n) { return n.kind === k; }).reduce(function (s, n) { return s + (Number(n.amount) || 0); }, 0); };
+  const revenue = sum('receive'), reward = sum('reward'), fee = sum('fee');
+  return { revenue: revenue, reward: reward, fee: fee, expenses: reward + fee, net: revenue - reward - fee };
+}
+
+function renderIncomeNoticesSummary_() {
+  const m = incomeNoticesSummary_();
+  document.getElementById('incSumRevenue').textContent = m.revenue.toFixed(2);
+  document.getElementById('incSumReward').textContent = m.reward.toFixed(2);
+  document.getElementById('incSumFee').textContent = m.fee.toFixed(2);
+  document.getElementById('incSumExpenses').textContent = m.expenses.toFixed(2);
+  document.getElementById('incSumNet').textContent = m.net.toFixed(2);
+}
+
 function renderIncomeReceipts_() {
+  renderIncomeNoticesSummary_();
   const list = filteredIncomeReceipts_();
   const total = list.reduce(function (s, n) { return s + (Number(n.amount) || 0); }, 0);
   const tbody = document.getElementById('incomeReceiptsTbody');
@@ -5272,13 +5298,47 @@ function renderIncomeReceipts_() {
   });
 }
 
-function exportIncomeReceipts() {
-  const list = filteredIncomeReceipts_();
-  if (!list.length) { alert('لا توجد بيانات لتصديرها'); return; }
-  const rows = list.map(function (n) {
+function incomeReceiptsRows_() {
+  return filteredIncomeReceipts_().map(function (n) {
     return { 'النوع': n.kindLabel || '', 'المركز': n.center || '', 'المسلّمة': n.senderName || '', 'المبلغ': Number(n.amount), 'اليوم': n.day || '', 'التاريخ': toHijriStr(n.date), 'الحالة': n.status || '' };
   });
-  exportToExcel(rows, 'الإشعارات-ومبالغها', 'الإشعارات');
+}
+
+function exportIncomeReceipts() {
+  const rows = incomeReceiptsRows_();
+  if (!rows.length) { alert('لا توجد بيانات لتصديرها'); return; }
+  const m = incomeNoticesSummary_();
+  const blank = function (label, value) {
+    return { 'النوع': label, 'المركز': '', 'المسلّمة': '', 'المبلغ': value, 'اليوم': '', 'التاريخ': '', 'الحالة': '' };
+  };
+  const out = rows.concat([
+    blank('', ''),
+    blank('إيرادات المقاصف (قيمة الاستلام)', m.revenue),
+    blank('المصروفات', ''),
+    blank('مكافأة متعاونة المقصف', m.reward),
+    blank('رسوم الحفل', m.fee),
+    blank('إجمالي المصروفات', m.expenses),
+    blank('الصافي', m.net)
+  ]);
+  exportToExcel(out, 'الإشعارات-ومبالغها', 'الإشعارات');
+}
+
+function printIncomeReceipts() {
+  const rows = incomeReceiptsRows_();
+  if (!rows.length) { alert('لا توجد بيانات لتصديرها'); return; }
+  const m = incomeNoticesSummary_();
+  const sel = document.getElementById('incomeTermFilter');
+  const columns = Object.keys(rows[0]).map(function (k) { return { key: k, label: k }; });
+  printReport('الإشعارات ومبالغها', sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : '', columns, rows, {
+    lines: [
+      { label: 'إيرادات المقاصف (قيمة الاستلام)', value: m.revenue, cls: 'h' },
+      { label: 'المصروفات', value: '', cls: 'h' },
+      { label: 'مكافأة متعاونة المقصف', value: m.reward, cls: 's' },
+      { label: 'رسوم الحفل', value: m.fee, cls: 's' },
+      { label: 'إجمالي المصروفات', value: m.expenses },
+      { label: 'الصافي', value: m.net, cls: 'n' }
+    ]
+  });
 }
 
 function deleteIncomeRow(row) {
