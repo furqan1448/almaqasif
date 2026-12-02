@@ -2210,7 +2210,10 @@ function getCenterContacts_(p) {
       }
     }
   }
-  return { ok: true, contacts: out };
+  /* قائمة (بدل كائن مفاتيحه أسماء المراكز) لأن تحويل «الاسم المعروض» يشمل القيم فقط ولا يشمل مفاتيح الكائنات؛
+     فيصل اسم المركز في القائمة بنفس الاسم الظاهر في القوائم المنسدلة. */
+  const list = Object.keys(out).map(function (c) { return { center: c, masoulat: out[c].masoulat, directors: out[c].directors }; });
+  return { ok: true, contacts: out, list: list };
 }
 
 /* ------------------- المبيعات اليومية ------------------- */

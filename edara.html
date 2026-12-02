@@ -1652,21 +1652,51 @@ tr.am-done td { background:#eaf6ee; }
     return String(t || '').replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي')
       .replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
   }
+  /* اسم المركز بلا بادئة (مركز/معهد/مدرسة/دار) ولا لاحقة الفترة، لتطابق «الاسم المعروض» مع الاسم الأصلي */
+  function base(t) {
+    return norm(t).replace(/[-–—_()]/g, ' ')
+      .replace(/(^|\s)(ال)?فتره(?=\s|$)/g, ' ')
+      .replace(/(^|\s)(ال)?(صباحيه|صباحي|مسائيه|مسائي|عصريه|عصري)(?=\s|$)/g, ' ')
+      .replace(/^(مركز|معهد|مدرسه|دار)\s+/, '').replace(/\s+/g, ' ').trim();
+  }
+  function period(t) { var n = norm(t); return /مسائ|عصر/.test(n) ? 'م' : (/صباح/.test(n) ? 'ص' : ''); }
+
   function load() {
     if (data) return Promise.resolve(data);
     if (loading) return loading;
     var pw = '';
     try { pw = sessionStorage.getItem('maqasif_admin_pw') || ''; } catch (e) {}
-    if (!pw || typeof callApi !== 'function') return Promise.resolve({});
+    if (!pw || typeof callApi !== 'function') return Promise.resolve([]);
     loading = callApi('getCenterContacts', { password: pw }).then(function (r) {
       loading = null;
-      if (r && r.ok) { data = {}; Object.keys(r.contacts || {}).forEach(function (k) { data[norm(k)] = r.contacts[k]; }); }
-      return data || {};
-    }, function () { loading = null; return {}; });
+      if (r && r.ok) {
+        /* نفضّل القائمة (أسماؤها معروضة)؛ وإن كان السيرفر قديمًا نرجع لمفاتيح الكائن */
+        data = (r.list && r.list.length) ? r.list : Object.keys(r.contacts || {}).map(function (k) {
+          return { center: k, masoulat: r.contacts[k].masoulat || [], directors: r.contacts[k].directors || [] };
+        });
+      }
+      return data || [];
+    }, function () { loading = null; return []; });
     return loading;
   }
   function contactsOf(center) {
-    return load().then(function (d) { return d[norm(center)] || { masoulat: [], directors: [] }; });
+    return load().then(function (list) {
+      var n = norm(center), b = base(center), p = period(center);
+      var hit = list.filter(function (x) { return norm(x.center) === n; });
+      if (!hit.length) {
+        hit = list.filter(function (x) { return base(x.center) === b; });
+        if (hit.length > 1 && p) {
+          var byP = hit.filter(function (x) { return period(x.center) === p; });
+          if (byP.length) hit = byP;
+        }
+      }
+      var out = { masoulat: [], directors: [] };
+      hit.forEach(function (x) {
+        (x.masoulat || []).forEach(function (v) { if (out.masoulat.indexOf(v) === -1) out.masoulat.push(v); });
+        (x.directors || []).forEach(function (v) { if (out.directors.indexOf(v) === -1) out.directors.push(v); });
+      });
+      return out;
+    });
   }
 
   /* مربع اقتراحات صغير تحت الحقل عند وجود أكثر من اسم (مثلاً فترتان صباحية ومسائية) */
@@ -3016,7 +3046,9 @@ function createAdminNotice_() {
     if (!r || !r.ok) return fail((r && r.error) || 'تعذّر إنشاء الإشعار');
     ok.style.display = 'block';
     document.getElementById('anSender').value = '';
+    document.getElementById('anSender').dataset.auto = '';
     document.getElementById('anAmount').value = '';
+    document.getElementById('anCenter').dispatchEvent(new Event('change', { bubbles: true }));
     renderMonthChips('anMonthChips');
     loadPending();
   }).catch(function () { setBtnBusy(btn, false); fail('تعذّر الاتصال بالخادم'); });
