@@ -6,6 +6,18 @@
   var CHEV_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
   var HIDE_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/><path d="M8 9l3 3-3 3"/></svg>';
   var MENU_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+  var REFRESH_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>';
+  /* تحديث الصفحة: يُفرغ الكاش المؤقت لملفات الصفحة (السكربتات والأنماط) ثم يعيد التحميل، فتظهر آخر نسخة دون الحاجة لإجراء يدوي */
+  function hardRefresh(btn) {
+    if (btn.dataset.busy) return; btn.dataset.busy = '1';
+    var lb = btn.querySelector('span'); if (lb) lb.textContent = 'جارٍ التحديث...';
+    var urls = [location.href.split('#')[0]];
+    [].forEach.call(document.querySelectorAll('script[src], link[rel="stylesheet"][href]'), function (n) { var u = n.src || n.href; if (u && u.indexOf(location.origin) === 0) urls.push(u); });
+    var jobs = urls.map(function (u) { return fetch(u, { cache: 'reload' }).catch(function () {}); });
+    try { if (window.caches && caches.keys) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }).catch(function () {})); } catch (e) {}
+    var done = false, go = function () { if (done) return; done = true; location.reload(); };
+    Promise.all(jobs).then(go, go); setTimeout(go, 6000);
+  }
   var PREF = ['المبيعات والمالية', 'الإشعارات', 'بطاقات التحفيز', 'المهام والوثائق', 'البيانات والإرشادات'];
   function centerGroup(k) {
     if (/^إشعار/.test(k)) return 'الإشعارات';
@@ -48,7 +60,10 @@
     side.appendChild(el('nav'));
     var ft = el('div', 'sh-foot'), hl = el('button', 'sh-hidelink');
     hl.type = 'button'; hl.innerHTML = HIDE_SVG; hl.appendChild(el('span', '', 'إخفاء القائمة')); hl.onclick = function () { setCollapsed(true); };
-    ft.appendChild(hl);
+    var rf = el('button', 'sh-hidelink sh-refresh');
+    rf.type = 'button'; rf.title = 'تحديث الصفحة لآخر نسخة'; rf.innerHTML = REFRESH_SVG; rf.appendChild(el('span', '', 'تحديث الصفحة'));
+    rf.onclick = function () { hardRefresh(rf); };
+    ft.appendChild(rf); ft.appendChild(hl);
     side.appendChild(ft); document.body.appendChild(side);
     var ov = el('div'); ov.id = 'shellOv'; ov.onclick = closeDrawer; document.body.appendChild(ov); return side;
   }
