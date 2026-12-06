@@ -327,6 +327,12 @@ tr.am-done td { background:#eaf6ee; }
             <div style="padding:9px 14px;background:var(--gold-light);color:var(--maroon);font-weight:700;">مطابقة مبلغ المكافأة</div>
             <div id="rewardCheckBody" style="padding:10px 14px;line-height:1.9;font-size:0.95rem;"></div>
           </div>
+          <div id="noticeReqCard" class="hidden" style="margin:0 0 12px;border:2px solid #b8321f;border-radius:12px;background:#fff5f3;padding:12px 14px;line-height:1.9;">
+            <div id="noticeReqTitle" style="font-weight:800;color:#b8321f;"></div>
+            <div id="noticeReqBody" style="font-size:.95rem;"></div>
+            <div style="font-size:.85rem;color:#8a7d76;margin:4px 0 8px;">لتنفيذ الطلب استخدمي «تعديل الإشعار» أو «حذف الإشعار» (يُغلق الطلب تلقائيًا)، أو أغلقيه بدون تنفيذ.</div>
+            <button class="btn outline" id="noticeReqDismissBtn" onclick="dismissNoticeRequest_()">إغلاق الطلب بدون تنفيذ</button>
+          </div>
           <img id="detailNoticeImg" class="notice-preview">
           <button class="btn outline" id="deleteNoticeBtn" onclick="deleteCurrentNotice_()" style="margin-top:14px;color:#b3261e;border-color:#b3261e;">🗑️ حذف الإشعار</button>
         </div>
@@ -2963,6 +2969,13 @@ function renderNoticeLists() {
     doneBox.innerHTML = '<p style="color:#8a7d76;">لا توجد إشعارات تم الاطلاع عليها بعد</p>';
   } else {
     doneBox.innerHTML = '';
+    const reqN = doneFiltered.filter(function (n) { return String(n['نوع الطلب'] || '').trim(); }).length;
+    if (reqN) {
+      const b = document.createElement('div');
+      b.style.cssText = 'background:#fff5f3;border:2px solid #b8321f;color:#b8321f;font-weight:800;border-radius:12px;padding:10px 14px;margin-bottom:10px;';
+      b.textContent = '⚠️ ' + reqN + ' طلب تعديل/حذف من المراكز بانتظار معالجتكِ (مميّزة بالأسفل)';
+      doneBox.appendChild(b);
+    }
     const doneBoxTotals = buildNoticesTotalsBar_(doneFiltered);
     if (doneBoxTotals) doneBox.appendChild(doneBoxTotals);
     doneFiltered.forEach(function (n) {
@@ -2985,6 +2998,7 @@ function buildNoticeRow_(n, isPending) {
       '<div><strong>' + n['اسم المركز'] + '</strong> - إشعار ' + n['النوع'] + '</div>' +
       '<div class="meta">' + Number(n['المبلغ']).toFixed(2) + ' ريال · ' + timeInfo + '</div>' +
       salesInfo +
+      (!isPending && n['نوع الطلب'] ? '<div class="meta" style="color:#b8321f;font-weight:700;">⚠️ طلب ' + n['نوع الطلب'] + ' من المركز — السبب: ' + rewardEsc_(n['سبب الطلب'] || '') + '</div>' : '') +
     '</div>' +
     '<span class="status-pill ' + (isPending ? 'pending' : 'done') + '">' + (isPending ? 'بانتظار الاطلاع' : 'تم الاطلاع') + '</span>';
   return div;
@@ -3006,7 +3020,36 @@ function openDetail(notice) {
   setSigMode('adminSigPad', 'draw');
   setTimeout(function () { setupSignatureWidget('adminSigPad'); }, 50);
   document.getElementById('editSignedCard').classList.add('hidden');
+  renderNoticeRequestCard_(notice);
   checkRewardNotice_(notice);
+}
+
+/* طلب تعديل/حذف أرسلته المركز/المسؤولة على إشعار تم الاطلاع عليه */
+function renderNoticeRequestCard_(n) {
+  const card = document.getElementById('noticeReqCard');
+  if (!card) return;
+  const kind = String((n && n['نوع الطلب']) || '').trim();
+  card.classList.toggle('hidden', !kind);
+  if (!kind) return;
+  document.getElementById('noticeReqTitle').textContent = '⚠️ طلب ' + kind + ' من ' + (n['اسم المركز'] || 'المركز');
+  document.getElementById('noticeReqBody').innerHTML =
+    '<div><strong>السبب:</strong> ' + rewardEsc_(n['سبب الطلب'] || '') + '</div>' +
+    (n['تفاصيل الطلب'] ? '<div><strong>المطلوب:</strong> ' + rewardEsc_(n['تفاصيل الطلب']) + '</div>' : '') +
+    (n['تاريخ الطلب'] ? '<div class="meta">' + rewardEsc_(n['تاريخ الطلب']) + '</div>' : '');
+}
+
+function dismissNoticeRequest_() {
+  const n = currentNotice;
+  if (!n || !n['معرف']) return;
+  if (!confirm('إغلاق الطلب بدون تنفيذ؟ سيصل المركز تنبيه بذلك.')) return;
+  const pw = aevPw_(true); if (!pw) return;
+  const btn = document.getElementById('noticeReqDismissBtn');
+  setBtnBusy(btn, true, 'جارٍ الإغلاق...');
+  callApi('dismissNoticeRequest', { id: n['معرف'], adminPw: pw }).then(function (r) {
+    setBtnBusy(btn, false);
+    if (r && r.ok) { ['نوع الطلب', 'سبب الطلب', 'تفاصيل الطلب', 'تاريخ الطلب'].forEach(function (k) { n[k] = ''; }); renderNoticeRequestCard_(n); loadPending(); }
+    else { aevAuthFailed_(r); alert((r && r.error) || 'تعذّر إغلاق الطلب'); }
+  }).catch(function () { setBtnBusy(btn, false); alert('تعذّر الاتصال بالخادم'); });
 }
 
 /* -------- إشعارات تنشئها الإدارة نيابةً عن المركز -------- */
@@ -3109,17 +3152,18 @@ function deleteCurrentNotice_() {
   if (!n || !n._row) { alert('تعذّر تحديد الإشعار'); return; }
   if (!confirm('هل تريدين حذف إشعار ' + (n['النوع'] || '') + ' الخاص بمركز «' + (n['اسم المركز'] || '') + '» بمبلغ ' + (Number(n['المبلغ']) || 0).toFixed(2) + ' ريال؟ لا يمكن التراجع عن الحذف.')) return;
   const btn = document.getElementById('deleteNoticeBtn');
+  const pw = aevPw_(true); if (!pw) return;
   setBtnBusy(btn, true, 'جارٍ الحذف...');
-  callApi('deleteNotice', { row: n._row }).then(function (r) {
+  callApi('deleteNotice', { row: n._row, adminPw: pw }).then(function (r) {
     setBtnBusy(btn, false);
     if (r && r.ok) { currentNotice = null; backToList(); loadPending(); }
-    else alert((r && r.error) || 'تعذّر الحذف');
+    else { aevAuthFailed_(r); alert((r && r.error) || 'تعذّر الحذف'); }
   }).catch(function () { setBtnBusy(btn, false); alert('تعذّر الاتصال بالخادم'); });
 }
 
 function deleteAwaitingNotice_(row) {
   if (!confirm('هل تريدين حذف هذا الإشعار؟ لن يظهر للمركز بعد ذلك.')) return;
-  callApi('deleteNotice', { row: row }).then(function (r) {
+  callApi('deleteNotice', { row: row, adminPw: aevPw_(false) }).then(function (r) {
     if (r && r.ok) loadPending();
     else alert('تعذّر الحذف');
   });
@@ -3343,14 +3387,16 @@ async function saveEditSigned() {
       day: sendDay, date: sendDate,
       months: months, term: term, year: year, reason: reason
     });
+    const adminPwNt = aevPw_(true);
+    if (!adminPwNt) { btn.disabled = false; btn.textContent = 'حفظ التعديل'; return; }
     const r = await callApi('updateSignedNotice', {
-      id: n['معرف'], type: type, center: centerName, date: sendDate, day: sendDay,
+      adminPw: adminPwNt, id: n['معرف'], type: type, center: centerName, date: sendDate, day: sendDay,
       amount: amount, senderName: sender, receiverName: receiver,
       month: months.join('، '), term: term, year: year, reason: reason,
       signedNoticeImage: composed, adminSignature: newAdminSig
     });
     btn.disabled = false; btn.textContent = 'حفظ التعديل';
-    if (!r || !r.ok) { showErr((r && r.error) || 'تعذّر حفظ التعديل، حاولي مرة أخرى'); return; }
+    if (!r || !r.ok) { aevAuthFailed_(r); showErr((r && r.error) || 'تعذّر حفظ التعديل، حاولي مرة أخرى'); return; }
     n['اسم المركز'] = centerName; n['تاريخ الإرسال'] = sendDate; n['يوم الإرسال'] = sendDay;
     n['النوع'] = type; n['المبلغ'] = amount; n['اسم المسلّمة'] = sender; n['اسم المستلمة'] = receiver;
     n['الشهر'] = months.join('، '); n['الفصل الدراسي'] = term; n['العام'] = year; n['بيان مخصص'] = reason;
@@ -7486,7 +7532,9 @@ function caEdit_(kind, i) {
       { id: 'snd', label: 'اسم المسلّمة', value: v['اسم المسلّمة'] || '' }
     ], function (f) {
       if (!(Number(f.amt) > 0)) return Promise.resolve({ ok: false, error: 'أدخلي مبلغًا صحيحًا' });
-      return callApi('updateNotice', { row: v._row, amount: f.amt, senderName: f.snd });
+      const pwN = aevPw_(true);
+      if (!pwN) return Promise.resolve({ ok: false, error: 'كلمة مرور الإدارة مطلوبة' });
+      return callApi('updateNotice', { row: v._row, amount: f.amt, senderName: f.snd, adminPw: pwN }).then(function (r) { aevAuthFailed_(r); return r; });
     });
   }
 }
@@ -7628,7 +7676,9 @@ function caDel_(kind, i) {
   const map = { sale: ['deleteSale', caSales_, 'سجل المبيعات'], inv: ['deleteInvoice', caInv_, 'الفاتورة'], nt: ['deleteNotice', caNt_, 'الإشعار'] };
   const m = map[kind], v = m[1][i];
   if (!v || !confirm('حذف ' + m[2] + ' نهائيًا؟ لا يمكن التراجع.')) return;
-  callApi(m[0], { row: v._row }).then(function (r) { if (r && r.ok) caLoad_(); else alert((r && r.error) || 'تعذّر الحذف'); });
+  const dp = { row: v._row };
+  if (kind === 'nt') { const pwD = aevPw_(true); if (!pwD) return; dp.adminPw = pwD; }
+  callApi(m[0], dp).then(function (r) { if (r && r.ok) caLoad_(); else { aevAuthFailed_(r); alert((r && r.error) || 'تعذّر الحذف'); } });
 }
 
 /* فتح حساب المركز من جدول مبالغ المقصف */

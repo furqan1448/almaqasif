@@ -1772,8 +1772,7 @@ function loadNotices() {
           '<div class="meta">' + formatDayDateTime(n['يوم الإرسال'], n['تاريخ الإرسال'], n['وقت الإرسال']) + (n['اسم المسلّمة'] ? (' · المسلّمة: ' + n['اسم المسلّمة']) : '') + '</div>' +
           (n['الشهر'] ? '<div class="meta">مبيعات ' + n['الشهر'] + ' · الفصل ' + n['الفصل الدراسي'] + ' · ' + n['العام'] + '</div>' : '') +
           '<div class="row-actions" style="margin-top:6px;">' +
-            (isReadOnlyCenter ? '' : (done ? '' : '<a href="#" onclick="editNotice(' + n._row + ', ' + Number(n['المبلغ']) + ', \'' + senderEsc + '\'); return false;">تعديل</a>')) +
-            (isReadOnlyCenter ? '' : '<a href="#" onclick="deleteNoticeRow(' + n._row + '); return false;">حذف</a>') +
+            noticeActionsHtml_(n, isReadOnlyCenter) +
           '</div>' +
         '</div>' +
         '<div style="text-align:left;">' +
@@ -1801,8 +1800,7 @@ function buildNoticeItem_(n) {
       '<div class="meta">' + formatDayDateTime(n['يوم الإرسال'], n['تاريخ الإرسال'], n['وقت الإرسال']) + (n['اسم المسلّمة'] ? (' · المسلّمة: ' + n['اسم المسلّمة']) : '') + '</div>' +
       (n['الشهر'] ? '<div class="meta">مبيعات ' + n['الشهر'] + ' · الفصل ' + n['الفصل الدراسي'] + ' · ' + n['العام'] + '</div>' : '') +
       '<div class="row-actions" style="margin-top:6px;">' +
-        (ro ? '' : (done ? '' : '<a href="#" onclick="editNotice(' + n._row + ', ' + Number(n['المبلغ']) + ', \'' + senderEsc + '\'); return false;">تعديل</a>')) +
-        (ro ? '' : '<a href="#" onclick="deleteNoticeRow(' + n._row + '); return false;">حذف</a>') +
+        noticeActionsHtml_(n, ro) +
       '</div>' +
     '</div>' +
     '<div style="text-align:left;">' +
@@ -1841,6 +1839,64 @@ function refreshNoticeViews_() {
   if (nv && !nv.classList.contains('hidden')) loadNotices();
 }
 
+/* -------- طلب تعديل/حذف إشعار تم الاطلاع عليه (الإدارة هي اللي تنفّذ) -------- */
+function nrEsc_(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+function noticeActionsHtml_(n, ro) {
+  if (ro) return '';
+  if (n['الحالة'] !== 'تم الاطلاع') {
+    const senderEsc = String(n['اسم المسلّمة'] || '').replace(/'/g, "\\'");
+    return '<a href="#" onclick="editNotice(' + n._row + ', ' + Number(n['المبلغ']) + ', \'' + senderEsc + '\'); return false;">تعديل</a>' +
+           '<a href="#" onclick="deleteNoticeRow(' + n._row + '); return false;">حذف</a>';
+  }
+  const pendingKind = String(n['نوع الطلب'] || '').trim();
+  if (pendingKind) {
+    return '<span class="meta" style="display:block;color:#b8321f;font-weight:700;">⏳ طلب ' + nrEsc_(pendingKind) + ' بانتظار الإدارة' +
+           (n['سبب الطلب'] ? ' — السبب: ' + nrEsc_(n['سبب الطلب']) : '') + '</span>';
+  }
+  return '<a href="#" onclick="requestNoticeChange_(\'' + nrEsc_(n['معرف']) + '\', \'تعديل\'); return false;">طلب تعديل</a>' +
+         '<a href="#" onclick="requestNoticeChange_(\'' + nrEsc_(n['معرف']) + '\', \'حذف\'); return false;">طلب حذف</a>';
+}
+
+function requestNoticeChange_(id, kind) {
+  const old = document.getElementById('noticeReqOverlay'); if (old) old.remove();
+  const ov = document.createElement('div');
+  ov.id = 'noticeReqOverlay';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
+  ov.innerHTML =
+    '<div style="background:#fff;border-radius:16px;max-width:420px;width:100%;padding:18px;direction:rtl;box-shadow:0 10px 40px rgba(0,0,0,.25);">' +
+      '<h3 style="margin:0 0 6px;color:var(--maroon,#7b1e3a);">طلب ' + kind + ' الإشعار</h3>' +
+      '<p style="margin:0 0 12px;font-size:.88rem;color:#8a7d76;line-height:1.7;">تم الاطلاع على هذا الإشعار من الإدارة، فلا يمكن ' + kind + 'ه مباشرة. اكتبي السبب وسيصل طلبكِ للإدارة وهي التي تنفّذه.</p>' +
+      '<label style="font-weight:700;font-size:.9rem;">سبب ' + kind + ' الإشعار <span style="color:#b3261e;">*</span></label>' +
+      '<textarea id="nrReason" rows="3" maxlength="500" style="width:100%;margin:6px 0 10px;padding:10px;border:1px solid #d9cfc9;border-radius:10px;font:inherit;box-sizing:border-box;"></textarea>' +
+      (kind === 'تعديل'
+        ? '<label style="font-weight:700;font-size:.9rem;">ما المطلوب تعديله؟ (اختياري)</label>' +
+          '<textarea id="nrDetails" rows="2" maxlength="500" placeholder="مثال: المبلغ الصحيح 350 ريال" style="width:100%;margin:6px 0 10px;padding:10px;border:1px solid #d9cfc9;border-radius:10px;font:inherit;box-sizing:border-box;"></textarea>'
+        : '') +
+      '<div id="nrErr" style="display:none;color:#b3261e;font-size:.88rem;margin-bottom:8px;"></div>' +
+      '<div style="display:flex;gap:8px;">' +
+        '<button class="btn" id="nrSend" style="flex:1;">إرسال الطلب للإدارة</button>' +
+        '<button class="btn outline" id="nrCancel" style="flex:1;">إلغاء</button>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(ov);
+  const close = function () { ov.remove(); };
+  ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+  document.getElementById('nrCancel').onclick = close;
+  document.getElementById('nrSend').onclick = function () {
+    const reason = document.getElementById('nrReason').value.trim();
+    const dEl = document.getElementById('nrDetails');
+    const err = document.getElementById('nrErr');
+    if (reason.length < 3) { err.textContent = 'اكتبي سبب ' + kind + ' الإشعار'; err.style.display = 'block'; return; }
+    const btn = document.getElementById('nrSend');
+    btn.disabled = true; btn.textContent = 'جارٍ الإرسال...';
+    callApi('requestNoticeChange', { id: id, center: currentCenter, kind: kind, reason: reason, details: dEl ? dEl.value.trim() : '' }).then(function (r) {
+      if (r && r.ok) { close(); alert('تم إرسال طلب ' + kind + ' الإشعار للإدارة ✅'); refreshNoticeViews_(); }
+      else { btn.disabled = false; btn.textContent = 'إرسال الطلب للإدارة'; err.textContent = (r && r.error) || 'تعذّر إرسال الطلب'; err.style.display = 'block'; }
+    }).catch(function () { btn.disabled = false; btn.textContent = 'إرسال الطلب للإدارة'; err.textContent = 'تعذّر الاتصال بالخادم'; err.style.display = 'block'; });
+  };
+}
+
 function editNotice(row, currentAmount, currentSender) {
   const newAmountStr = prompt('تعديل المبلغ (ريال):', currentAmount);
   if (newAmountStr === null) return;
@@ -1849,14 +1905,14 @@ function editNotice(row, currentAmount, currentSender) {
   const newSender = prompt('تعديل اسم المسلّمة:', currentSender || '');
   if (newSender === null) return;
   callApi('updateNotice', { row: row, amount: newAmount, senderName: newSender }).then(function (r) {
-    if (r.ok) refreshNoticeViews_();
+    if (r.ok) refreshNoticeViews_(); else { alert(r.error || 'تعذّر التعديل'); refreshNoticeViews_(); }
   });
 }
 
 function deleteNoticeRow(row) {
   if (!confirm('متأكدة تبين تحذفين هذا الإشعار؟ لا يمكن التراجع.')) return;
   callApi('deleteNotice', { row: row }).then(function (r) {
-    if (r.ok) { refreshNoticeViews_(); refreshPendingBadge(); }
+    if (r.ok) { refreshNoticeViews_(); refreshPendingBadge(); } else { alert(r.error || 'تعذّر الحذف'); refreshNoticeViews_(); }
   });
 }
 
