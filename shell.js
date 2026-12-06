@@ -99,22 +99,23 @@
   }
   function updEmpty() {
     var b = $('shellHome'); if (!b) return;
-    var has = b.querySelector('.sh-mc') || b.querySelector('.sh-ac') || ($('toSignBanner') && $('toSignBanner').children.length);
+    var has = b.querySelector('.sh-mc') || b.querySelector('.sh-ac') || b.querySelector('.sh-grp') ||  ($('toSignBanner') && $('toSignBanner').children.length);
     var em = b.querySelector('.sh-em'); em.innerHTML = '';
     if (!has) em.appendChild(el('div', 'sh-empty', 'لا يوجد.'));
   }
   var REM_KEY = 'shellRemindedAt';
   function remMap() { try { return JSON.parse(localStorage.getItem(REM_KEY) || '{}') || {}; } catch (e) { return {}; } }
   function remMark(k) { var m = remMap(); m[k] = Date.now(); try { localStorage.setItem(REM_KEY, JSON.stringify(m)); } catch (e) {} }
-  function remLabel(btn, done) { btn.className = 'sh-rem' + (done ? ' done' : ''); btn.textContent = done ? '✔ أُرسل' : '📲 تذكير'; }
+  function remLabel(btn, done, many) { btn.className = 'sh-rem' + (done ? ' done' : ''); btn.textContent = done ? '✔ أُرسل' : (many ? '📲 تذكير بالكل' : '📲 تذكير'); }
   function remText(it, name) {
-    var what = it.kind === 'visit' ? 'تقرير الزيارة' : 'الإشعار';
+    var pl = it.n > 1;
+    var what = it.kind === 'visit' ? (pl ? 'تقارير الزيارة' : 'تقرير الزيارة') : (it.kind === 'mixed' ? 'إشعارات وتقارير زيارة' : (pl ? 'الإشعارات' : 'الإشعار'));
     return 'السلام عليكم ورحمة الله وبركاته\n\n' +
       'نفيدكم بأن ' + what + ' بانتظار توقيعكم في نظام وحدة المقاصف، ونأمل التكرم بالدخول إلى النظام وتوقيعه في أقرب وقت ممكن.\n\nشاكرين لكم تعاونكم.';
   }
   function remindBtn(it) {
     var btn = el('button'), k = it.key || (it.kind + ':' + it.center + ':' + (it.date || ''));
-    btn.type = 'button'; remLabel(btn, !!remMap()[k]);
+    btn.type = 'button'; remLabel(btn, !!remMap()[k], it.n > 1);
     btn.onclick = function () {
       var win = window.open('', '_blank');
       btn.disabled = true;
@@ -128,11 +129,75 @@
         if (!phone) { if (win) win.close(); alert('لم يُرسل التذكير: رقم الجوال غير صحيح.'); return; }
         var url = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(remText(it, d && d.name));
         if (win) win.location.href = url; else window.open(url, '_blank');
-        remMark(k); remLabel(btn, true);
+        remMark(k); remLabel(btn, true, it.n > 1);
       }).catch(function () { if (win) win.close(); alert('تعذّر تجهيز التذكير، حاولي مرة أخرى.'); })
         .then(function () { btn.disabled = false; });
     };
     return btn;
+  }
+  var attItems = [], attTab = 'all';
+  function ad(n) { return typeof toArabicDigits === 'function' ? toArabicDigits(String(n)) : String(n); }
+  function centerBase(n) {
+    return String(n || '')
+      .replace(/\s*[(（]\s*(الفترة|فترة)?\s*(ال)?(صباحي|مسائي|عصري)[ةه]?[^)）]*[)）]\s*$/, '')
+      .replace(/\s*[-–—]\s*(الفترة|فترة)\s*.*$/, '')
+      .replace(/\s*[-–—]\s*(ال)?(صباحي|مسائي|عصري)[ةه]?.*$/, '')
+      .replace(/\s+/g, ' ').trim();
+  }
+  function centerPeriod(n) {
+    n = String(n || ''); var m = /صباح/.test(n), e = /مسائ|عصر/.test(n);
+    return m && e ? 'صباحية ومسائية' : (e ? 'مسائية' : (m ? 'صباحية' : ''));
+  }
+  function hashKey(a) { var h = 5381, t = a.join('|'); for (var i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return String(h); }
+  function renderAttention() {
+    var b = $('shellHome'); if (!b) return;
+    var at = b.querySelector('.sh-at'); at.innerHTML = '';
+    var unseenOf = function (i) { return !(i.seen || []).length; };
+    var nUn = attItems.filter(unseenOf).length, nSeen = attItems.length - nUn;
+    if (attItems.length) {
+      var tabs = el('div', 'sh-tabs');
+      [['all', 'الكل', attItems.length], ['unseen', 'لم يتم الاطلاع', nUn], ['seen', 'اطُّلع ولم يوقّع', nSeen]].forEach(function (t) {
+        var tb = el('button', 'sh-tab' + (attTab === t[0] ? ' on' : ''), t[1] + ' ' + ad(t[2])); tb.type = 'button';
+        tb.onclick = function () { attTab = t[0]; renderAttention(); }; tabs.appendChild(tb);
+      });
+      at.appendChild(tabs);
+    }
+    var shown = attItems.filter(function (i) { return attTab === 'all' || (attTab === 'unseen' ? unseenOf(i) : !unseenOf(i)); });
+    var by = {}, order = [];
+    shown.forEach(function (i) { var k = i.center || '—'; if (!by[k]) { by[k] = []; order.push(k); } by[k].push(i); });
+    order.sort(function (x, y) {
+      var ux = by[x].some(unseenOf) ? 0 : 1, uy = by[y].some(unseenOf) ? 0 : 1;
+      return ux - uy || by[y].length - by[x].length || centerBase(x).localeCompare(centerBase(y), 'ar');
+    });
+    var canRemind = typeof rsLoadDirectors_ === 'function' && typeof rsMatchDirectors_ === 'function' && typeof vrWaPhone_ === 'function';
+    order.forEach(function (center) {
+      var list = by[center].slice().sort(function (x, y) { return (unseenOf(y) ? 1 : 0) - (unseenOf(x) ? 1 : 0); });
+      var g = el('div', 'sh-grp'), h = el('div', 'sh-gh');
+      h.appendChild(el('span', 'sh-gn', centerBase(center) || center));
+      var per = centerPeriod(center); if (per) h.appendChild(el('span', 'sh-bd sh-bp', per));
+      h.appendChild(el('span', 'sh-cnt', ad(list.length) + ' معلّقة'));
+      if (center !== '—' && canRemind) {
+        var kinds = {}; list.forEach(function (i) { kinds[i.kind] = 1; });
+        var kk = Object.keys(kinds);
+        h.appendChild(remindBtn({ center: center, kind: kk.length > 1 ? 'mixed' : kk[0], n: list.length, key: 'grp:' + center + ':' + hashKey(list.map(function (i) { return i.key; }).sort()) }));
+      }
+      g.appendChild(h);
+      list.forEach(function (it) {
+        var row = el('div', 'sh-it');
+        var type = String(it.title || '').replace(/\s*بانتظار توقيع.*$/, '');
+        row.appendChild(el('span', 'sh-bd ' + (it.kind === 'visit' ? 'sh-bv' : 'sh-bn'), type));
+        var sn = it.seen || [];
+        if (!sn.length) row.appendChild(el('span', 'sh-st sh-no', '👁 لم يتم الاطلاع بعد'));
+        else {
+          var x = sn[0], p = String(x.at || '').split(' '), d = p[0] && typeof toHijriStr === 'function' ? toHijriStr(p[0]) + (p[1] ? ' ' + p[1] : '') : '';
+          row.appendChild(el('span', 'sh-st sh-ok', '👁 ' + x.who + (d ? ' · ' + d : '')));
+        }
+        g.appendChild(row);
+      });
+      at.appendChild(g);
+    });
+    if (attItems.length && !shown.length) at.appendChild(el('div', 'sh-empty', 'لا يوجد في هذا التبويب.'));
+    updEmpty();
   }
   function loadAttention() {
     if (!$('adminHomeView') || typeof callApi !== 'function' || Date.now() - lastLoad < 30000) return;
@@ -140,20 +205,7 @@
     callApi('getAdminAttention', { _t: Date.now() }).then(function (r) {
       var b = $('shellHome'); if (!b || !r || !r.ok) return;
       visitN = Number(r.visitTotal) || 0; addVisitCard(b.querySelector('.sh-m'));
-      var at = b.querySelector('.sh-at'); at.innerHTML = '';
-      (r.items || []).forEach(function (it) {
-        var c = el('div', 'sh-ac'), body = el('div', 'sh-ab');
-        body.appendChild(el('div', 't', it.title + (it.center ? ' — ' + it.center : '')));
-        var sn = it.seen || [];
-        if (!sn.length) body.appendChild(el('div', 's sh-no', '👁 لم يتم الاطلاع على التنبيه بعد'));
-        else sn.forEach(function (x) {
-          var p = String(x.at || '').split(' '), d = p[0] && typeof toHijriStr === 'function' ? toHijriStr(p[0]) + (p[1] ? ' ' + p[1] : '') : '';
-          body.appendChild(el('div', 's sh-ok', '👁 تم الاطلاع: ' + x.who + (d ? ' · ' + d : '')));
-        });
-        c.appendChild(body);
-        if (it.center && typeof rsLoadDirectors_ === 'function' && typeof rsMatchDirectors_ === 'function' && typeof vrWaPhone_ === 'function') c.appendChild(remindBtn(it));
-        at.appendChild(c);
-      });
+      attItems = r.items || []; renderAttention();
       updEmpty();
     }).catch(function () {});
   }

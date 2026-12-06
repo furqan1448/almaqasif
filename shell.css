@@ -74,3 +74,18 @@
   body.shell-mob #shellSide .sh-i { padding: 9px 8px; }
 }
 
+  #shellHome .sh-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  #shellHome .sh-tab { border: 1px solid var(--gold-light); background: #fff; color: var(--maroon-dark); border-radius: 999px; padding: 5px 14px; font: 700 .82rem 'Tajawal', sans-serif; cursor: pointer; }
+  #shellHome .sh-tab.on { background: var(--maroon); border-color: var(--maroon); color: #fff; }
+  #shellHome .sh-grp { background: #fff; border: 1px solid var(--gold-light); border-radius: 16px; margin-bottom: 8px; overflow: hidden; }
+  #shellHome .sh-gh { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--gold-light); flex-wrap: wrap; }
+  #shellHome .sh-gn { flex: 1; min-width: 120px; font-weight: 800; color: var(--maroon-dark); font-size: .98rem; }
+  #shellHome .sh-cnt { background: #fbe9e5; color: #b8321f; border-radius: 999px; padding: 2px 10px; font: 700 .78rem 'Tajawal', sans-serif; }
+  #shellHome .sh-bd { border-radius: 8px; padding: 2px 9px; font: 700 .76rem 'Tajawal', sans-serif; white-space: nowrap; }
+  #shellHome .sh-bp { background: #f1ece6; color: #6b5d57; }
+  #shellHome .sh-bn { background: #f6e3e6; color: var(--maroon-dark); }
+  #shellHome .sh-bv { background: #fdf0d6; color: #8a5a00; }
+  #shellHome .sh-it { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid #f1ece6; flex-wrap: wrap; }
+  #shellHome .sh-it:last-child { border-bottom: none; }
+  #shellHome .sh-st { font-size: .82rem; font-weight: 700; }
+
