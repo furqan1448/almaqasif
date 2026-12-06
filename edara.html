@@ -5841,37 +5841,78 @@ function vrUpdateVisitNumber_() {
       : 'لا توجد زيارات سابقة لهذا المركز في الفترة ' + per + '، فهذه الزيارة الأولى.');
 }
 
-/* عند كتابة اسم المركز (أو تغيير الفترة) تُملأ المديرة وجوالها من ورقة «أرقام المديرات» */
+/* ما عُبّئ تلقائيًا من ورقة «أرقام المديرات» (لنمسحه إذا تغيّرت الفترة/المركز ولا نمسح ما كُتب يدويًا) */
+let vrAutoDir_ = null;
+
+/* اسم المركز بلا لاحقة الفترة («- الفترة الصباحية» / «المسائية» ...) لمطابقة صفّي الفترتين لنفس المركز */
+function vrDirBase_(s) {
+  return vsNorm_(s).replace(/[-–—_()]/g, ' ')
+    .replace(/(^|\s)(ال)?فتره(?=\s|$)/g, ' ')
+    .replace(/(^|\s)و?(ال)?(صباحيه|صباحي|مسائيه|مسائي|عصريه|عصري)(?=\s|$)/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+}
+
+/* فترة صف المديرة: من عمود «الفترة» أو من اسم المركز؛ 'e' مسائي، 'm' صباحي، '' غير محددة */
+function vrDirShift_(d) {
+  const s = vsNorm_((d.period || '') + ' ' + (d.center || ''));
+  const e = /مسائ|عصر/.test(s), m = /صباح/.test(s);
+  return (e && !m) ? 'e' : ((m && !e) ? 'm' : '');
+}
+
+/* عند كتابة اسم المركز (أو تغيير الفترة) تُملأ المديرة وجوالها من ورقة «أرقام المديرات» حسب الفترة المختارة */
 function vrAutoFillDirector_() {
   const status = document.getElementById('vrDirectorStatus');
+  const phoneEl = document.getElementById('vrDirectorPhone');
+  const headEl = document.getElementById('vrCenterHeadName');
   const center = document.getElementById('vrCenterName').value;
-  if (!vrDirectors_ || !center.trim()) { if (status) status.textContent = ''; return; }
-  const list = vrDirectors_.filter(function (d) { return vsNorm_(d.center) === vsNorm_(center); });
-  if (!list.length) { status.textContent = ''; return; }
+  const setStatus = function (t) { if (status) status.textContent = t; };
+  /* نمسح فقط ما عُبّئ تلقائيًا ولم يعدّله المستخدم، حتى لا يبقى رقم المديرة الأخرى */
+  const clearAuto = function () {
+    if (!vrAutoDir_) return;
+    if (phoneEl.value === vrAutoDir_.phone) phoneEl.value = '';
+    if (headEl.value === vrAutoDir_.name) headEl.value = '';
+    vrAutoDir_ = null;
+  };
+  if (!vrDirectors_ || !center.trim()) { clearAuto(); setStatus(''); return; }
+
+  const base = vrDirBase_(center);
+  const list = vrDirectors_.filter(function (d) {
+    return vsNorm_(d.center) === vsNorm_(center) || (base && vrDirBase_(d.center) === base);
+  });
+  if (!list.length) { clearAuto(); setStatus(''); return; }
+
   const mBox = document.getElementById('vrPeriodMorning'), eBox = document.getElementById('vrPeriodEvening');
-  let evening = eBox.checked ? true : (mBox.checked ? false : null);
-  if (evening === null) {
-    const hasM = list.some(function (d) { return !d.evening; }), hasE = list.some(function (d) { return d.evening; });
-    if (hasM && hasE) {
-      status.textContent = 'لهذا المركز فترتان: اختاري الفترة لتظهر بيانات المديرة.';
+  let want = eBox.checked ? 'e' : (mBox.checked ? 'm' : '');
+  const hasE = list.some(function (d) { return vrDirShift_(d) === 'e'; });
+  const hasM = list.some(function (d) { return vrDirShift_(d) === 'm'; });
+
+  if (!want) {
+    if (hasE && hasM) {
+      /* مديرتان (صباحية ومسائية): لا نختار عنها، ونمسح الرقم المعبّأ تلقائيًا حتى لا يُرسل للمديرة الخطأ */
+      clearAuto();
+      setStatus('لهذا المركز فترتان: اختاري الفترة (صباحي / مسائي) ليظهر رقم المديرة.');
       return;
     }
-    evening = hasE;
-    eBox.checked = evening;
-    mBox.checked = !evening;
+    want = hasE ? 'e' : 'm';
+    eBox.checked = (want === 'e');
+    mBox.checked = (want === 'm');
   }
-  const d = list.find(function (x) { return x.evening === evening; });
+
+  const d = list.find(function (x) { return vrDirShift_(x) === want; }) ||
+            list.find(function (x) { return vrDirShift_(x) === ''; });
   document.getElementById('vrSendPanel').classList.add('hidden');
   if (!d) {
-    document.getElementById('vrCenterHeadName').value = '';
-    document.getElementById('vrDirectorPhone').value = '';
-    status.textContent = 'لا توجد مديرة مسجّلة لهذا المركز في الفترة ' + (evening ? 'المسائية' : 'الصباحية') + '.';
+    headEl.value = '';
+    phoneEl.value = '';
+    vrAutoDir_ = null;
+    setStatus('لا توجد مديرة مسجّلة لهذا المركز في الفترة ' + (want === 'e' ? 'المسائية' : 'الصباحية') + '.');
     return;
   }
   document.getElementById('vrCenterName').value = d.center;
-  document.getElementById('vrCenterHeadName').value = d.name || '';
-  document.getElementById('vrDirectorPhone').value = '0' + d.phone.slice(3);
-  status.textContent = '✔️ المديرة: ' + (d.name || '—');
+  headEl.value = d.name || '';
+  phoneEl.value = '0' + d.phone.slice(3);
+  vrAutoDir_ = { phone: phoneEl.value, name: headEl.value };
+  setStatus('✔️ مديرة الفترة ' + (want === 'e' ? 'المسائية' : 'الصباحية') + ': ' + (d.name || '—') + ' — ' + phoneEl.value);
 }
 
 /* -------- إرسال تقرير الزيارة لمديرة المركز مباشرة (واتساب) -------- */
