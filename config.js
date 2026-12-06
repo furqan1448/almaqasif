@@ -2764,12 +2764,12 @@ function xlNum_(v) {
 
 /* اسم المركز بدون لاحقة الفترة («- الفترة الصباحية» / «المسائية»...) والفترة تُعرض في بندها المستقل */
 function evalCenterBase_(name) {
-  return String(name == null ? '' : name)
-    .replace(/\s*[(（]\s*(الفترة|فترة)?\s*(ال)?(صباحي|مسائي|عصري)[ةه]?\s*[)）]\s*$/, '')
-    .replace(/\s*[-–—]\s*(الفترة|فترة)?\s*(ال)?(صباحي|مسائي|عصري)[ةه]?\s*$/, '')
-    .replace(/\s*[-–—]?\s*(الفترة|فترة)\s*(ال)?(صباحي|مسائي|عصري)[ةه]?\s*$/, '')
-    .replace(/\s+(ال)?(صباحي|مسائي|عصري)[ةه]?\s*$/, '')
-    .replace(/\s+/g, ' ').trim();
+  let n = String(name == null ? '' : name);
+  // أي ذكر للفترة في أي موضع: «- الفترة الصباحية» / «(مسائي)» / «الصباحية» ...
+  n = n.replace(/[(（]\s*(?:الفترة|فترة)?\s*(?:ال)?(?:صباحي|مسائي|عصري)[ةه]?\s*[)）]/g, ' ')
+       .replace(/(^|[\s\-–—])(?:الفترة|فترة)?\s*(?:ال)?(?:صباحي|مسائي|عصري)[ةه]?(?=$|[\s\-–—])/g, ' ')
+       .replace(/(^|[\s\-–—])(?:الفترة|فترة)(?=$|[\s\-–—])/g, ' ');
+  return n.replace(/\s*[-–—]\s*[-–—]\s*/g, ' - ').replace(/^[\s\-–—]+|[\s\-–—]+$/g, '').replace(/\s+/g, ' ').trim();
 }
 function evalPeriodOf_(ev) {
   const d = (ev && ev.data) || {};
@@ -2844,9 +2844,12 @@ async function exportMasoulaEvalExcel(ev, sigs) {
   r++;
 
   // جدول البنود: القسم | البيان (٣ أعمدة) | المستحقة | المكتسبة
-  merge(r, 1, 4);
-  ws.getCell(r, 1).value = 'البيان';
+  ws.getCell(r, 1).value = 'القسم';
   xlStyle_(ws.getCell(r, 1), { bold: true, h: 'center', color: 'FFFFFFFF', fill: XL_MAROON_ });
+  merge(r, 2, 4);
+  ws.getCell(r, 2).value = 'البيان';
+  xlStyle_(ws.getCell(r, 2), { bold: true, h: 'center', color: 'FFFFFFFF', fill: XL_MAROON_ });
+  [3, 4].forEach(function (k) { ws.getCell(r, k).border = XL_BORDER_; });
   ws.getCell(r, 5).value = 'الدرجة المستحقة'; xlStyle_(ws.getCell(r, 5), { bold: true, h: 'center', color: 'FFFFFFFF', fill: XL_MAROON_ });
   ws.getCell(r, 6).value = 'الدرجة المكتسبة'; xlStyle_(ws.getCell(r, 6), { bold: true, h: 'center', color: 'FFFFFFFF', fill: XL_MAROON_ });
   ws.getRow(r).height = 24; r++;
@@ -2867,7 +2870,7 @@ async function exportMasoulaEvalExcel(ev, sigs) {
     for (let k = start; k < r; k++) ws.getCell(k, 1).border = XL_BORDER_;
     merge(r, 1, 4);
     ws.getCell(r, 1).value = 'المجموع';
-    xlStyle_(ws.getCell(r, 1), { bold: true, fill: XL_SUM_ });
+    xlStyle_(ws.getCell(r, 1), { bold: true, h: 'center', fill: XL_SUM_ });
     [2, 3, 4].forEach(function (k) { ws.getCell(r, k).border = XL_BORDER_; });
     ws.getCell(r, 5).value = { formula: 'SUM(E' + start + ':E' + (r - 1) + ')', result: evalSum_(items.map(function (x) { return x[1]; })) };
     xlStyle_(ws.getCell(r, 5), { bold: true, h: 'center', fill: XL_SUM_ });
@@ -2883,7 +2886,7 @@ async function exportMasoulaEvalExcel(ev, sigs) {
   const s2 = block('بنود خاصة برئيسة وحدة المقاصف', headShown ? evalHeadItemsOf_(d.headScores) : EVAL_HEAD_ITEMS, d.headScores, headShown);
   merge(r, 1, 4);
   ws.getCell(r, 1).value = 'المجموع الكلي';
-  xlStyle_(ws.getCell(r, 1), { bold: true, size: 13, color: 'FFFFFFFF', fill: XL_MAROON_ });
+  xlStyle_(ws.getCell(r, 1), { bold: true, size: 13, h: 'center', color: 'FFFFFFFF', fill: XL_MAROON_ });
   [2, 3, 4].forEach(function (k) { ws.getCell(r, k).border = XL_BORDER_; });
   ws.getCell(r, 5).value = { formula: 'E' + s1 + '+E' + s2, result: 100 };
   xlStyle_(ws.getCell(r, 5), { bold: true, size: 13, h: 'center', color: 'FFFFFFFF', fill: XL_MAROON_ });
@@ -2938,83 +2941,98 @@ async function exportMasoulaEvalExcel(ev, sigs) {
   await xlDownload_(wb, masoulaEvalFileName_(ev).replace(/\.pdf$/, '.xlsx'));
 }
 
-/* Excel تفصيلي: صف لكل مسؤولة بكل البنود والمجاميع (عريض، للاطلاع الكامل) */
+/* ترتيب التقييمات: حسب اسم المركز ثم الفترة ثم اسم المسؤولة (لقراءة أسهل) */
+function evalSortList_(list) {
+  const key = function (e) { return [evalCenterBase_(e.center), evalPeriodOf_(e), e.masoula || '']; };
+  return (list || []).slice().sort(function (a, b) {
+    const x = key(a), y = key(b);
+    for (let i = 0; i < 3; i++) { const c = String(x[i]).localeCompare(String(y[i]), 'ar'); if (c) return c; }
+    return 0;
+  });
+}
+function xlPx_(widths) { return Math.round(widths.reduce(function (s, w) { return s + w * 7 + 5; }, 0)); }
+
+/* Excel تفصيلي: ثلاث أوراق مرتبة بعناوين أفقية واضحة (بنود المديرة / بنود الوحدة / الملاحظات) لكل مسؤولة صف */
 async function exportMasoulaEvalsDetailExcel(list) {
   if (!list || !list.length) { alert('لا يوجد بيانات لتصديرها'); return; }
   try { await ensureExcelJs_(); } catch (e) { alert('تعذّر تحميل أداة Excel، تأكدي من الاتصال بالإنترنت وحاولي مرة أخرى'); return; }
+  list = evalSortList_(list);
   const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet('تقييم المسؤولات', {
-    views: [{ rightToLeft: true }],
-    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
-  });
-  const base = ['المركز', 'الفترة', 'اسم المسؤولة', 'الفصل', 'العام'];
-  const dirH = EVAL_DIR_ITEMS.map(function (it) { return it[0] + ' (' + it[1] + ')'; });
-  const headH = EVAL_HEAD_ITEMS.map(function (it) { return it[0] + ' (' + it[1] + ')'; });
-  const headers = base.concat(dirH, ['مجموع المديرة (٥٠)'], headH, ['مجموع الوحدة (٥٠)', 'المجموع الكلي (١٠٠)', 'الإيجابيات', 'نقاط تحتاج إلى تحسين', 'الحالة']);
-  const nCols = headers.length;
-  const dirStart = base.length + 1, dirSumCol = dirStart + dirH.length, headStart = dirSumCol + 1, headSumCol = headStart + headH.length, totalCol = headSumCol + 1;
+  const baseH = ['م', 'المركز', 'الفترة', 'اسم المسؤولة', 'الفصل'];
+  const baseW = [5, 28, 11, 24, 16];
+  const baseVals = function (e, i) { return [i + 1, evalCenterBase_(e.center), evalPeriodOf_(e), e.masoula || '', (e.term || '') + (e.year ? ' ' + e.year : '')]; };
 
-  // الكليشة ثم العنوان
-  const R0 = await xlLetterhead_(wb, ws, 1100);
-  const TR = R0, BR = R0 + 1, HR = R0 + 2;
-  ws.mergeCells(TR, 1, TR, nCols);
-  ws.getCell(TR, 1).value = 'تقييم مسؤولات المقاصف';
-  xlStyle_(ws.getCell(TR, 1), { size: 16, bold: true, h: 'center', color: 'FFFFFFFF', fill: XL_MAROON_ });
-  ws.getRow(TR).height = 32;
-  // صف الأقسام
-  const band = function (c1, c2, text, fill) {
-    ws.mergeCells(BR, c1, BR, c2);
-    ws.getCell(BR, c1).value = text;
-    xlStyle_(ws.getCell(BR, c1), { bold: true, h: 'center', fill: fill });
-  };
-  band(1, base.length, 'البيانات', XL_CREAM_);
-  band(dirStart, dirSumCol, 'بنود خاصة بمديرة المركز', XL_SUM_);
-  band(headStart, headSumCol, 'بنود خاصة برئيسة وحدة المقاصف', XL_CREAM_);
-  band(totalCol, nCols, 'النتيجة', XL_SUM_);
-  ws.getRow(BR).height = 22;
-  // العناوين
-  headers.forEach(function (h, i) {
-    const c = ws.getCell(HR, i + 1); c.value = h;
-    xlStyle_(c, { bold: true, h: 'center', color: 'FFFFFFFF', fill: XL_MAROON_, size: 11 });
-  });
-  ws.getRow(HR).height = 62;
-
-  list.forEach(function (e, idx) {
-    const d = e.data || {};
-    const r = HR + 1 + idx;
-    const done = evalHeadDone_(d.headScores);
-    const hx = evalHeadExpand_(d.headScores);
-    const vals = [evalCenterBase_(e.center), evalPeriodOf_(e), e.masoula, e.term, e.year]
-      .concat(EVAL_DIR_ITEMS.map(function (x, i) { return xlNum_((d.dirScores || [])[i]); }))
-      .concat([xlNum_(e.dirTotal)])
-      .concat(EVAL_HEAD_ITEMS.map(function (x, i) { return done ? xlNum_(hx[i]) : ''; }))
-      .concat([done ? xlNum_(e.headTotal) : '', done ? xlNum_(e.total) : '', d.positives || '', d.improvements || '', e.status]);
-    vals.forEach(function (v, i) {
-      const col = i + 1;
-      const c = ws.getCell(r, col);
-      c.value = v;
-      const isNum = col >= dirStart && col <= totalCol;
-      const isSum = col === dirSumCol || col === headSumCol || col === totalCol;
-      xlStyle_(c, {
-        h: isNum ? 'center' : 'right', bold: isSum || col <= 3, size: 11,
-        color: isSum ? XL_MAROON_ : (col === nCols ? (done ? 'FF1F8F4E' : XL_MAROON_) : undefined),
-        fill: isSum ? XL_SUM_ : (idx % 2 ? 'FFFBF8F4' : undefined)
-      });
+  // ينشئ ورقة: الكليشة + العنوان + الجدول. cols: [{h, w, get(e,d,done,hx), kind: 'text'|'num'|'sum'|'status'}]
+  const sheet = async function (name, title, cols) {
+    const ws = wb.addWorksheet(name, {
+      views: [{ rightToLeft: true, showGridLines: false }],
+      pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0,
+        margins: { left: 0.4, right: 0.4, top: 0.4, bottom: 0.5, header: 0.2, footer: 0.2 } }
     });
-    ws.getRow(r).height = 24;
-  });
+    const widths = baseW.concat(cols.map(function (c) { return c.w; }));
+    ws.columns = widths.map(function (w) { return { width: w }; });
+    const nCols = widths.length;
+    let r = await xlLetterhead_(wb, ws, xlPx_(widths));
+    ws.mergeCells(r, 1, r, nCols);
+    ws.getCell(r, 1).value = title;
+    xlStyle_(ws.getCell(r, 1), { size: 16, bold: true, h: 'center', color: 'FFFFFFFF', fill: XL_MAROON_ });
+    ws.getRow(r).height = 30; r += 2;
+    baseH.concat(cols.map(function (c) { return c.h; })).forEach(function (h, i) {
+      const c = ws.getCell(r, i + 1); c.value = h;
+      xlStyle_(c, { bold: true, h: 'center', color: 'FFFFFFFF', fill: XL_MAROON_, size: 11 });
+    });
+    ws.getRow(r).height = 62;
+    const headRow = r; r++;
+    list.forEach(function (e, idx) {
+      const d = e.data || {};
+      const done = evalHeadDone_(d.headScores);
+      const hx = evalHeadExpand_(d.headScores);
+      const vals = baseVals(e, idx).concat(cols.map(function (c) { return c.get(e, d, done, hx); }));
+      let maxLen = 0;
+      vals.forEach(function (v, i) {
+        const c = ws.getCell(r, i + 1); c.value = v;
+        const col = i < baseH.length ? { kind: (i === 1 || i === 3) ? 'text' : 'plain' } : cols[i - baseH.length];
+        const k = col.kind;
+        if (k === 'text') maxLen = Math.max(maxLen, String(v || '').length);
+        xlStyle_(c, {
+          size: 11, h: (k === 'text' && i >= baseH.length) ? 'right' : (i === 1 || i === 3 ? 'right' : 'center'),
+          bold: k === 'sum' || i === 1 || i === 3, v: (k === 'text' && i >= baseH.length) ? 'top' : 'middle',
+          color: k === 'sum' ? XL_MAROON_ : (k === 'status' ? (done ? 'FF1F8F4E' : XL_MAROON_) : undefined),
+          fill: k === 'sum' ? XL_SUM_ : (idx % 2 ? 'FFFBF8F4' : undefined)
+        });
+      });
+      const wide = cols.some(function (c) { return c.kind === 'text'; });
+      ws.getRow(r).height = wide ? Math.max(30, Math.min(160, 18 * Math.ceil(maxLen / 55))) : 26;
+      r++;
+    });
+    ws.views = [{ rightToLeft: true, showGridLines: false, state: 'frozen', xSplit: 0, ySplit: headRow }];
+    ws.autoFilter = { from: { row: headRow, column: 1 }, to: { row: r - 1, column: nCols } };
+    ws.pageSetup.printTitlesRow = headRow + ':' + headRow;
+  };
 
-  ws.columns.forEach(function (col, i) {
-    const n = i + 1;
-    col.width = n === 1 ? 26 : n === 3 ? 24 : n <= base.length ? 11 : (n >= totalCol + 1 && n < nCols) ? 36 : n === nCols ? 20 : 13;
-  });
-  ws.autoFilter = { from: { row: HR, column: 1 }, to: { row: HR + list.length, column: nCols } };
+  const dirCols = EVAL_DIR_ITEMS.map(function (it, i) {
+    return { h: it[0] + '\n(' + toArabicDigits(it[1]) + ')', w: 15, kind: 'num', get: function (e, d) { return xlNum_((d.dirScores || [])[i]); } };
+  }).concat([{ h: 'مجموع المديرة\n(٥٠)', w: 14, kind: 'sum', get: function (e) { return xlNum_(e.dirTotal); } }]);
+  const headCols = EVAL_HEAD_ITEMS.map(function (it, i) {
+    return { h: it[0] + '\n(' + toArabicDigits(it[1]) + ')', w: 16, kind: 'num', get: function (e, d, done, hx) { return done ? xlNum_(hx[i]) : ''; } };
+  }).concat([
+    { h: 'مجموع الوحدة\n(٥٠)', w: 14, kind: 'sum', get: function (e, d, done) { return done ? xlNum_(e.headTotal) : ''; } },
+    { h: 'المجموع الكلي\n(١٠٠)', w: 14, kind: 'sum', get: function (e, d, done) { return done ? xlNum_(e.total) : ''; } },
+    { h: 'الحالة', w: 22, kind: 'status', get: function (e, d, done) { return done ? 'معتمد' : 'بانتظار اعتماد الوحدة'; } }
+  ]);
+  const noteCols = [
+    { h: 'الإيجابيات', w: 50, kind: 'text', get: function (e, d) { return d.positives || ''; } },
+    { h: 'نقاط تحتاج إلى تحسين', w: 50, kind: 'text', get: function (e, d) { return d.improvements || ''; } }
+  ];
+  await sheet('بنود المديرة', 'تقييم مسؤولات المقاصف — بنود مديرة المركز', dirCols);
+  await sheet('بنود الوحدة', 'تقييم مسؤولات المقاصف — بنود رئيسة الوحدة والنتيجة', headCols);
+  await sheet('الملاحظات', 'تقييم مسؤولات المقاصف — الإيجابيات ونقاط التحسين', noteCols);
   await xlDownload_(wb, 'تقييم مسؤولات المقاصف (تفصيلي).xlsx');
 }
 
 /* ملف تقييم مختصر (Excel): جدول صغير بالمجاميع فقط + الكليشة الحمراء أعلى الورقة */
 function evalCompactRows_(list) {
-  return list.map(function (e, i) {
+  return evalSortList_(list).map(function (e, i) {
     const d = e.data || {};
     const done = evalHeadDone_(d.headScores);
     return {
@@ -3032,13 +3050,13 @@ async function exportMasoulaEvalsListExcel(list) {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('تقييم المسؤولات', {
     views: [{ rightToLeft: true, showGridLines: false }],
-    pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0,
+    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0,
       margins: { left: 0.4, right: 0.4, top: 0.4, bottom: 0.5, header: 0.2, footer: 0.2 } }
   });
-  const widths = [5, 24, 10, 22, 12, 12, 12, 12, 20];
+  const widths = [5, 30, 11, 26, 16, 12, 12, 12, 22];
   ws.columns = widths.map(function (w) { return { width: w }; });
   const nCols = widths.length;
-  let r = await xlLetterhead_(wb, ws, 700);
+  let r = await xlLetterhead_(wb, ws, xlPx_(widths));
   ws.mergeCells(r, 1, r, nCols);
   ws.getCell(r, 1).value = 'تقييم مسؤولات المقاصف';
   xlStyle_(ws.getCell(r, 1), { size: 16, bold: true, h: 'center', color: 'FFFFFFFF', fill: XL_MAROON_ });
@@ -3050,22 +3068,24 @@ async function exportMasoulaEvalsListExcel(list) {
     const c = ws.getCell(r, i + 1); c.value = h;
     xlStyle_(c, { bold: true, h: 'center', color: 'FFFFFFFF', fill: XL_MAROON_, size: 11 });
   });
-  ws.getRow(r).height = 24;
+  ws.getRow(r).height = 26;
   const headRow = r; r++;
   evalCompactRows_(list).forEach(function (x, idx) {
     const vals = [x.n, x.center, x.period, x.masoula, x.term, x.dir, x.head, x.total, x.status];
     vals.forEach(function (v, i) {
       const c = ws.getCell(r, i + 1); c.value = v;
-      const isTot = i >= 5 && i <= 7;
+      const isTot = i === 7;
       xlStyle_(c, {
-        size: 11, h: (i === 0 || i === 2 || isTot) ? 'center' : 'right', bold: i === 1 || i === 3 || i === 7,
+        size: 11, h: (i === 1 || i === 3) ? 'right' : 'center', bold: i === 1 || i === 3 || i === 7,
         color: i === 7 ? XL_MAROON_ : (i === 8 ? (x.done ? 'FF1F8F4E' : XL_MAROON_) : undefined),
-        fill: i === 7 ? XL_SUM_ : (idx % 2 ? 'FFFBF8F4' : undefined)
+        fill: isTot ? XL_SUM_ : (idx % 2 ? 'FFFBF8F4' : undefined)
       });
     });
-    ws.getRow(r).height = 22; r++;
+    ws.getRow(r).height = 24; r++;
   });
+  ws.views = [{ rightToLeft: true, showGridLines: false, state: 'frozen', ySplit: headRow }];
   ws.autoFilter = { from: { row: headRow, column: 1 }, to: { row: r - 1, column: nCols } };
+  ws.pageSetup.printTitlesRow = headRow + ':' + headRow;
   await xlDownload_(wb, 'تقييم مسؤولات المقاصف.xlsx');
 }
 
