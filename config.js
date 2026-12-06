@@ -2562,7 +2562,7 @@ function fitMasoulaEvalToPage_(root) {
 }
 
 function masoulaEvalFileName_(ev) {
-  return ('تقييم مسؤولة المقصف - ' + ((ev.data && ev.data.name) || ev.masoula || '') + ' - ' + (ev.center || '') + '.pdf').replace(/[\\/:*?"<>|]+/g, '-');
+  return ('تقييم مسؤولة المقصف - ' + ((ev.data && ev.data.name) || ev.masoula || '') + ' - ' + evalCenterBase_(ev.center) + (evalPeriodOf_(ev) ? ' - ' + evalPeriodOf_(ev) : '') + '.pdf').replace(/[\\/:*?"<>|]+/g, '-');
 }
 
 async function masoulaEvalPdfBlob_(ev, sigs) {
@@ -2762,6 +2762,25 @@ function xlNum_(v) {
   return isNaN(n) ? v : n;
 }
 
+/* اسم المركز بدون لاحقة الفترة («- الفترة الصباحية» / «المسائية»...) والفترة تُعرض في بندها المستقل */
+function evalCenterBase_(name) {
+  return String(name == null ? '' : name)
+    .replace(/\s*[(（]\s*(الفترة|فترة)?\s*(ال)?(صباحي|مسائي|عصري)[ةه]?\s*[)）]\s*$/, '')
+    .replace(/\s*[-–—]\s*(الفترة|فترة)?\s*(ال)?(صباحي|مسائي|عصري)[ةه]?\s*$/, '')
+    .replace(/\s*[-–—]?\s*(الفترة|فترة)\s*(ال)?(صباحي|مسائي|عصري)[ةه]?\s*$/, '')
+    .replace(/\s+(ال)?(صباحي|مسائي|عصري)[ةه]?\s*$/, '')
+    .replace(/\s+/g, ' ').trim();
+}
+function evalPeriodOf_(ev) {
+  const d = (ev && ev.data) || {};
+  const given = String(d.period || ev.period || '').trim();
+  if (given) return given;
+  const n = String((ev && (ev.center || d.center)) || '');
+  if (/مسائ|عصر/.test(n)) return 'مسائية';
+  if (/صباح/.test(n)) return 'صباحية';
+  return '';
+}
+
 /* حفظ تقييم واحد كملف Excel بنفس تصميم استمارة PDF: الكليشة، الجداول، المجاميع، التواقيع.
    sigs (اختياري): { headSig, directorSig } صور التواقيع لتظهر أسفل الاستمارة */
 async function exportMasoulaEvalExcel(ev, sigs) {
@@ -2785,27 +2804,21 @@ async function exportMasoulaEvalExcel(ev, sigs) {
   xlStyle_(ws.getCell(r, 1), { size: 18, bold: true, h: 'center', color: XL_MAROON_, border: false });
   ws.getRow(r).height = 38; r++;
 
-  // خلية تسمية + قيمة (تمتد القيمة على عدد أعمدة)
-  const kv = function (c, label, value, span) {
-    ws.getCell(r, c).value = label;
-    xlStyle_(ws.getCell(r, c), { bold: true, fill: XL_CREAM_ });
-    const end = c + (span || 1);
-    merge(r, c + 1, end);
-    ws.getCell(r, c + 1).value = value === undefined || value === null ? '' : String(value);
-    xlStyle_(ws.getCell(r, c + 1), { bold: true, color: XL_MAROON_, h: 'center' });
-    for (let k = c + 1; k <= end; k++) ws.getCell(r, k).border = XL_BORDER_;
+  // اسم المركز | الفترة   ثم   الفصل الدراسي | العام  (كل قيمة مدموجة على عمودين، منسّقة ومتساوية)
+  const pair = function (lbl1, val1, lbl2, val2) {
+    [[1, lbl1, val1], [4, lbl2, val2]].forEach(function (x) {
+      ws.getCell(r, x[0]).value = x[1];
+      xlStyle_(ws.getCell(r, x[0]), { bold: true, fill: XL_CREAM_, h: 'center' });
+      merge(r, x[0] + 1, x[0] + 2);
+      ws.getCell(r, x[0] + 1).value = x[2] === undefined || x[2] === null ? '' : String(x[2]);
+      xlStyle_(ws.getCell(r, x[0] + 1), { bold: true, color: XL_MAROON_, h: 'center' });
+      ws.getCell(r, x[0] + 2).border = XL_BORDER_;
+    });
+    ws.getRow(r).height = 26; r++;
   };
-  kv(1, 'اسم المركز', ev.center || d.center, 1); ws.getCell(r, 3).value = 'الفترة';
-  merge(r, 2, 2);
-  xlStyle_(ws.getCell(r, 3), { bold: true, fill: XL_CREAM_ });
-  merge(r, 4, 6); ws.getCell(r, 4).value = d.period || ''; xlStyle_(ws.getCell(r, 4), { bold: true, color: XL_MAROON_, h: 'center' });
-  [5, 6].forEach(function (k) { ws.getCell(r, k).border = XL_BORDER_; });
-  ws.getRow(r).height = 24; r++;
-  kv(1, 'الفصل الدراسي', d.term, 1); ws.getCell(r, 3).value = 'العام';
-  xlStyle_(ws.getCell(r, 3), { bold: true, fill: XL_CREAM_ });
-  merge(r, 4, 6); ws.getCell(r, 4).value = ad(d.year); xlStyle_(ws.getCell(r, 4), { bold: true, color: XL_MAROON_, h: 'center' });
-  [5, 6].forEach(function (k) { ws.getCell(r, k).border = XL_BORDER_; });
-  ws.getRow(r).height = 24; r += 2;
+  pair('اسم المركز', evalCenterBase_(ev.center || d.center), 'الفترة', evalPeriodOf_(ev));
+  pair('الفصل الدراسي', d.term, 'العام', ad(d.year));
+  r++;
 
   // المعلومات الشخصية (ثلاثة أزواج في كل صف مثل الاستمارة)
   merge(r, 1, 6);
@@ -2971,7 +2984,7 @@ async function exportMasoulaEvalsDetailExcel(list) {
     const r = HR + 1 + idx;
     const done = evalHeadDone_(d.headScores);
     const hx = evalHeadExpand_(d.headScores);
-    const vals = [e.center, d.period || '', e.masoula, e.term, e.year]
+    const vals = [evalCenterBase_(e.center), evalPeriodOf_(e), e.masoula, e.term, e.year]
       .concat(EVAL_DIR_ITEMS.map(function (x, i) { return xlNum_((d.dirScores || [])[i]); }))
       .concat([xlNum_(e.dirTotal)])
       .concat(EVAL_HEAD_ITEMS.map(function (x, i) { return done ? xlNum_(hx[i]) : ''; }))
@@ -3005,7 +3018,7 @@ function evalCompactRows_(list) {
     const d = e.data || {};
     const done = evalHeadDone_(d.headScores);
     return {
-      n: i + 1, center: e.center || '', period: d.period || '', masoula: e.masoula || '',
+      n: i + 1, center: evalCenterBase_(e.center), period: evalPeriodOf_(e), masoula: e.masoula || '',
       term: (e.term || '') + (e.year ? ' ' + e.year : ''),
       dir: xlNum_(e.dirTotal), head: done ? xlNum_(e.headTotal) : '', total: done ? xlNum_(e.total) : '',
       status: done ? 'معتمد' : 'بانتظار اعتماد الوحدة', done: done
