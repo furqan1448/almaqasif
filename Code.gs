@@ -36,6 +36,7 @@ function setup() {
   const sheets = {
     'المسؤولات': ['الاسم', 'البريد الإلكتروني', 'كلمة المرور', 'اسم المركز'],
     'الحضور': ['الاسم', 'اليوم', 'التاريخ', 'الوقت'],
+    'حضور المديرات': ['الاسم', 'المركز', 'اليوم', 'التاريخ', 'الوقت'],
     'التعهد': ['الاسم', 'نص التعهد', 'اليوم', 'التاريخ', 'الوقت', 'الحالة'],
     'المهام': ['الاسم', 'البريد الإلكتروني', 'نص المهام', 'اليوم', 'التاريخ', 'الوقت', 'الحالة'],
     'المراكز': ['اسم المركز', 'كلمة المرور', 'وضع العرض فقط', 'الاسم المعروض', 'تفعيل التقييم'],
@@ -57,7 +58,7 @@ function setup() {
       'نقاط الاجتماع', 'المشاركات', 'الروابط',
       'اسم الرئيسة', 'توقيع الرئيسة', 'حجم توقيع الرئيسة',
       'اسم المساعدة', 'توقيع المساعدة', 'حجم توقيع المساعدة',
-      'استهداف', 'من', 'اليوم', 'التاريخ', 'الوقت', 'تاريخ الحضور'],
+      'استهداف', 'من', 'اليوم', 'التاريخ', 'الوقت', 'تاريخ الحضور', 'المدعوون'],
     'قائمة الأسعار': ['معرف', 'التصنيف', 'اسم الصنف', 'السعر', 'ترتيب'],
     'الإعدادات': ['المفتاح', 'القيمة'],
     'دخول الإشراف': ['البريد الإلكتروني', 'كلمة المرور', 'الاسم'],
@@ -620,7 +621,13 @@ function recordMeetingMinutes_(p) {
   let attendees = p.attendees;
   if (typeof attendees === 'string') { try { attendees = JSON.parse(attendees); } catch (e) { attendees = [attendees]; } }
   attendees = (attendees || []).filter(Boolean);
-  const attendDate = attendees.length ? String(p.attendanceDate || now.date) : '';
+  const dirAttendees = parseDirectors_(p.directorAttendees);
+  /* المدعوون للحضور: 'الكل' (مسؤولات ومديرات) أو 'مسؤولات' أو 'مديرات'، وفاضي = النشر بدون تسجيل حضور.
+     الفئة غير المدعوّة ما تُسجَّل ولا تُحسب غائبة. */
+  const attendMode = attendModeOf_(p.attendanceMode);
+  const invM = attendMode === 'الكل' || attendMode === 'مسؤولات';
+  const invD = attendMode === 'الكل' || attendMode === 'مديرات';
+  const attendDate = attendMode ? String(p.attendanceDate || now.date) : '';
   let targets = 'الكل';
   if (!p.all) {
     const list = [];
@@ -645,13 +652,15 @@ function recordMeetingMinutes_(p) {
     'حجم توقيع المساعدة': p.assistantSigScale || '',
     'استهداف': targets, 'من': p.from || 'الإدارة',
     'اليوم': now.day, 'التاريخ': now.date, 'الوقت': now.time,
-    'تاريخ الحضور': attendDate
+    'تاريخ الحضور': attendDate,
+    'المدعوون': attendMode
   });
   invalidateCache_('محاضر الاجتماعات');
   /* الحضور يُسجَّل مع المحضر نفسه: يدخل شيت "الحضور" (فتشوفه المسؤولة بنفس مكانه القديم)،
      والمحضر يحفظ تاريخ الحضور فقط، ولوحة الإدارة تسحب الحاضرات من الشيت وقت العرض (مصدر واحد). */
   if (attendDate) {
-    try { recordAttendanceBulk_({ date: attendDate, names: attendees }); } catch (e) { /* ما نفشل نشر المحضر بسبب الحضور */ }
+    try { if (invM && attendees.length) recordAttendanceBulk_({ date: attendDate, names: attendees }); } catch (e) { /* ما نفشل نشر المحضر بسبب الحضور */ }
+    try { if (invD && dirAttendees.length) syncDirectorAttendance_(attendDate, dirAttendees); } catch (e) { /* نفس السبب */ }
   }
   pushNotify_(pushTokensFromTargets_(targets), 'محضر اجتماع جديد', (p.number ? 'محضر الاجتماع رقم ' + p.number + ' — ' : '') + 'متاح الآن في نظام المقاصف.', 'ann');
   return { ok: true, id: id };
@@ -667,9 +676,18 @@ function getAllMeetingMinutes_() {
     if (!d) return;
     (byDate[d] = byDate[d] || []).push(String(a['الاسم'] || '').trim());
   });
+  const dirByDate = {};
+  try {
+    sheetToObjects_('حضور المديرات').forEach(function (a) {
+      const d = String(a['التاريخ'] || '').trim();
+      if (!d) return;
+      (dirByDate[d] = dirByDate[d] || []).push({ name: String(a['الاسم'] || '').trim(), center: String(a['المركز'] || '').trim() });
+    });
+  } catch (e) { /* الورقة تنشأ بأول حفظ أو بتشغيل setup */ }
   rows.forEach(function (r) {
     const d = String(r['تاريخ الحضور'] || '').trim();
     r['الحاضرات'] = d ? (byDate[d] || []) : null;
+    r['حاضرات المديرات'] = d ? (dirByDate[d] || []) : [];
   });
   return { ok: true, minutes: rows.reverse() };
 }
@@ -692,36 +710,108 @@ function getMeetingMinutesFor_(p) {
   return { ok: true, minutes: matched.reverse() };
 }
 
-/* تعديل حضور محضر منشور: يضبط تاريخ الحضور بالمحضر ويزامن شيت "الحضور" لهذا التاريخ
-   (يضيف الجدد ويحذف اللي انشالت علامتهم) */
+/* حضور المديرات: ورقة مستقلة (ما تظهر للمسؤولات). كل صف = مديرة + مركزها + تاريخ الاجتماع */
+function directorAttendSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName('حضور المديرات');
+  if (!sh) {
+    sh = ss.insertSheet('حضور المديرات');
+    sh.appendRow(['الاسم', 'المركز', 'اليوم', 'التاريخ', 'الوقت']);
+    sh.getRange(1, 1, 1, 5).setFontWeight('bold');
+    sh.setRightToLeft(true);
+    sh.getRange(2, 3, Math.max(sh.getMaxRows() - 1, 1), 3).setNumberFormat('@');
+  }
+  return sh;
+}
+function parseDirectors_(v) {
+  if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { v = []; } }
+  return (v || []).map(function (d) { return { name: String((d && d.name) || '').trim(), center: String((d && d.center) || '').trim() }; })
+    .filter(function (d) { return d.name; });
+}
+/* يضبط حضور المديرات لهذا التاريخ بالضبط: يضيف الجدد ويحذف اللي انشالت علامتهم */
+function syncDirectorAttendance_(date, list) {
+  const sh = directorAttendSheet_();
+  const key = function (n, c) { return n + '||' + c; };
+  const want = {};
+  list.forEach(function (d) { want[key(d.name, d.center)] = d; });
+  const have = {};
+  const toDelete = [];
+  sheetToObjects_('حضور المديرات').forEach(function (r) {
+    if (String(r['التاريخ'] || '').trim() !== date) return;
+    const k = key(String(r['الاسم'] || '').trim(), String(r['المركز'] || '').trim());
+    if (!want[k] || have[k]) toDelete.push(Number(r._row)); else have[k] = true;
+  });
+  toDelete.sort(function (a, b) { return b - a; }).forEach(function (rw) { sh.deleteRow(rw); });
+  const now = nowParts_();
+  const day = dayNameForDateStr_(date);
+  Object.keys(want).forEach(function (k) {
+    if (have[k]) return;
+    appendRowByHeaders_(sh, { 'الاسم': want[k].name, 'المركز': want[k].center, 'اليوم': day, 'التاريخ': date, 'الوقت': now.time });
+  });
+  invalidateCache_('حضور المديرات');
+}
+
+function attendModeOf_(v) {
+  v = String(v || '').trim();
+  return (v === 'الكل' || v === 'مسؤولات' || v === 'مديرات') ? v : '';
+}
+
+/* يضبط حضور المسؤولات لهذا التاريخ بالضبط: يضيف الجدد ويحذف اللي انشالت علامتهم */
+function syncMasoulatAttendance_(date, names) {
+  const sh = sheet_('الحضور');
+  const keep = {};
+  const toDelete = [];
+  sheetToObjects_('الحضور').forEach(function (r) {
+    if (String(r['التاريخ'] || '').trim() !== date) return;
+    const n = String(r['الاسم'] || '').trim();
+    if (names.indexOf(n) === -1 || keep[n]) toDelete.push(Number(r._row)); else keep[n] = true;
+  });
+  toDelete.sort(function (a, b) { return b - a; }).forEach(function (rw) { sh.deleteRow(rw); });
+  invalidateCache_('الحضور');
+  if (names.length) recordAttendanceBulk_({ date: date, names: names });
+}
+
+/* هل فيه محضر ثاني (غير هذا الصف) يستخدم نفس تاريخ الحضور؟ نحميه من الحذف */
+function otherMinuteUsesDate_(row, date) {
+  return sheetToObjects_('محاضر الاجتماعات').some(function (r) {
+    return Number(r._row) !== Number(row) && String(r['تاريخ الحضور'] || '').trim() === date;
+  });
+}
+
+/* تعديل حضور محضر منشور: يضبط تاريخ الحضور والمدعوين بالمحضر ويزامن ورقتي "الحضور" و"حضور المديرات".
+   الفئة غير المدعوّة (أو «بدون تسجيل حضور») تُنظَّف سجلاتها لهذا التاريخ ما لم يستخدمه محضر ثاني. */
 function updateMeetingAttendance_(p) {
+  const mode = attendModeOf_(p.mode);
   const date = String(p.date || '').trim();
-  if (!date) return { ok: false, error: 'تاريخ الاجتماع مطلوب' };
+  if (mode && !date) return { ok: false, error: 'تاريخ الاجتماع مطلوب' };
   let names = p.names;
   if (typeof names === 'string') { try { names = JSON.parse(names); } catch (e) { names = [names]; } }
   names = (names || []).map(function (n) { return String(n).trim(); }).filter(Boolean);
 
   const mm = sheet_('محاضر الاجتماعات');
-  const col = colIndex_(mm, 'تاريخ الحضور');
-  if (col === -1) return { ok: false, error: 'شغّلي setup() مرة وحدة لإضافة عمود تاريخ الحضور' };
-  mm.getRange(Number(p.row), col).setNumberFormat('@').setValue(date);
-
-  const sh = sheet_('الحضور');
-  const dateCol = colIndex_(sh, 'التاريخ');
-  const nameCol = colIndex_(sh, 'الاسم');
-  const rows = sheetToObjects_('الحضور');
-  const keep = {};
-  const toDelete = [];
-  rows.forEach(function (r) {
-    if (String(r['التاريخ'] || '').trim() !== date) return;
-    const n = String(r['الاسم'] || '').trim();
-    if (names.indexOf(n) === -1 || keep[n]) toDelete.push(Number(r._row));
-    else keep[n] = true;
-  });
-  toDelete.sort(function (a, b) { return b - a; }).forEach(function (rw) { sh.deleteRow(rw); });
-  invalidateCache_('الحضور');
-  recordAttendanceBulk_({ date: date, names: names });
+  const dateCol = colIndex_(mm, 'تاريخ الحضور');
+  const modeCol = colIndex_(mm, 'المدعوون');
+  if (dateCol === -1 || modeCol === -1) return { ok: false, error: 'شغّلي setup() مرة وحدة لإضافة أعمدة الحضور' };
+  const row = Number(p.row);
+  const oldDate = String(mm.getRange(row, dateCol).getValue() || '').trim();
+  mm.getRange(row, dateCol).setNumberFormat('@').setValue(mode ? date : '');
+  mm.getRange(row, modeCol).setNumberFormat('@').setValue(mode);
   invalidateCache_('محاضر الاجتماعات');
+
+  /* لو تغيّر التاريخ أو أُلغي الحضور: ننظّف سجلات التاريخ القديم إذا ما يستخدمه محضر ثاني */
+  if (oldDate && oldDate !== date && !otherMinuteUsesDate_(row, oldDate)) {
+    syncMasoulatAttendance_(oldDate, []);
+    syncDirectorAttendance_(oldDate, []);
+  }
+  if (!mode) return { ok: true };
+
+  const invM = mode === 'الكل' || mode === 'مسؤولات';
+  const invD = mode === 'الكل' || mode === 'مديرات';
+  const shared = otherMinuteUsesDate_(row, date);
+  if (invM) syncMasoulatAttendance_(date, names);
+  else if (!shared) syncMasoulatAttendance_(date, []);
+  if (invD) syncDirectorAttendance_(date, parseDirectors_(p.directors));
+  else if (!shared) syncDirectorAttendance_(date, []);
   return { ok: true };
 }
 
