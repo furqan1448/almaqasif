@@ -39,7 +39,7 @@ function setup() {
     'حضور المديرات': ['الاسم', 'المركز', 'اليوم', 'التاريخ', 'الوقت'],
     'التعهد': ['الاسم', 'نص التعهد', 'اليوم', 'التاريخ', 'الوقت', 'الحالة'],
     'المهام': ['الاسم', 'البريد الإلكتروني', 'نص المهام', 'اليوم', 'التاريخ', 'الوقت', 'الحالة'],
-    'المراكز': ['اسم المركز', 'كلمة المرور', 'وضع العرض فقط', 'الاسم المعروض', 'تفعيل التقييم'],
+    'المراكز': ['اسم المركز', 'كلمة المرور', 'وضع العرض فقط', 'الاسم المعروض', 'تفعيل التقييم', 'استبعاد من الإحصائيات'],
     'المبيعات': ['معرف', 'اسم المركز', 'اليوم', 'التاريخ', 'الوقت', 'المبلغ', 'ملاحظات', 'الفصل الدراسي', 'وقت التسجيل الفعلي'],
     'المرتجعات': ['معرف', 'اسم المركز', 'اليوم', 'التاريخ', 'وصف الصنف', 'الكمية', 'القيمة', 'ملاحظات', 'الفصل الدراسي'],
     'الفواتير': ['معرف', 'اسم المركز', 'رقم الفاتورة', 'مصدر الفاتورة', 'اليوم', 'التاريخ', 'المبلغ الإجمالي', 'الربح', 'ملاحظات', 'الفصل الدراسي', 'نوع القيد', 'نوع الرجيع', 'رجيع رأس المال', 'رجيع الربح', 'رجيع للإثبات', 'كمية الرجيع', 'المرتجعات', 'تفاصيل الرجيع', 'سجّلتها الإدارة'],
@@ -2023,6 +2023,7 @@ function getCenters_() {
   const rows = sheetToObjects_('المراكز', CACHE_SECONDS_LONG);
   // readOnly: المراكز التي فيها مسؤولة مقصف («وضع العرض فقط» = نعم) - لا تُحسب لها مكافأة متعاونة المقصف
   return { ok: true, centers: rows.map(function (r) { return r['اسم المركز']; }),
+           statsExcluded: statsExcludedNames_(),
            readOnly: rows.filter(function (r) { return String(r['وضع العرض فقط'] || '').trim() === 'نعم'; }).map(function (r) { return r['اسم المركز']; }) };
 }
 
@@ -4247,12 +4248,35 @@ function deleteIncomeItem_(p) {
   return { ok: true };
 }
 
+/* ------------------- مراكز تجريبية تُستبعد من الإحصائيات -------------------
+   «تجربة النظام» مستبعد دائماً. ولأي مركز تجريبي ثاني: أضيفي عمود «استبعاد من الإحصائيات» بشيت «المراكز»
+   واكتبي «نعم» قدام المركز. المركز يظل يشتغل ويسجّل عادي، لكن ما يدخل بالإحصائيات ولا بالمبالغ ولا بملخص المكافأة. */
+const STATS_EXCLUDED_DEFAULT_ = ['تجربة النظام'];
+
+function statsExcludedNames_() {
+  const list = STATS_EXCLUDED_DEFAULT_.slice();
+  sheetToObjects_('المراكز', CACHE_SECONDS_LONG).forEach(function (r) {
+    if (String(r['استبعاد من الإحصائيات'] || '').trim() === 'نعم') {
+      const n = String(r['اسم المركز'] || '').trim();
+      if (n) list.push(n);
+    }
+  });
+  return list;
+}
+
+function statsExcludedMatcher_() {
+  const keys = {};
+  statsExcludedNames_().forEach(function (n) { keys[centerKey_(n)] = 1; });
+  return function (name) { return !!keys[centerKey_(name)]; };
+}
+
 function getStats_() {
   const sales = sheetToObjects_('المبيعات');
+  const isExcluded = statsExcludedMatcher_();
   const byCenter = {};
   sales.forEach(function (r) {
     const c = String(r['اسم المركز'] || '').trim();
-    if (!c) return;
+    if (!c || isExcluded(c)) return;
     byCenter[c] = (byCenter[c] || 0) + (Number(r['المبلغ']) || 0);
   });
   let centersArr = Object.keys(byCenter).map(function (c) { return { center: c, total: byCenter[c] }; });
@@ -4475,9 +4499,11 @@ function getRegistrationStats_(p) {
   const centers = [];
   const canon = {};   // مفتاح الاسم الموحّد ← الاسم المعتمد (أول اسم ورد من شيت المراكز)
   const aliasToReal = centerAliasMaps_().toReal;   // «الاسم المعروض» ← الاسم الأصلي (مثل: «حفصة بنت عمر - الفترة الصباحية» ← «معهد حفصة بنت عمر»)
+  const isExcluded = statsExcludedMatcher_();   // «تجربة النظام» وأي مركز عليه «نعم» بعمود «استبعاد من الإحصائيات»
   function addCenter(n) {
     n = String(n || '').trim(); if (!n) return '';
     if (Object.prototype.hasOwnProperty.call(aliasToReal, n)) n = aliasToReal[n];
+    if (isExcluded(n)) return '';
     const k = centerKey_(n);
     if (!canon[k]) { canon[k] = n; centers.push(n); }
     return canon[k];

@@ -3214,8 +3214,9 @@ function loadRewardSummary_() {
   const term = document.getElementById('rewardTermFilter').value || 'current';
   rewardSummaryTerm_ = term;
   tbody.innerHTML = '<tr><td colspan="5">جاري التحميل...</td></tr>';
-  Promise.all([callApi('getInvoices', { term: term }), callApi('getAllNotices', { term: term })]).then(function (res) {
+  Promise.all([callApi('getInvoices', { term: term }), callApi('getAllNotices', { term: term }), callApi('getCenters')]).then(function (res) {
     if (term !== rewardSummaryTerm_) return;
+    const excludedCenters = (res[2] && res[2].statsExcluded) || ['تجربة النظام'];
     const invs = (res[0] && res[0].ok && res[0].invoices) || [];
     const byCenter = {};
     invs.forEach(function (x) { const c = String(x['اسم المركز'] || '').trim(); if (c) (byCenter[c] = byCenter[c] || []).push(x); });
@@ -3235,7 +3236,7 @@ function loadRewardSummary_() {
       r.reward = Math.round(r.sales * REWARD_RATE_);   /* تقريب لأقرب ريال */
       r.status = !r.count ? 'لم تُسلَّم بعد' : (Math.abs(r.paid - r.reward) > 0.01 ? 'سُلِّمت — المبلغ مختلف' : 'سُلِّمت') + (r.pending ? ' (بانتظار الاطلاع)' : '');
       return r;
-    }).filter(function (r) { return r.center && !hasMasoula_(r.center) && (r.sales > 0 || r.count); })
+    }).filter(function (r) { return r.center && excludedCenters.indexOf(r.center) === -1 && !hasMasoula_(r.center) && (r.sales > 0 || r.count); })
       .sort(function (a, b) { return b.sales - a.sales; });
     renderRewardSummary_();
   }).catch(function () { tbody.innerHTML = '<tr><td colspan="5">تعذّر تحميل الملخص، حاولي مرة أخرى.</td></tr>'; });
@@ -3245,7 +3246,7 @@ function fillRewardCenterFilter_() {
   const sel = document.getElementById('rewardCenterFilter');
   if (!sel || sel.options.length > 1 || !(centersListCache || []).length) return;
   centersListCache.forEach(function (c) {
-    if (hasMasoula_(c)) return;
+    if (hasMasoula_(c) || c === 'تجربة النظام') return;
     const o = document.createElement('option'); o.value = c; o.textContent = c; sel.appendChild(o);
   });
 }
