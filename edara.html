@@ -1436,30 +1436,34 @@ tr.am-done td { background:#eaf6ee; }
         <div style="margin-top:16px;padding:12px;border:1.5px solid var(--gold-light);border-radius:10px;">
           <label style="margin-top:0;color:var(--maroon);font-weight:700;">حضور الاجتماع (يُسجَّل مع نشر المحضر)</label>
           <label>من المدعوّات لهذا الاجتماع؟ (اللي ما تُدعى ما تنحسب غائبة)</label>
-          <select id="mmAttendMode" onchange="applyMmAttendMode_()">
-            <option value="الكل">المسؤولات والمديرات</option>
-            <option value="مسؤولات">المسؤولات فقط</option>
-            <option value="مديرات">المديرات فقط</option>
-            <option value="">بدون تسجيل حضور</option>
-          </select>
+          <div style="display:flex;gap:16px;flex-wrap:wrap;margin:6px 0 10px;">
+            <label style="display:flex;align-items:center;gap:6px;font-weight:normal;margin:0;"><input type="checkbox" id="mmAttM" checked onchange="applyMmAttendMode_()"> المسؤولات</label>
+            <label style="display:flex;align-items:center;gap:6px;font-weight:normal;margin:0;"><input type="checkbox" id="mmAttD" checked onchange="applyMmAttendMode_()"> المديرات</label>
+          </div>
           <div id="mmAttendBody">
-          <label>تاريخ الاجتماع (ميلادي)</label>
-          <input type="date" id="mmAttendDate">
+            <label>تاريخ الاجتماع (ميلادي)</label>
+            <input type="date" id="mmAttendDate">
+          </div>
           <details class="collapse-card" open id="mmAttendFoldM" style="margin-top:10px;">
             <summary><span>حضور المسؤولات</span><span class="collapse-count" id="mmAttendCount"></span></summary>
-            <label style="display:flex;align-items:center;gap:6px;font-weight:normal;font-size:0.85rem;margin:0 0 6px;">
-              <input type="checkbox" id="mmAttendAllCheck" onchange="toggleMmAttendAll()"> تحديد الكل
-            </label>
-            <div id="mmAttendList" style="max-height:200px;overflow-y:auto;border:1.5px solid var(--gold-light);border-radius:8px;padding:8px 10px;">جاري التحميل...</div>
+            <label style="display:flex;align-items:center;gap:6px;font-weight:normal;font-size:0.9rem;margin:0 0 8px;"><input type="checkbox" id="mmAttNoneM" onchange="applyMmAttendMode_()"> بدون تسجيل حضور (للمسؤولات فقط)</label>
+            <div id="mmAttMWrap">
+              <label style="display:flex;align-items:center;gap:6px;font-weight:normal;font-size:0.85rem;margin:0 0 6px;">
+                <input type="checkbox" id="mmAttendAllCheck" onchange="toggleMmAttendAll()"> تحديد الكل
+              </label>
+              <div id="mmAttendList" style="max-height:200px;overflow-y:auto;border:1.5px solid var(--gold-light);border-radius:8px;padding:8px 10px;">جاري التحميل...</div>
+            </div>
           </details>
           <details class="collapse-card" id="mmAttendFoldD" style="margin-top:10px;">
             <summary><span>حضور المديرات</span><span class="collapse-count" id="mmDirCount"></span></summary>
-            <label style="display:flex;align-items:center;gap:6px;font-weight:normal;font-size:0.85rem;margin:0 0 6px;">
-              <input type="checkbox" id="mmDirAllCheck" onchange="toggleMmDirAll()"> تحديد الكل
-            </label>
-            <div id="mmDirAttendList" style="max-height:200px;overflow-y:auto;border:1.5px solid var(--gold-light);border-radius:8px;padding:8px 10px;">جاري التحميل...</div>
+            <label style="display:flex;align-items:center;gap:6px;font-weight:normal;font-size:0.9rem;margin:0 0 8px;"><input type="checkbox" id="mmAttNoneD" onchange="applyMmAttendMode_()"> بدون تسجيل حضور (للمديرات فقط)</label>
+            <div id="mmAttDWrap">
+              <label style="display:flex;align-items:center;gap:6px;font-weight:normal;font-size:0.85rem;margin:0 0 6px;">
+                <input type="checkbox" id="mmDirAllCheck" onchange="toggleMmDirAll()"> تحديد الكل
+              </label>
+              <div id="mmDirAttendList" style="max-height:200px;overflow-y:auto;border:1.5px solid var(--gold-light);border-radius:8px;padding:8px 10px;">جاري التحميل...</div>
+            </div>
           </details>
-          </div>
         </div>
 
         <label style="margin-top:14px;">روابط إضافية (اختياري) — فيديو، عرض تقديمي، أو أي رابط آخر</label>
@@ -6505,7 +6509,7 @@ function saveMmDraft(silent) {
     assistantName: document.getElementById('mmAssistantName').value,
     assistantSigScale: document.getElementById('mmAssistantSigSize').value,
     attendDate: document.getElementById('mmAttendDate').value,
-    attendMode: document.getElementById('mmAttendMode').value,
+    attendMode: mmGetMode_(),
     attendees: Array.from(document.querySelectorAll('.mm-attend-check:checked')).map(function (el) { return el.value; }),
     dirAttendees: Array.from(document.querySelectorAll('.mm-dir-check:checked')).map(function (el) { return el.value; })
   };
@@ -6535,7 +6539,7 @@ function loadMmDraft_() {
   document.getElementById('mmHeadName').value = draft.headName || 'فاطمة مبارك الكثيري';
   document.getElementById('mmAssistantName').value = draft.assistantName || 'مرام فوزي محسن النفاعي';
   if (draft.attendDate) document.getElementById('mmAttendDate').value = draft.attendDate;
-  document.getElementById('mmAttendMode').value = (draft.attendMode === undefined) ? 'الكل' : draft.attendMode;
+  mmSetMode_((draft.attendMode === undefined) ? 'الكل' : draft.attendMode);
   applyMmAttendMode_();
   mmAttendPending_ = (draft.attendees && draft.attendees.length) ? draft.attendees : null;
   mmDirPending_ = (draft.dirAttendees && draft.dirAttendees.length) ? draft.dirAttendees : null;
@@ -6712,9 +6716,9 @@ function collectMeetingMinutesOpts_() {
     assistantName: document.getElementById('mmAssistantName').value || '',
     assistantSignature: mmAssistantSignatureDataUrl || '',
     assistantSigScale: (Number(document.getElementById('mmAssistantSigSize').value) || 100) / 100,
-    attendanceMode: document.getElementById('mmAttendMode').value,
-    attendees: mmModeHas_(document.getElementById('mmAttendMode').value, 'مسؤولات') ? Array.from(document.querySelectorAll('.mm-attend-check:checked')).map(function (el) { return el.value; }) : [],
-    directorAttendees: mmModeHas_(document.getElementById('mmAttendMode').value, 'مديرات') ? Array.from(document.querySelectorAll('.mm-dir-check:checked')).map(function (el) { return mmDirFromKey_(el.value); }) : [],
+    attendanceMode: mmGetMode_(),
+    attendees: mmModeHas_(mmGetMode_(), 'مسؤولات') ? Array.from(document.querySelectorAll('.mm-attend-check:checked')).map(function (el) { return el.value; }) : [],
+    directorAttendees: mmModeHas_(mmGetMode_(), 'مديرات') ? Array.from(document.querySelectorAll('.mm-dir-check:checked')).map(function (el) { return mmDirFromKey_(el.value); }) : [],
     attendanceDate: document.getElementById('mmAttendDate').value || mmTodayStr_()
   };
 }
@@ -6769,7 +6773,7 @@ function clearMmForm() {
   toggleMmTargets();
   document.querySelectorAll('.mm-center-check, .mm-masoula-check').forEach(function (el) { el.checked = false; });
   document.getElementById('mmAttendDate').value = mmTodayStr_();
-  document.getElementById('mmAttendMode').value = 'الكل';
+  mmSetMode_('الكل');
   applyMmAttendMode_();
   mmAttendPending_ = null;
   mmDirPending_ = null;
@@ -6831,12 +6835,29 @@ function renderMmDirList_() {
   });
   syncMmAttendUi_();
 }
+/* اختيار المدعوّات: خانتا «المسؤولات» و«المديرات»، ولكل فئة خانة «بدون تسجيل حضور» خاصة بها.
+   الفئة المسجَّل حضورها = مدعوّة وما عليها «بدون تسجيل». القيمة المحفوظة: الكل | مسؤولات | مديرات | فاضي */
+function mmStateMode_(recM, recD) { return recM && recD ? 'الكل' : (recM ? 'مسؤولات' : (recD ? 'مديرات' : '')); }
+function mmGetMode_() {
+  const g = function (id) { return document.getElementById(id).checked; };
+  return mmStateMode_(g('mmAttM') && !g('mmAttNoneM'), g('mmAttD') && !g('mmAttNoneD'));
+}
+function mmSetMode_(mode) {
+  const g = function (id) { return document.getElementById(id); };
+  if (!mode) { g('mmAttM').checked = true; g('mmAttD').checked = true; g('mmAttNoneM').checked = true; g('mmAttNoneD').checked = true; return; }
+  g('mmAttM').checked = (mode === 'الكل' || mode === 'مسؤولات');
+  g('mmAttD').checked = (mode === 'الكل' || mode === 'مديرات');
+  g('mmAttNoneM').checked = false; g('mmAttNoneD').checked = false;
+}
 function mmModeHas_(mode, who) { return mode === 'الكل' || mode === who; }
 function applyMmAttendMode_() {
-  const mode = document.getElementById('mmAttendMode').value;
-  document.getElementById('mmAttendBody').style.display = mode ? '' : 'none';
-  document.getElementById('mmAttendFoldM').style.display = mmModeHas_(mode, 'مسؤولات') ? '' : 'none';
-  document.getElementById('mmAttendFoldD').style.display = mmModeHas_(mode, 'مديرات') ? '' : 'none';
+  const g = function (id) { return document.getElementById(id); };
+  const iM = g('mmAttM').checked, iD = g('mmAttD').checked, nM = g('mmAttNoneM').checked, nD = g('mmAttNoneD').checked;
+  g('mmAttendFoldM').style.display = iM ? '' : 'none';
+  g('mmAttendFoldD').style.display = iD ? '' : 'none';
+  g('mmAttMWrap').style.display = nM ? 'none' : '';
+  g('mmAttDWrap').style.display = nD ? 'none' : '';
+  g('mmAttendBody').style.display = ((iM && !nM) || (iD && !nD)) ? '' : 'none';
 }
 function toggleMmDirAll() {
   const v = document.getElementById('mmDirAllCheck').checked;
@@ -6881,11 +6902,19 @@ function mmAttendanceHtml_(m) {
   html += '<div id="mmAtt_' + m._row + '"></div>';
   return html;
 }
+function mmEditState_(row) {
+  const g = function (id) { return document.getElementById(id + '_' + row).checked; };
+  const iM = g('mmAttM'), iD = g('mmAttD'), nM = g('mmAttNoneM'), nD = g('mmAttNoneD');
+  return { iM: iM, iD: iD, nM: nM, nD: nD, recM: iM && !nM, recD: iD && !nD };
+}
 function mmEditModeChange_(row) {
-  const mode = document.getElementById('mmAttMode_' + row).value;
-  document.getElementById('mmAttBody_' + row).style.display = mode ? '' : 'none';
-  document.getElementById('mmAttFoldM_' + row).style.display = mmModeHas_(mode, 'مسؤولات') ? '' : 'none';
-  document.getElementById('mmAttFoldD_' + row).style.display = mmModeHas_(mode, 'مديرات') ? '' : 'none';
+  const s = mmEditState_(row);
+  const e = function (id) { return document.getElementById(id + '_' + row); };
+  e('mmAttBody').style.display = (s.recM || s.recD) ? '' : 'none';
+  e('mmAttFoldM').style.display = s.iM ? '' : 'none';
+  e('mmAttFoldD').style.display = s.iD ? '' : 'none';
+  e('mmAttMWrap').style.display = s.nM ? 'none' : '';
+  e('mmAttDWrap').style.display = s.nD ? 'none' : '';
 }
 function mmEditAttendance_(row) {
   const m = mmAdminData_[row];
@@ -6895,31 +6924,35 @@ function mmEditAttendance_(row) {
   const present = m['الحاضرات'] || [];
   const dpKeys = (m['حاضرات المديرات'] || []).map(mmDirKey_);
   const date = m['تاريخ الحضور'] || mmTodayStr_();
-  const mode = mmAudienceOf_(m) || 'الكل';
-  const opt = function (v, label) { return '<option value="' + v + '"' + (v === mode ? ' selected' : '') + '>' + label + '</option>'; };
+  const aud = m['تاريخ الحضور'] ? mmAudienceOf_(m) : 'الكل'; // محضر بلا حضور: نفتح الفئتين جاهزتين للتسجيل
+  const invM = !m['تاريخ الحضور'] || mmModeHas_(aud, 'مسؤولات');
+  const invD = !m['تاريخ الحضور'] || mmModeHas_(aud, 'مديرات');
+  const chk = function (k, label, on) {
+    return '<label style="display:flex;align-items:center;gap:6px;font-weight:normal;margin:0;"><input type="checkbox" id="' + k + '_' + row + '"' + (on ? ' checked' : '') +
+      ' onchange="mmEditModeChange_(' + row + ')"> ' + label + '</label>';
+  };
   let h = '<div style="margin-top:8px;padding:10px;border:1.5px solid var(--gold-light);border-radius:10px;">' +
     '<label style="margin-top:0;">من المدعوّات لهذا الاجتماع؟</label>' +
-    '<select id="mmAttMode_' + row + '" onchange="mmEditModeChange_(' + row + ')">' +
-      opt('الكل', 'المسؤولات والمديرات') + opt('مسؤولات', 'المسؤولات فقط') + opt('مديرات', 'المديرات فقط') + opt('', 'بدون تسجيل حضور') +
-    '</select>' +
-    '<div id="mmAttBody_' + row + '">' +
-    '<label>تاريخ الاجتماع (ميلادي)</label>' +
-    '<input type="date" id="mmAttDate_' + row + '" value="' + mmEsc_(date) + '">' +
+    '<div style="display:flex;gap:16px;flex-wrap:wrap;margin:6px 0 10px;">' + chk('mmAttM', 'المسؤولات', invM) + chk('mmAttD', 'المديرات', invD) + '</div>' +
+    '<div id="mmAttBody_' + row + '"><label>تاريخ الاجتماع (ميلادي)</label>' +
+    '<input type="date" id="mmAttDate_' + row + '" value="' + mmEsc_(date) + '"></div>' +
     '<details class="collapse-card" open id="mmAttFoldM_' + row + '" style="margin-top:8px;font-size:0.85rem;"><summary><span>المسؤولات</span></summary>' +
-    '<div style="max-height:200px;overflow-y:auto;">';
+    '<div style="margin-bottom:8px;">' + chk('mmAttNoneM', 'بدون تسجيل حضور (للمسؤولات فقط)', false) + '</div>' +
+    '<div id="mmAttMWrap_' + row + '" style="max-height:200px;overflow-y:auto;">';
   masoulatListCache.forEach(function (n) {
     h += '<label style="display:flex;align-items:center;gap:6px;font-weight:normal;margin-bottom:6px;">' +
       '<input type="checkbox" class="mm-att-edit-' + row + '" value="' + mmEsc_(n) + '"' + (present.indexOf(n) !== -1 ? ' checked' : '') + '> <span>' + mmEsc_(n) + '</span></label>';
   });
   h += '</div></details>' +
     '<details class="collapse-card" id="mmAttFoldD_' + row + '" style="margin-top:8px;font-size:0.85rem;"><summary><span>المديرات</span></summary>' +
-    '<div style="max-height:200px;overflow-y:auto;">';
+    '<div style="margin-bottom:8px;">' + chk('mmAttNoneD', 'بدون تسجيل حضور (للمديرات فقط)', false) + '</div>' +
+    '<div id="mmAttDWrap_' + row + '" style="max-height:200px;overflow-y:auto;">';
   mmDirectorsCache_.forEach(function (d) {
     const k = mmDirKey_(d);
     h += '<label style="display:flex;align-items:center;gap:6px;font-weight:normal;margin-bottom:6px;">' +
       '<input type="checkbox" class="mm-dir-edit-' + row + '" value="' + mmEsc_(k) + '"' + (dpKeys.indexOf(k) !== -1 ? ' checked' : '') + '> <span>' + mmEsc_(d.name + ' — ' + d.center) + '</span></label>';
   });
-  h += '</div></details></div>' +
+  h += '</div></details>' +
     '<div style="display:flex;gap:8px;margin-top:10px;">' +
     '<button class="btn" id="mmAttSave_' + row + '" onclick="mmSaveAttendance_(' + row + ')" style="width:auto;padding:6px 16px;">حفظ الحضور</button>' +
     '<button class="btn outline" onclick="document.getElementById(\'mmAtt_' + row + '\').innerHTML=\'\'" style="width:auto;padding:6px 16px;">إلغاء</button>' +
@@ -6928,7 +6961,8 @@ function mmEditAttendance_(row) {
   mmEditModeChange_(row);
 }
 function mmSaveAttendance_(row) {
-  const mode = document.getElementById('mmAttMode_' + row).value;
+  const st = mmEditState_(row);
+  const mode = mmStateMode_(st.recM, st.recD);
   const date = document.getElementById('mmAttDate_' + row).value;
   if (mode && !date) { alert('اختاري تاريخ الاجتماع'); return; }
   const names = mmModeHas_(mode, 'مسؤولات') ? Array.from(document.querySelectorAll('.mm-att-edit-' + row + ':checked')).map(function (el) { return el.value; }) : [];
