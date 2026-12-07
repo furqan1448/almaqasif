@@ -1437,6 +1437,19 @@ tr.am-done td { background:#eaf6ee; }
         <div id="mmParticipantsContainer"></div>
         <button type="button" class="btn outline" onclick="addMmParticipantRow()" style="width:auto;padding:6px 14px;margin-top:6px;">➕ إضافة مشاركة</button>
 
+        <div style="margin-top:16px;padding:12px;border:1.5px solid var(--gold-light);border-radius:10px;">
+          <label style="margin-top:0;color:var(--maroon);font-weight:700;">حضور الاجتماع (يُسجَّل مع نشر المحضر)</label>
+          <label>تاريخ الاجتماع (ميلادي)</label>
+          <input type="date" id="mmAttendDate">
+          <label style="display:flex;align-items:center;justify-content:space-between;margin-top:10px;">
+            <span>الحاضرات <span id="mmAttendCount" style="color:#8a7d76;font-weight:normal;font-size:0.85rem;"></span></span>
+            <span style="display:flex;align-items:center;gap:6px;font-weight:normal;font-size:0.85rem;">
+              <input type="checkbox" id="mmAttendAllCheck" onchange="toggleMmAttendAll()"> تحديد الكل
+            </span>
+          </label>
+          <div id="mmAttendList" style="max-height:200px;overflow-y:auto;border:1.5px solid var(--gold-light);border-radius:8px;padding:8px 10px;">جاري التحميل...</div>
+        </div>
+
         <label style="margin-top:14px;">روابط إضافية (اختياري) — فيديو، عرض تقديمي، أو أي رابط آخر</label>
         <div id="mmLinksContainer"></div>
         <button type="button" class="btn outline" onclick="addMmLinkRow()" style="width:auto;padding:6px 14px;margin-top:6px;">➕ إضافة رابط</button>
@@ -6447,6 +6460,7 @@ function addMmLinkRow(type, url) {
 function initMeetingMinutesTab_() {
   if (mmInited_) return;
   mmInited_ = true;
+  document.getElementById('mmAttendDate').value = mmTodayStr_();
   const hasDraft = loadMmDraft_();
   if (!hasDraft) {
     addMmPointRow('');
@@ -6476,7 +6490,9 @@ function saveMmDraft(silent) {
     headName: document.getElementById('mmHeadName').value,
     headSigScale: document.getElementById('mmHeadSigSize').value,
     assistantName: document.getElementById('mmAssistantName').value,
-    assistantSigScale: document.getElementById('mmAssistantSigSize').value
+    assistantSigScale: document.getElementById('mmAssistantSigSize').value,
+    attendDate: document.getElementById('mmAttendDate').value,
+    attendees: Array.from(document.querySelectorAll('.mm-attend-check:checked')).map(function (el) { return el.value; })
   };
   try {
     localStorage.setItem(MM_DRAFT_KEY_, JSON.stringify(draft));
@@ -6503,6 +6519,8 @@ function loadMmDraft_() {
   document.getElementById('mmHijriYear').value = draft.hijriYear || '';
   document.getElementById('mmHeadName').value = draft.headName || 'فاطمة مبارك الكثيري';
   document.getElementById('mmAssistantName').value = draft.assistantName || 'مرام فوزي محسن النفاعي';
+  if (draft.attendDate) document.getElementById('mmAttendDate').value = draft.attendDate;
+  mmAttendPending_ = (draft.attendees && draft.attendees.length) ? draft.attendees : null;
   if (draft.headSigScale) {
     document.getElementById('mmHeadSigSize').value = draft.headSigScale;
     document.getElementById('mmHeadSigSizeLabel').textContent = draft.headSigScale + '%';
@@ -6594,6 +6612,7 @@ function renderMmTargetLists() {
     });
     document.getElementById('mmCentersAllCheck').checked = false;
     document.getElementById('mmMasoulatAllCheck').checked = false;
+    renderMmAttendList_();
   }
   if (centersListCache.length || masoulatListCache.length) { render(); return; }
   Promise.all([callApi('getCenters'), callApi('getMasoulat')]).then(function (results) {
@@ -6601,6 +6620,43 @@ function renderMmTargetLists() {
     masoulatListCache = results[1].masoulat || [];
     render();
   });
+}
+
+/* -------- حضور الاجتماع داخل المحضر -------- */
+let mmAttendPending_ = null; // أسماء من مسودة محفوظة، تُطبَّق لما تنرسم القائمة
+function mmTodayStr_() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function renderMmAttendList_() {
+  const box = document.getElementById('mmAttendList');
+  if (!box) return;
+  const keep = mmAttendPending_ || Array.from(document.querySelectorAll('.mm-attend-check:checked')).map(function (el) { return el.value; });
+  mmAttendPending_ = null;
+  box.innerHTML = masoulatListCache.length ? '' : 'لا توجد مسؤولات مسجّلات';
+  masoulatListCache.forEach(function (m) {
+    const label = document.createElement('label');
+    label.style.cssText = 'display:flex;align-items:center;gap:6px;font-weight:normal;margin-bottom:6px;';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.className = 'mm-attend-check'; cb.value = m;
+    cb.checked = keep.indexOf(m) !== -1;
+    cb.onchange = syncMmAttendUi_;
+    const sp = document.createElement('span'); sp.textContent = m;
+    label.appendChild(cb); label.appendChild(sp);
+    box.appendChild(label);
+  });
+  syncMmAttendUi_();
+}
+function syncMmAttendUi_() {
+  const boxes = Array.from(document.querySelectorAll('.mm-attend-check'));
+  const n = boxes.filter(function (el) { return el.checked; }).length;
+  document.getElementById('mmAttendCount').textContent = boxes.length ? '(' + n + ' من ' + boxes.length + ')' : '';
+  document.getElementById('mmAttendAllCheck').checked = boxes.length > 0 && n === boxes.length;
+}
+function toggleMmAttendAll() {
+  const v = document.getElementById('mmAttendAllCheck').checked;
+  document.querySelectorAll('.mm-attend-check').forEach(function (el) { el.checked = v; });
+  syncMmAttendUi_();
 }
 
 function collectMeetingMinutesOpts_() {
@@ -6632,7 +6688,9 @@ function collectMeetingMinutesOpts_() {
     headSigScale: (Number(document.getElementById('mmHeadSigSize').value) || 100) / 100,
     assistantName: document.getElementById('mmAssistantName').value || '',
     assistantSignature: mmAssistantSignatureDataUrl || '',
-    assistantSigScale: (Number(document.getElementById('mmAssistantSigSize').value) || 100) / 100
+    assistantSigScale: (Number(document.getElementById('mmAssistantSigSize').value) || 100) / 100,
+    attendees: Array.from(document.querySelectorAll('.mm-attend-check:checked')).map(function (el) { return el.value; }),
+    attendanceDate: document.getElementById('mmAttendDate').value || mmTodayStr_()
   };
 }
 
@@ -6683,6 +6741,10 @@ function clearMmForm() {
   document.getElementById('mmAllCheck').checked = true;
   toggleMmTargets();
   document.querySelectorAll('.mm-center-check, .mm-masoula-check').forEach(function (el) { el.checked = false; });
+  document.getElementById('mmAttendDate').value = mmTodayStr_();
+  mmAttendPending_ = null;
+  document.querySelectorAll('.mm-attend-check').forEach(function (el) { el.checked = false; });
+  syncMmAttendUi_();
   try { localStorage.removeItem(MM_DRAFT_KEY_); } catch (e) { /* تجاهل */ }
   /* التوقيعان عن قصد ما يتصفّران */
 }
@@ -6695,10 +6757,30 @@ function mmTargetLabel_(target) {
   }).join('، ');
 }
 
+/* حضور كل اجتماع بقائمة المحاضر: «الحاضرات» و«الغائبات» (الغائبات = كل مسؤولة مسجّلة بالشيت ما حضرت) */
+function mmAttendanceHtml_(m) {
+  const present = m['الحاضرات'];
+  if (!present) return '<div class="meta" style="margin-top:4px;">الحضور: لم يُسجَّل مع هذا المحضر</div>';
+  const esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  const absent = masoulatListCache.filter(function (n) { return present.indexOf(n) === -1; });
+  const total = present.length + absent.length;
+  const list = function (arr) { return arr.length ? arr.map(function (n, i) { return toArabicDigits(i + 1) + '. ' + esc(n); }).join('<br>') : '—'; };
+  return '<details style="margin-top:6px;">' +
+    '<summary style="cursor:pointer;color:var(--maroon);font-weight:700;">الحضور: ' + toArabicDigits(present.length) + ' من ' + toArabicDigits(total) + '</summary>' +
+    '<div style="margin-top:6px;font-size:0.88rem;line-height:1.9;"><b>الحاضرات:</b><br>' + list(present) + '</div>' +
+    '<div style="margin-top:6px;font-size:0.88rem;line-height:1.9;color:#8a7d76;"><b>الغائبات:</b><br>' + list(absent) + '</div>' +
+    '</details>';
+}
+
 function loadMeetingMinutesAdmin() {
   const box = document.getElementById('mmAdminList');
   box.innerHTML = 'جاري التحميل...';
-  callApi('getAllMeetingMinutes', {}).then(function (r) {
+  Promise.all([
+    masoulatListCache.length ? Promise.resolve({ masoulat: masoulatListCache }) : callApi('getMasoulat'),
+    callApi('getAllMeetingMinutes', {})
+  ]).then(function (res) {
+    masoulatListCache = res[0].masoulat || masoulatListCache;
+    const r = res[1];
     const list = r.minutes || [];
     if (!r.ok || !list.length) { box.innerHTML = 'لا توجد محاضر بعد'; return; }
     box.innerHTML = '';
@@ -6709,6 +6791,7 @@ function loadMeetingMinutesAdmin() {
         '<div>' +
           '<div>محضر رقم ' + toArabicDigits(m['رقم الاجتماع'] || '') + '</div>' +
           '<div class="meta">إلى: ' + mmTargetLabel_(m['استهداف']) + ' · ' + (m['اليوم'] || '') + ' ' + toHijriStr(m['التاريخ']) + '</div>' +
+          mmAttendanceHtml_(m) +
           '<div class="row-actions" style="margin-top:6px;justify-content:flex-start;">' +
             '<a href="#" onclick="deleteMeetingMinutesRow(' + m._row + '); return false;">حذف</a>' +
           '</div>' +

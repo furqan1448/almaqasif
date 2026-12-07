@@ -28,7 +28,7 @@ const ORDERS_HEADERS_ = ['معرف', 'اسم المركز', 'الفترة', 'ا�
 // لما قوقل شيتس يحوّل نص التاريخ/الوقت تلقائياً إلى كائن Date داخلي.
 const TEXT_COLUMNS_ = ['اليوم', 'التاريخ', 'الوقت', 'تاريخ الإرسال', 'يوم الإرسال', 'وقت الإرسال',
   'يوم اطلاع الإدارة', 'تاريخ اطلاع الإدارة', 'وقت اطلاع الإدارة', 'تاريخ توقيع الإدارة',
-  'رقم الفاتورة', 'العام', 'وقت التسجيل الفعلي', 'التاريخ الهجري', 'مفتاح التاريخ', 'يوم الاجتماع', 'تاريخ الاجتماع الهجري', 'رقم الاجتماع'];
+  'رقم الفاتورة', 'العام', 'وقت التسجيل الفعلي', 'التاريخ الهجري', 'مفتاح التاريخ', 'يوم الاجتماع', 'تاريخ الاجتماع الهجري', 'رقم الاجتماع', 'تاريخ الحضور'];
 
 function setup() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -57,7 +57,7 @@ function setup() {
       'نقاط الاجتماع', 'المشاركات', 'الروابط',
       'اسم الرئيسة', 'توقيع الرئيسة', 'حجم توقيع الرئيسة',
       'اسم المساعدة', 'توقيع المساعدة', 'حجم توقيع المساعدة',
-      'استهداف', 'من', 'اليوم', 'التاريخ', 'الوقت'],
+      'استهداف', 'من', 'اليوم', 'التاريخ', 'الوقت', 'تاريخ الحضور'],
     'قائمة الأسعار': ['معرف', 'التصنيف', 'اسم الصنف', 'السعر', 'ترتيب'],
     'الإعدادات': ['المفتاح', 'القيمة'],
     'دخول الإشراف': ['البريد الإلكتروني', 'كلمة المرور', 'الاسم'],
@@ -617,6 +617,10 @@ function recordMeetingMinutes_(p) {
   const sh = sheet_('محاضر الاجتماعات');
   const id = Utilities.getUuid();
   const now = nowParts_();
+  let attendees = p.attendees;
+  if (typeof attendees === 'string') { try { attendees = JSON.parse(attendees); } catch (e) { attendees = [attendees]; } }
+  attendees = (attendees || []).filter(Boolean);
+  const attendDate = attendees.length ? String(p.attendanceDate || now.date) : '';
   let targets = 'الكل';
   if (!p.all) {
     const list = [];
@@ -640,9 +644,15 @@ function recordMeetingMinutes_(p) {
     'توقيع المساعدة': p.assistantSignature || '',
     'حجم توقيع المساعدة': p.assistantSigScale || '',
     'استهداف': targets, 'من': p.from || 'الإدارة',
-    'اليوم': now.day, 'التاريخ': now.date, 'الوقت': now.time
+    'اليوم': now.day, 'التاريخ': now.date, 'الوقت': now.time,
+    'تاريخ الحضور': attendDate
   });
   invalidateCache_('محاضر الاجتماعات');
+  /* الحضور يُسجَّل مع المحضر نفسه: يدخل شيت "الحضور" (فتشوفه المسؤولة بنفس مكانه القديم)،
+     والمحضر يحفظ تاريخ الحضور فقط، ولوحة الإدارة تسحب الحاضرات من الشيت وقت العرض (مصدر واحد). */
+  if (attendDate) {
+    try { recordAttendanceBulk_({ date: attendDate, names: attendees }); } catch (e) { /* ما نفشل نشر المحضر بسبب الحضور */ }
+  }
   pushNotify_(pushTokensFromTargets_(targets), 'محضر اجتماع جديد', (p.number ? 'محضر الاجتماع رقم ' + p.number + ' — ' : '') + 'متاح الآن في نظام المقاصف.', 'ann');
   return { ok: true, id: id };
 }
@@ -650,6 +660,17 @@ function recordMeetingMinutes_(p) {
 /* لوحة الإدارة: كل المحاضر بدون فلترة، لعرضها وحذفها */
 function getAllMeetingMinutes_() {
   const rows = sheetToObjects_('محاضر الاجتماعات');
+  /* نربط كل محضر بحضوره من شيت "الحضور" حسب تاريخ الحضور المحفوظ بالمحضر (لوحة الإدارة فقط) */
+  const byDate = {};
+  sheetToObjects_('الحضور').forEach(function (a) {
+    const d = String(a['التاريخ'] || '').trim();
+    if (!d) return;
+    (byDate[d] = byDate[d] || []).push(String(a['الاسم'] || '').trim());
+  });
+  rows.forEach(function (r) {
+    const d = String(r['تاريخ الحضور'] || '').trim();
+    r['الحاضرات'] = d ? (byDate[d] || []) : null;
+  });
   return { ok: true, minutes: rows.reverse() };
 }
 
