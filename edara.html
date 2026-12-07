@@ -7266,7 +7266,9 @@ function renderVisitStats_() {
       }).join('') +
       '</td></tr>';
   });
-  box.innerHTML = '<div class="vs-total">إجمالي الزيارات: <b>' + vsAr_(vsVisits_.length) + '</b> · عدد المراكز: <b>' + vsAr_(groups.length) + '</b></div>' +
+  const totMorning = vsVisits_.filter(function (v) { return v.period === 'صباحية'; }).length;
+  const totEvening = vsVisits_.filter(function (v) { return v.period === 'مسائية'; }).length;
+  box.innerHTML = '<div class="vs-total">إجمالي الزيارات: <b>' + vsAr_(vsVisits_.length) + '</b> · زيارات الفترة الصباحية: <b>' + vsAr_(totMorning) + '</b> · زيارات الفترة المسائية: <b>' + vsAr_(totEvening) + '</b> · عدد المراكز: <b>' + vsAr_(groups.length) + '</b></div>' +
     '<div class="rs-scroll"><table class="log-table vs-table"><thead><tr>' +
     '<th>المركز</th><th>عدد الزيارات</th><th>صباحية</th><th>مسائية</th><th>آخر زيارة</th>' +
     '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
