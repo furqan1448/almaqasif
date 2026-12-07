@@ -692,6 +692,39 @@ function getMeetingMinutesFor_(p) {
   return { ok: true, minutes: matched.reverse() };
 }
 
+/* تعديل حضور محضر منشور: يضبط تاريخ الحضور بالمحضر ويزامن شيت "الحضور" لهذا التاريخ
+   (يضيف الجدد ويحذف اللي انشالت علامتهم) */
+function updateMeetingAttendance_(p) {
+  const date = String(p.date || '').trim();
+  if (!date) return { ok: false, error: 'تاريخ الاجتماع مطلوب' };
+  let names = p.names;
+  if (typeof names === 'string') { try { names = JSON.parse(names); } catch (e) { names = [names]; } }
+  names = (names || []).map(function (n) { return String(n).trim(); }).filter(Boolean);
+
+  const mm = sheet_('محاضر الاجتماعات');
+  const col = colIndex_(mm, 'تاريخ الحضور');
+  if (col === -1) return { ok: false, error: 'شغّلي setup() مرة وحدة لإضافة عمود تاريخ الحضور' };
+  mm.getRange(Number(p.row), col).setNumberFormat('@').setValue(date);
+
+  const sh = sheet_('الحضور');
+  const dateCol = colIndex_(sh, 'التاريخ');
+  const nameCol = colIndex_(sh, 'الاسم');
+  const rows = sheetToObjects_('الحضور');
+  const keep = {};
+  const toDelete = [];
+  rows.forEach(function (r) {
+    if (String(r['التاريخ'] || '').trim() !== date) return;
+    const n = String(r['الاسم'] || '').trim();
+    if (names.indexOf(n) === -1 || keep[n]) toDelete.push(Number(r._row));
+    else keep[n] = true;
+  });
+  toDelete.sort(function (a, b) { return b - a; }).forEach(function (rw) { sh.deleteRow(rw); });
+  invalidateCache_('الحضور');
+  recordAttendanceBulk_({ date: date, names: names });
+  invalidateCache_('محاضر الاجتماعات');
+  return { ok: true };
+}
+
 function deleteMeetingMinutes_(p) {
   const sh = sheet_('محاضر الاجتماعات');
   sh.deleteRow(Number(p.row));
@@ -1744,6 +1777,7 @@ function dispatch_(p, T0_) {
     case 'getAllMeetingMinutes': return (getAllMeetingMinutes_());
     case 'getMeetingMinutesFor': return (getMeetingMinutesFor_(p));
     case 'deleteMeetingMinutes': return (deleteMeetingMinutes_(p));
+    case 'updateMeetingAttendance': return (updateMeetingAttendance_(p));
 
     case 'getPriceItems': return (getPriceItems_());
     case 'addPriceItem': return (addPriceItem_(p));
