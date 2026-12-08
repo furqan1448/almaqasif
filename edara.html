@@ -281,13 +281,14 @@ tr.am-done td { background:#eaf6ee; }
             <label>المركز</label>
             <select id="anCenter"></select>
             <label>نوع الإشعار</label>
-            <select id="anType">
+            <select id="anType" onchange="anTypeChanged_()">
               <option value="استلام">إشعار استلام</option>
               <option value="تسليم">إشعار تسليم المكافأة</option>
               <option value="تسليم|قيمة رسوم حفل تحفيظ الصغار">إشعار تسليم رسوم حفل تحفيظ الصغار</option>
             </select>
-            <label>اسم المسلّمة</label>
+            <label id="anSenderLabel">اسم المسلّمة</label>
             <input type="text" id="anSender" placeholder="اسم المسلّمة">
+            <div id="anRoleHint" style="display:none;margin:4px 0 0;font-size:0.82rem;color:#8a7d76;">في إشعار التسليم: المركز هي «المستلمة» (تكتبين اسمها هنا وتوقّع عليه)، والإدارة هي «المسلّمة».</div>
             <label>المبلغ (ريال)</label>
             <input type="number" id="anAmount" placeholder="0.00" step="0.01">
             <label>أشهر مبيعات المقصف (يمكن اختيار أكثر من شهر)</label>
@@ -335,7 +336,7 @@ tr.am-done td { background:#eaf6ee; }
 
         <div class="card" id="signCard">
           <h3 style="margin-top:0;color:var(--maroon);">توقيع الاطلاع</h3>
-          <label>اسم المستلمة</label>
+          <label id="receiverNameLabel">اسم المستلمة</label>
           <input type="text" id="receiverName" placeholder="اكتبي اسمك">
           <div class="sig-mode-toggle">
             <button type="button" class="sig-mode-btn active" data-sigtoggle="adminSigPad" data-mode="draw" onclick="setSigMode('adminSigPad','draw')">رسم التوقيع</button>
@@ -1679,7 +1680,7 @@ tr.am-done td { background:#eaf6ee; }
 
 <script>window.PDF_LIBS_ENABLED = true; /* مكتبات الـPDF تتحمّل بالخلفية - انظر config.js */</script>
 <script src="logo-config.js"></script>
-<script src="config.js?v=5"></script>
+<script src="config.js?v=6"></script>
 <script src="shell.js?v=11" defer></script>
 <script src="price-menu.js"></script>
 <script src="receipt-plan.js"></script>
@@ -3038,6 +3039,7 @@ function openDetail(notice) {
   if (notice['الحالة'] === 'بانتظار الاطلاع') getCenterSig_(notice); // نجلب توقيع المركز بالخلفية عشان يكون جاهز وقت التوقيع
   document.getElementById('detailNoticeImg').src = notice['رابط صورة الإشعار الموقع'] || notice['رابط صورة الإشعار'];
   document.getElementById('receiverName').value = '';
+  document.getElementById('receiverNameLabel').textContent = noticeIsDelivery_(notice) ? 'اسم المسلّمة' : 'اسم المستلمة';   // إشعار التسليم: الإدارة هي المسلّمة
   const isPending = notice['الحالة'] === 'بانتظار الاطلاع';
   document.getElementById('signCard').classList.toggle('hidden', !isPending);
   document.getElementById('alreadySignedCard').classList.toggle('hidden', isPending);
@@ -3103,6 +3105,14 @@ function initAdminNoticeForm_() {
   if (!document.getElementById('anYear').options.length) fillYearSelect('anYear');
 }
 
+/* إشعار التسليم (المكافأة / رسوم الحفل): الاسم المكتوب هو «المستلمة» (المركز) والإدارة هي المسلّمة */
+function anTypeChanged_() {
+  const isDlv = document.getElementById('anType').value.split('|')[0] === 'تسليم';
+  document.getElementById('anSenderLabel').textContent = isDlv ? 'اسم المستلمة' : 'اسم المسلّمة';
+  document.getElementById('anSender').placeholder = isDlv ? 'اسم المستلمة' : 'اسم المسلّمة';
+  const h = document.getElementById('anRoleHint'); if (h) h.style.display = isDlv ? 'block' : 'none';
+}
+
 function createAdminNotice_() {
   const err = document.getElementById('anError');
   const ok = document.getElementById('anSuccess');
@@ -3117,13 +3127,13 @@ function createAdminNotice_() {
   const year = document.getElementById('anYear').value;
   const fail = function (t) { err.textContent = t; err.style.display = 'block'; };
   if (!center) return fail('اختاري المركز');
-  if (!sender) return fail('أدخلي اسم المسلّمة');
+  if (!sender) return fail(type === 'تسليم' ? 'أدخلي اسم المستلمة' : 'أدخلي اسم المسلّمة');
   if (!(Number(amount) > 0)) return fail('أدخلي المبلغ');
   if (!months.length || !term || !year) return fail('اختاري شهرًا واحدًا أو أكثر، والفصل الدراسي، والعام');
   if (!confirm('سيُرسَل هذا الإشعار إلى مركز «' + center + '» ليوقّع عليه. هل تريدين المتابعة؟')) return;
   const btn = document.getElementById('anCreateBtn');
   setBtnBusy(btn, true, 'جارٍ الإنشاء...');
-  callApi('createAdminNotice', { center: center, type: type, reason: reason, senderName: sender, amount: amount, month: months.join('، '), term: term, year: year }).then(function (r) {
+  callApi('createAdminNotice', { center: center, type: type, reason: reason, senderName: sender, receiverName: type === 'تسليم' ? sender : undefined, amount: amount, month: months.join('، '), term: term, year: year }).then(function (r) {
     setBtnBusy(btn, false);
     if (!r || !r.ok) return fail((r && r.error) || 'تعذّر إنشاء الإشعار');
     ok.style.display = 'block';
@@ -3131,6 +3141,7 @@ function createAdminNotice_() {
     document.getElementById('anCenter').value = '';
     document.getElementById('anCenter').dispatchEvent(new Event('change', { bubbles: true }));   // يمسح الاسم المعبّأ تلقائيًا واقتراحاته
     document.getElementById('anType').selectedIndex = 0;
+    anTypeChanged_();
     document.getElementById('anSender').value = '';
     document.getElementById('anSender').dataset.auto = '';
     document.getElementById('anAmount').value = '';
@@ -3165,7 +3176,7 @@ function renderAwaitingNotices_(list) {
     div.innerHTML =
       '<div>' +
         '<div><strong>' + n['اسم المركز'] + '</strong> - إشعار ' + n['النوع'] + reason + '</div>' +
-        '<div class="meta">' + Number(n['المبلغ']).toFixed(2) + ' ريال · المسلّمة: ' + (n['اسم المسلّمة'] || '') + '</div>' +
+        '<div class="meta">' + Number(n['المبلغ']).toFixed(2) + ' ريال · ' + (noticeIsDelivery_(n) ? 'المستلمة: ' : 'المسلّمة: ') + noticeCenterName_(n) + '</div>' +
         (n['الشهر'] ? '<div class="meta">مبيعات ' + n['الشهر'] + ' · الفصل ' + n['الفصل الدراسي'] + ' · ' + n['العام'] + '</div>' : '') +
         seenStatusHtml_(n.seen) +
         '<div class="row-actions" style="margin-top:6px;"><a href="#" onclick="deleteAwaitingNotice_(' + n._row + '); return false;">حذف</a></div>' +
@@ -3321,8 +3332,9 @@ function openEditSigned() {
   if (!n) return;
   document.getElementById('esType').value = n['النوع'] || 'استلام';
   document.getElementById('esAmount').value = n['المبلغ'] || '';
-  document.getElementById('esSender').value = n['اسم المسلّمة'] || '';
-  document.getElementById('esReceiver').value = n['اسم المستلمة'] || '';
+  /* الأسماء حسب الدور: في إشعار التسليم المسلّمة = الإدارة والمستلمة = المركز */
+  document.getElementById('esSender').value = noticeIsDelivery_(n) ? noticeAdminName_(n) : (n['اسم المسلّمة'] || '');
+  document.getElementById('esReceiver').value = noticeIsDelivery_(n) ? noticeCenterName_(n) : (n['اسم المستلمة'] || '');
   document.getElementById('esMonths').value = n['الشهر'] || '';
   document.getElementById('esTerm').value = n['الفصل الدراسي'] || '';
   document.getElementById('esYear').value = n['العام'] || '';
@@ -3412,8 +3424,10 @@ async function saveEditSigned() {
     if (!centerSig.ok) { showErr('تعذّر جلب توقيع المركز، تأكدي من الاتصال وحاولي مرة أخرى'); btn.disabled = false; btn.textContent = 'حفظ التعديل'; return; }
     const composed = await generateNoticeImage({
       type: type, center: centerName, amount: amount,
-      sigDataUrl: centerSig.dataUrl, adminSigDataUrl: adminSig, adminLabel: 'توقيع المستلمة',
-      senderName: sender, receiverName: receiver,
+      sigDataUrl: centerSig.dataUrl, adminSigDataUrl: adminSig,
+      adminLabel: type === 'تسليم' ? 'توقيع المسلّمة' : 'توقيع المستلمة',
+      centerLabel: type === 'تسليم' ? 'توقيع المستلمة' : undefined,
+      senderName: type === 'تسليم' ? receiver : sender, receiverName: type === 'تسليم' ? sender : receiver,
       day: sendDay, date: sendDate,
       months: months, term: term, year: year, reason: reason
     });
@@ -3428,7 +3442,7 @@ async function saveEditSigned() {
     btn.disabled = false; btn.textContent = 'حفظ التعديل';
     if (!r || !r.ok) { aevAuthFailed_(r); showErr((r && r.error) || 'تعذّر حفظ التعديل، حاولي مرة أخرى'); return; }
     n['اسم المركز'] = centerName; n['تاريخ الإرسال'] = sendDate; n['يوم الإرسال'] = sendDay;
-    n['النوع'] = type; n['المبلغ'] = amount; n['اسم المسلّمة'] = sender; n['اسم المستلمة'] = receiver;
+    n['النوع'] = type; n['المبلغ'] = amount; n['اسم المسلّمة'] = sender; n['اسم المستلمة'] = receiver; n['دور المركز'] = type === 'تسليم' ? 'مستلمة' : '';
     n['الشهر'] = months.join('، '); n['الفصل الدراسي'] = term; n['العام'] = year; n['بيان مخصص'] = reason;
     if (r.signedImageUrl) n['رابط صورة الإشعار الموقع'] = r.signedImageUrl;
     if (r.adminSigUrl) n['رابط توقيع الإدارة'] = r.adminSigUrl;
@@ -3456,7 +3470,7 @@ function signAndSend() {
   const errBox = document.getElementById('adminError');
   errBox.style.display = 'none';
   const receiverName = document.getElementById('receiverName').value.trim();
-  if (!receiverName) { errBox.textContent = 'أدخلي اسم المستلمة'; errBox.style.display = 'block'; return; }
+  if (!receiverName) { errBox.textContent = noticeIsDelivery_(currentNotice) ? 'أدخلي اسم المسلّمة' : 'أدخلي اسم المستلمة'; errBox.style.display = 'block'; return; }
   const sigDataUrl = getSignatureDataUrl('adminSigPad');
 
   const btn = event.target;
@@ -3473,8 +3487,10 @@ function signAndSend() {
     if (!cs.ok) throw new Error('centerSig');
     return generateNoticeImage({
       type: notice['النوع'], center: notice['اسم المركز'], amount: notice['المبلغ'],
-      sigDataUrl: cs.dataUrl, adminSigDataUrl: sigDataUrl, adminLabel: 'توقيع المستلمة',
-      senderName: notice['اسم المسلّمة'], receiverName: receiverName,
+      sigDataUrl: cs.dataUrl, adminSigDataUrl: sigDataUrl,
+      adminLabel: noticeIsDelivery_(notice) ? 'توقيع المسلّمة' : 'توقيع المستلمة',
+      centerLabel: noticeIsDelivery_(notice) ? 'توقيع المستلمة' : undefined,
+      senderName: noticeCenterName_(notice), receiverName: receiverName,
       day: notice['يوم الإرسال'], date: notice['تاريخ الإرسال'],
       months: (notice['الشهر'] || '').split(/،\s*/).filter(Boolean), term: notice['الفصل الدراسي'], year: notice['العام'],
       reason: notice['بيان مخصص'] || ''
@@ -7736,7 +7752,7 @@ function caRenderNt_() {
   document.getElementById('caNtCount').textContent = '(' + caNt_.length + ')';
   document.getElementById('caNtBody').innerHTML = caNt_.length ? caNt_.map(function (n, i) {
     const rsn = n['بيان مخصص'] ? ' (' + caEsc_(String(n['بيان مخصص']).replace(/^قيمة\s*/, '')) + ')' : '';
-    return '<tr><td>' + caEsc_(n['النوع']) + rsn + '</td><td>' + (Number(n['المبلغ']) || 0).toFixed(2) + '</td><td>' + caEsc_(n['اسم المسلّمة']) + '</td><td>' + caEsc_(toHijriStr(n['تاريخ الإرسال'])) + '</td><td>' + caEsc_(n['الحالة']) + '</td><td>' + caActs_('nt', i) + '</td></tr>';
+    return '<tr><td>' + caEsc_(n['النوع']) + rsn + '</td><td>' + (Number(n['المبلغ']) || 0).toFixed(2) + '</td><td>' + caEsc_(noticeIsDelivery_(n) ? ('المستلمة: ' + noticeCenterName_(n)) : n['اسم المسلّمة']) + '</td><td>' + caEsc_(toHijriStr(n['تاريخ الإرسال'])) + '</td><td>' + caEsc_(n['الحالة']) + '</td><td>' + caActs_('nt', i) + '</td></tr>';
   }).join('') : caEmpty_(6, 'لا توجد إشعارات');
 }
 function caRenderInv_() {
@@ -7865,12 +7881,12 @@ function caEdit_(kind, i) {
     const v = caNt_[i];
     caModal_('تعديل إشعار ' + (v['النوع'] || ''), [
       { id: 'amt', label: 'المبلغ (ريال)', type: 'number', value: Number(v['المبلغ']) || 0 },
-      { id: 'snd', label: 'اسم المسلّمة', value: v['اسم المسلّمة'] || '' }
+      noticeIsRecvFlag_(v) ? { id: 'snd', label: 'اسم المستلمة (المركز)', value: v['اسم المستلمة'] || '' } : { id: 'snd', label: 'اسم المسلّمة', value: v['اسم المسلّمة'] || '' }
     ], function (f) {
       if (!(Number(f.amt) > 0)) return Promise.resolve({ ok: false, error: 'أدخلي مبلغًا صحيحًا' });
       const pwN = aevPw_(true);
       if (!pwN) return Promise.resolve({ ok: false, error: 'كلمة مرور الإدارة مطلوبة' });
-      return callApi('updateNotice', { row: v._row, amount: f.amt, senderName: f.snd, adminPw: pwN }).then(function (r) { aevAuthFailed_(r); return r; });
+      return callApi('updateNotice', noticeIsRecvFlag_(v) ? { row: v._row, amount: f.amt, receiverName: f.snd, adminPw: pwN } : { row: v._row, amount: f.amt, senderName: f.snd, adminPw: pwN }).then(function (r) { aevAuthFailed_(r); return r; });
     });
   }
 }

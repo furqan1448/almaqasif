@@ -1777,7 +1777,8 @@ async function generateNoticeImage(opts) {
   ctx.textAlign = 'center';
   ctx.font = 'bold 18px Tajawal, sans-serif';
   ctx.fillStyle = '#8C1A2C';
-  ctx.fillText('توقيع المسلّمة' + (opts.senderName ? (': ' + opts.senderName) : ''), W * 0.28, 508);
+  // opts.centerLabel: عنوان خانة توقيع المركز (الافتراضي «توقيع المسلّمة»؛ في إشعار التسليم «توقيع المستلمة»)
+  ctx.fillText((opts.centerLabel || 'توقيع المسلّمة') + (opts.senderName ? (': ' + opts.senderName) : ''), W * 0.28, 508);
   ctx.fillText((opts.adminLabel || 'توقيع المستلمة') + (opts.receiverName ? (': ' + opts.receiverName) : ''), W * 0.72, 508);
 
   // صندوق التوقيع 300×110 (أكبر من قبل)، والصورة تنرسم داخله بنسبتها الأصلية بدون تمطيط
@@ -3114,6 +3115,24 @@ const NOTICE_AWAIT_CENTER_ = 'بانتظار توقيع المركز';
 let signingNoticeId_ = '';
 let formNoticesCache_ = [];
 
+/* إشعار التسليم (مكافأة / رسوم حفل): المركز هي «المستلمة» والإدارة هي «المسلّمة» — عكس إشعار الاستلام */
+function noticeIsDelivery_(n) { return String((n && n['النوع']) || '').trim() === 'تسليم'; }
+function noticeIsRecvFlag_(n) { return String((n && n['دور المركز']) || '').trim() === 'مستلمة'; }
+/* اسم موقّعة المركز (يدعم الإشعارات القديمة التي كان اسمها في «اسم المسلّمة») */
+function noticeCenterName_(n) {
+  if (!noticeIsDelivery_(n)) return (n && n['اسم المسلّمة']) || '';
+  return noticeIsRecvFlag_(n) ? (n['اسم المستلمة'] || '') : (n['اسم المسلّمة'] || '');
+}
+/* اسم الإدارة في إشعار التسليم (المسلّمة) — القديم كان في «اسم المستلمة» */
+function noticeAdminName_(n) {
+  if (!noticeIsDelivery_(n)) return (n && n['اسم المستلمة']) || '';
+  return noticeIsRecvFlag_(n) ? (n['اسم المسلّمة'] || '') : (n['اسم المستلمة'] || '');
+}
+function applyNoticeNameLabel_(isDelivery) {
+  const lb = document.getElementById('senderNameLabel');
+  if (lb) lb.textContent = isDelivery ? 'اسم المستلمة' : 'اسم المسلّمة';
+}
+
 function noticeLabel_(type, reason) {
   if (type === 'استلام') return 'إشعار استلام';
   if (reason) return 'إشعار تسليم ' + String(reason).replace(/^قيمة\s*/, '');
@@ -3139,7 +3158,8 @@ function startSignById_(id) {
 function startSignAdminNotice_(n) {
   signingNoticeId_ = n['معرف'];
   const setVal = function (id, v) { const el = document.getElementById(id); if (el) el.value = v; };
-  setVal('senderName', n['اسم المسلّمة'] || '');
+  setVal('senderName', noticeCenterName_(n));
+  applyNoticeNameLabel_(noticeIsDelivery_(n));
   setVal('noticeAmount', n['المبلغ']);
   if (typeof rewardAmountManual_ !== 'undefined') rewardAmountManual_ = true;
   const ensureOpt = function (id, v) {

@@ -566,7 +566,7 @@ input.no-spin { -moz-appearance: textfield; appearance: textfield; }
       <div class="card">
         <h3 style="margin-top:0;color:var(--maroon);" id="noticeFormTitle">إشعار</h3>
 
-        <label>اسم المسلّمة</label>
+        <label id="senderNameLabel">اسم المسلّمة</label>
         <input type="text" id="senderName" placeholder="اكتبي اسمك">
 
         <!-- إشعار تسليم المكافأة: المبلغ المفترض تسليمه لمتعاونة المقصف = ١٠٪ من «المطلوب تسليمه» في بيان الفواتير (يُحسب تلقائياً) -->
@@ -714,7 +714,7 @@ input.no-spin { -moz-appearance: textfield; appearance: textfield; }
 
 <script>window.PDF_LIBS_ENABLED = true; /* مكتبات الـPDF تتحمّل بالخلفية - انظر config.js */</script>
 <script src="logo-config.js"></script>
-<script src="config.js?v=5"></script>
+<script src="config.js?v=6"></script>
 <script src="shell.js?v=11" defer></script>
 <script src="price-menu.js"></script>
 <script src="autosave.js?v=2"></script>
@@ -1634,6 +1634,7 @@ function openNoticeForm(type, reason) {
   currentNoticeType = type;
   currentNoticeReason = reason || '';
   document.getElementById('noticeFormTitle').textContent = 'إشعار ' + type;
+  applyNoticeNameLabel_(type === 'تسليم');   // إشعار التسليم: المركز هي المستلمة والإدارة هي المسلّمة
   document.getElementById('senderName').value = '';
   document.getElementById('noticeAmount').value = '';
   renderMonthChips('noticeMonthChips');
@@ -1690,7 +1691,7 @@ function previewNotice() {
   const year = document.getElementById('noticeYear').value;
   const errBox = document.getElementById('noticeError');
   errBox.style.display = 'none';
-  if (!senderName) { errBox.textContent = 'أدخلي اسم المسلّمة'; errBox.style.display = 'block'; return; }
+  if (!senderName) { errBox.textContent = 'أدخلي اسم ' + (currentNoticeType === 'تسليم' ? 'المستلمة' : 'المسلّمة'); errBox.style.display = 'block'; return; }
   if (!amount) { errBox.textContent = 'أدخلي المبلغ'; errBox.style.display = 'block'; return; }
   if (!months.length || !term || !year) { errBox.textContent = 'اختاري شهر واحد أو أكثر، والفصل الدراسي، والعام'; errBox.style.display = 'block'; return; }
 
@@ -1701,7 +1702,9 @@ function previewNotice() {
   generateNoticeImage({
     type: currentNoticeType, center: currentCenter, amount: amount, sigDataUrl: sigDataUrl,
     senderName: senderName, day: dayNameFor(today), date: today,
-    months: months, term: term, year: year, reason: currentNoticeReason
+    months: months, term: term, year: year, reason: currentNoticeReason,
+    centerLabel: currentNoticeType === 'تسليم' ? 'توقيع المستلمة' : undefined,
+    adminLabel: currentNoticeType === 'تسليم' ? 'توقيع المسلّمة' : undefined
   }).then(function (dataUrl) {
     currentNoticeDataUrl = dataUrl;
     document.getElementById('noticePreviewImg').src = currentNoticeDataUrl;
@@ -1726,6 +1729,7 @@ function sendNotice() {
     type: currentNoticeType,
     center: currentCenter,
     senderName: senderName,
+    receiverName: currentNoticeType === 'تسليم' ? senderName : undefined,   // إشعار التسليم: اسم المستلمة (المركز)
     amount: amount,
     month: months.join('، '),
     term: term,
@@ -1845,8 +1849,9 @@ function nrEsc_(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, funct
 function noticeActionsHtml_(n, ro) {
   if (ro) return '';
   if (n['الحالة'] !== 'تم الاطلاع') {
-    const senderEsc = String(n['اسم المسلّمة'] || '').replace(/'/g, "\\'");
-    return '<a href="#" onclick="editNotice(' + n._row + ', ' + Number(n['المبلغ']) + ', \'' + senderEsc + '\'); return false;">تعديل</a>' +
+    const isRecv = noticeIsRecvFlag_(n);
+    const senderEsc = String((isRecv ? n['اسم المستلمة'] : n['اسم المسلّمة']) || '').replace(/'/g, "\\'");
+    return '<a href="#" onclick="editNotice(' + n._row + ', ' + Number(n['المبلغ']) + ', \'' + senderEsc + '\', ' + isRecv + '); return false;">تعديل</a>' +
            '<a href="#" onclick="deleteNoticeRow(' + n._row + '); return false;">حذف</a>';
   }
   const pendingKind = String(n['نوع الطلب'] || '').trim();
@@ -1897,14 +1902,14 @@ function requestNoticeChange_(id, kind) {
   };
 }
 
-function editNotice(row, currentAmount, currentSender) {
+function editNotice(row, currentAmount, currentSender, isRecv) {
   const newAmountStr = prompt('تعديل المبلغ (ريال):', currentAmount);
   if (newAmountStr === null) return;
   const newAmount = parseFloat(newAmountStr);
   if (isNaN(newAmount)) { alert('قيمة غير صحيحة'); return; }
-  const newSender = prompt('تعديل اسم المسلّمة:', currentSender || '');
+  const newSender = prompt(isRecv ? 'تعديل اسم المستلمة:' : 'تعديل اسم المسلّمة:', currentSender || '');
   if (newSender === null) return;
-  callApi('updateNotice', { row: row, amount: newAmount, senderName: newSender }).then(function (r) {
+  callApi('updateNotice', isRecv ? { row: row, amount: newAmount, receiverName: newSender } : { row: row, amount: newAmount, senderName: newSender }).then(function (r) {
     if (r.ok) refreshNoticeViews_(); else { alert(r.error || 'تعذّر التعديل'); refreshNoticeViews_(); }
   });
 }

@@ -48,7 +48,7 @@ function setup() {
       'رابط توقيع المركز', 'رابط صورة الإشعار', 'الحالة',
       'رابط توقيع الإدارة', 'رابط صورة الإشعار الموقع',
       'يوم اطلاع الإدارة', 'تاريخ اطلاع الإدارة', 'وقت اطلاع الإدارة',
-      'اسم المستلمة', 'بيانات توقيع المركز', 'فصل الأرشفة', 'سجّل بواسطة',
+      'اسم المستلمة', 'بيانات توقيع المركز', 'فصل الأرشفة', 'سجّل بواسطة', 'دور المركز',
       'نوع الطلب', 'سبب الطلب', 'تفاصيل الطلب', 'تاريخ الطلب'],
     'المرفقات': ['معرف', 'العنوان', 'النوع', 'الرابط', 'اسم الملف', 'من', 'المالك', 'اليوم', 'التاريخ', 'الوقت'],
     'مرفقات الإشراف': ['معرف', 'العنوان', 'النوع', 'الرابط', 'اسم الملف', 'من', 'اليوم', 'التاريخ', 'الوقت'],
@@ -540,7 +540,7 @@ function actionAlertItems_(center, role) {
     out.push({
       key: 'إشعار:' + r['معرف'], kind: 'notice', center: dlvNorm_(r['اسم المركز']),
       title: 'إشعار ' + (r['النوع'] || '') + reason + ' بانتظار توقيعكِ',
-      text: 'المبلغ: ' + Number(r['المبلغ'] || 0).toFixed(2) + ' ريال' + (r['اسم المسلّمة'] ? ' — المسلِّمة: ' + r['اسم المسلّمة'] : ''),
+      text: 'المبلغ: ' + Number(r['المبلغ'] || 0).toFixed(2) + ' ريال' + (String(r['دور المركز'] || '').trim() === 'مستلمة' ? (r['اسم المستلمة'] ? ' — المستلمة: ' + r['اسم المستلمة'] : '') : (r['اسم المسلّمة'] ? ' — المسلِّمة: ' + r['اسم المسلّمة'] : '')),
       date: r['تاريخ الإرسال'] || ''
     });
   });
@@ -3332,10 +3332,15 @@ function submitNotice_(p) {
     noticeFileName_('إشعار', p.type, p.center, now.date, id),
     ['الإشعارات', p.center]);
 
+  // إشعار التسليم (مكافأة / رسوم حفل): المركز هي «المستلمة» والإدارة هي «المسلّمة» (عكس إشعار الاستلام)
+  const isDlv_ = String(p.type || '').trim() === 'تسليم';
+  const centerPerson_ = isDlv_ ? (p.receiverName || p.senderName || '') : (p.senderName || '');
+  if (isDlv_) ensureNoticeCol_(sh, 'دور المركز');
   appendRowByHeaders_(sh, {
     'معرف': id, 'النوع': p.type, 'اسم المركز': p.center,
     'يوم الإرسال': now.day, 'تاريخ الإرسال': now.date, 'وقت الإرسال': now.time,
-    'اسم المسلّمة': p.senderName || '', 'المبلغ': p.amount,
+    'اسم المسلّمة': isDlv_ ? '' : centerPerson_, 'اسم المستلمة': isDlv_ ? centerPerson_ : '',
+    'دور المركز': isDlv_ ? 'مستلمة' : '', 'المبلغ': p.amount,
     'الشهر': p.month || '', 'الفصل الدراسي': p.term || '', 'العام': p.year || '',
     'بيان مخصص': p.reason || '',
     'رابط صورة الإشعار': noticeImageUrl, 'الحالة': 'بانتظار الاطلاع',
@@ -3343,8 +3348,8 @@ function submitNotice_(p) {
   });
   invalidateCache_('الإشعارات');
 
-  notifyAdminNewNotice_(p.type, p.center, p.amount, now, noticeImageUrl, p.senderName);
-  pushNotify_(['admin'], 'إشعار ' + p.type + ' جديد', centerDisplay_(p.center) + ' — ' + p.amount + ' ريال' + (p.senderName ? ' — ' + p.senderName : ''), 'notice');
+  notifyAdminNewNotice_(p.type, p.center, p.amount, now, noticeImageUrl, centerPerson_);
+  pushNotify_(['admin'], 'إشعار ' + p.type + ' جديد', centerDisplay_(p.center) + ' — ' + p.amount + ' ريال' + (centerPerson_ ? ' — ' + centerPerson_ : ''), 'notice');
 
   return { ok: true, id: id };
 }
@@ -3402,17 +3407,21 @@ function createAdminNotice_(p) {
   const amount = Number(p.amount);
   if (!center) return { ok: false, error: 'اختاري المركز' };
   if (type !== 'استلام' && type !== 'تسليم') return { ok: false, error: 'نوع الإشعار غير صحيح' };
-  if (!p.senderName || !String(p.senderName).trim()) return { ok: false, error: 'اسم المسلّمة مطلوب' };
+  // إشعار التسليم: الاسم المكتوب هو اسم «المستلمة» من المركز، والإدارة هي المسلّمة
+  const isDlv = type === 'تسليم';
+  const personName = String(isDlv ? (p.receiverName || p.senderName || '') : (p.senderName || '')).trim();
+  if (!personName) return { ok: false, error: isDlv ? 'اسم المستلمة مطلوب' : 'اسم المسلّمة مطلوب' };
   if (!(amount > 0)) return { ok: false, error: 'المبلغ مطلوب' };
   if (!p.month || !p.term || !p.year) return { ok: false, error: 'الشهر والفصل الدراسي والعام مطلوبة' };
   const sh = sheet_('الإشعارات');
   ensureNoticeCol_(sh, 'سجّل بواسطة');
+  if (isDlv) ensureNoticeCol_(sh, 'دور المركز');
   const id = Utilities.getUuid();
   const now = nowParts_();
   appendRowByHeaders_(sh, {
     'معرف': id, 'النوع': type, 'اسم المركز': center,
     'يوم الإرسال': now.day, 'تاريخ الإرسال': now.date, 'وقت الإرسال': now.time,
-    'اسم المسلّمة': String(p.senderName).trim(), 'المبلغ': amount,
+    'اسم المسلّمة': isDlv ? '' : personName, 'اسم المستلمة': isDlv ? personName : '', 'دور المركز': isDlv ? 'مستلمة' : '', 'المبلغ': amount,
     'الشهر': p.month, 'الفصل الدراسي': p.term, 'العام': p.year,
     'بيان مخصص': p.reason || '',
     'الحالة': NOTICE_AWAIT_CENTER_, 'سجّل بواسطة': 'الإدارة'
@@ -3434,6 +3443,19 @@ function centerSignNotice_(p) {
   const now = nowParts_();
   const imageUrl = saveImage_(p.noticeImage, noticeFileName_('إشعار', target['النوع'], target['اسم المركز'], now.date, p.id), ['الإشعارات', target['اسم المركز']]);
   const row = target._row;
+  // إشعار تسليم: المركز هي المستلمة. لو كان منشأً بالصيغة القديمة (الاسم في «اسم المسلّمة») ننقله لـ«اسم المستلمة»
+  const isDlvT_ = String(target['النوع']).trim() === 'تسليم';
+  let centerPerson_ = target['اسم المسلّمة'];
+  if (isDlvT_) {
+    if (String(target['دور المركز'] || '').trim() === 'مستلمة') {
+      centerPerson_ = target['اسم المستلمة'];
+    } else {
+      ensureNoticeCol_(sh, 'دور المركز');
+      setNoticeCell_(sh, row, 'اسم المستلمة', target['اسم المسلّمة'] || '');
+      setNoticeCell_(sh, row, 'اسم المسلّمة', '');
+      setNoticeCell_(sh, row, 'دور المركز', 'مستلمة');
+    }
+  }
   setNoticeCell_(sh, row, 'رابط صورة الإشعار', imageUrl);
   setNoticeCell_(sh, row, 'بيانات توقيع المركز', p.signature);
   setNoticeCell_(sh, row, 'يوم الإرسال', now.day);
@@ -3441,7 +3463,7 @@ function centerSignNotice_(p) {
   setNoticeCell_(sh, row, 'وقت الإرسال', now.time);
   setNoticeCell_(sh, row, 'الحالة', 'بانتظار الاطلاع');
   invalidateCache_('الإشعارات');
-  notifyAdminNewNotice_(target['النوع'], target['اسم المركز'], target['المبلغ'], now, imageUrl, target['اسم المسلّمة']);
+  notifyAdminNewNotice_(target['النوع'], target['اسم المركز'], target['المبلغ'], now, imageUrl, centerPerson_);
   pushNotify_(['admin'], 'تم توقيع إشعار ' + target['النوع'], centerDisplay_(target['اسم المركز']) + ' — ' + target['المبلغ'] + ' ريال', 'notice');
   return { ok: true };
 }
@@ -3546,6 +3568,7 @@ function updateNotice_(p) {
   }
   if (p.amount !== undefined && p.amount !== '') sh.getRange(row, colIndex_(sh, 'المبلغ')).setValue(Number(p.amount));
   if (p.senderName !== undefined) sh.getRange(row, colIndex_(sh, 'اسم المسلّمة')).setValue(p.senderName);
+  if (p.receiverName !== undefined) setNoticeCell_(sh, row, 'اسم المستلمة', p.receiverName);   // إشعار تسليم: اسم المستلمة (المركز)
   if (st === 'تم الاطلاع') clearNoticeRequest_(sh, row);   // الإدارة نفّذت التعديل → يُغلق الطلب
   invalidateCache_('الإشعارات');
   return { ok: true };
@@ -3673,7 +3696,18 @@ function adminSignNotice_(p) {
   sh.getRange(row, colIndex_(sh, 'يوم اطلاع الإدارة')).setValue(now.day);
   sh.getRange(row, colIndex_(sh, 'تاريخ اطلاع الإدارة')).setValue(now.date);
   sh.getRange(row, colIndex_(sh, 'وقت اطلاع الإدارة')).setValue(now.time);
-  sh.getRange(row, colIndex_(sh, 'اسم المستلمة')).setValue(p.receiverName || '');
+  if (String(target['النوع']).trim() === 'تسليم') {
+    // إشعار تسليم: الإدارة هي «المسلّمة» (الاسم المكتوب عند الاطلاع)، والمركز هي «المستلمة»
+    ensureNoticeCol_(sh, 'دور المركز');
+    if (String(target['دور المركز'] || '').trim() !== 'مستلمة') {
+      // إشعار قديم: اسم موقّعة المركز كان في «اسم المسلّمة» → ننقله لـ«اسم المستلمة»
+      setNoticeCell_(sh, row, 'اسم المستلمة', target['اسم المسلّمة'] || '');
+      setNoticeCell_(sh, row, 'دور المركز', 'مستلمة');
+    }
+    setNoticeCell_(sh, row, 'اسم المسلّمة', p.receiverName || '');
+  } else {
+    sh.getRange(row, colIndex_(sh, 'اسم المستلمة')).setValue(p.receiverName || '');
+  }
   sh.getRange(row, colIndex_(sh, 'الحالة')).setValue('تم الاطلاع');
   invalidateCache_('الإشعارات');
 
@@ -3722,6 +3756,11 @@ function updateSignedNotice_(p) {
     : '';
 
   if (p.type) setNoticeCell_(sh, row, 'النوع', p.type);
+  if (p.type) {
+    // الأسماء تصل حسب الدور (المسلّمة / المستلمة). إشعار التسليم يُعلَّم «المركز = مستلمة»
+    if (String(p.type).trim() === 'تسليم') { ensureNoticeCol_(sh, 'دور المركز'); setNoticeCell_(sh, row, 'دور المركز', 'مستلمة'); }
+    else setNoticeCell_(sh, row, 'دور المركز', '');
+  }
   if (newCenter) setNoticeCell_(sh, row, 'اسم المركز', newCenter);
   if (p.date) {
     setNoticeCell_(sh, row, 'تاريخ الإرسال', String(p.date).trim());
