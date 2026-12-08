@@ -3433,8 +3433,8 @@ async function saveEditSigned() {
     const composed = await generateNoticeImage({
       type: type, center: centerName, amount: amount,
       sigDataUrl: centerSig.dataUrl, adminSigDataUrl: adminSig,
-      adminLabel: type === 'تسليم' ? 'توقيع المسلّمة' : 'توقيع المستلمة',
-      centerLabel: type === 'تسليم' ? 'توقيع المستلمة' : undefined,
+      adminLabel: type === 'تسليم' ? 'المسلّمة' : 'المستلمة',
+      centerLabel: type === 'تسليم' ? 'المستلمة' : undefined,
       senderName: type === 'تسليم' ? receiver : sender, receiverName: type === 'تسليم' ? sender : receiver,
       day: sendDay, date: sendDate,
       months: months, term: term, year: year, reason: reason
@@ -3496,8 +3496,8 @@ function signAndSend() {
     return generateNoticeImage({
       type: notice['النوع'], center: notice['اسم المركز'], amount: notice['المبلغ'],
       sigDataUrl: cs.dataUrl, adminSigDataUrl: sigDataUrl,
-      adminLabel: noticeIsDelivery_(notice) ? 'توقيع المسلّمة' : 'توقيع المستلمة',
-      centerLabel: noticeIsDelivery_(notice) ? 'توقيع المستلمة' : undefined,
+      adminLabel: noticeIsDelivery_(notice) ? 'المسلّمة' : 'المستلمة',
+      centerLabel: noticeIsDelivery_(notice) ? 'المستلمة' : undefined,
       senderName: noticeCenterName_(notice), receiverName: receiverName,
       day: notice['يوم الإرسال'], date: notice['تاريخ الإرسال'],
       months: (notice['الشهر'] || '').split(/،\s*/).filter(Boolean), term: notice['الفصل الدراسي'], year: notice['العام'],

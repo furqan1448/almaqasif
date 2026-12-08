@@ -1774,12 +1774,11 @@ async function generateNoticeImage(opts) {
         ' للفصل الدراسي ' + (opts.term || '.......') + ' لعام ' + (opts.year || '.......'));
   drawDottedField_(ctx, rx, 418, W - 160, 'وذلك:', reasonLine, { valueFont: '16.5px Tajawal, sans-serif' });
 
-  ctx.textAlign = 'center';
-  ctx.font = 'bold 18px Tajawal, sans-serif';
   ctx.fillStyle = '#8C1A2C';
-  // opts.centerLabel: عنوان خانة توقيع المركز (الافتراضي «توقيع المسلّمة»؛ في إشعار التسليم «توقيع المستلمة»)
-  ctx.fillText((opts.centerLabel || 'توقيع المسلّمة') + (opts.senderName ? (': ' + opts.senderName) : ''), W * 0.28, 508);
-  ctx.fillText((opts.adminLabel || 'توقيع المستلمة') + (opts.receiverName ? (': ' + opts.receiverName) : ''), W * 0.72, 508);
+  // opts.centerLabel: عنوان خانة المركز (الافتراضي «المسلّمة»؛ في إشعار التسليم «المستلمة») - بدون كلمة «توقيع»
+  // الأسماء الطويلة: يصغر الخط تلقائياً، ولو بعده ما اتسع يلتف على سطرين بدل ما يتداخل مع الخانة الثانية
+  drawSigCaption_(ctx, (opts.centerLabel || 'المسلّمة') + (opts.senderName ? (': ' + opts.senderName) : ''), W * 0.28, 508, 380);
+  drawSigCaption_(ctx, (opts.adminLabel || 'المستلمة') + (opts.receiverName ? (': ' + opts.receiverName) : ''), W * 0.72, 508, 380);
 
   // صندوق التوقيع 300×110 (أكبر من قبل)، والصورة تنرسم داخله بنسبتها الأصلية بدون تمطيط
   ctx.imageSmoothingEnabled = true;
@@ -1798,6 +1797,43 @@ async function generateNoticeImage(opts) {
   ctx.fillText('تم إنشاء هذا الإشعار آلياً عبر نظام وحدة المقاصف', W / 2, H - 16);
 
   return canvas.toDataURL('image/png');
+}
+
+/* يرسم عنوان خانة التوقيع (مثل «المسلّمة: الاسم») متوسّطًا داخل عرض محدد بدون تداخل:
+   1) يصغّر الخط من ١٨ إلى ١٤ حتى يتّسع بسطر واحد
+   2) لو ما اتسع يلتف على سطرين (آخر سطر على الخط الأساسي والأول فوقه) مع تصغير إضافي إذا لزم */
+function drawSigCaption_(ctx, text, cx, baseY, maxW) {
+  ctx.save();
+  ctx.textAlign = 'center';
+  const fam = ' Tajawal, sans-serif';
+  let size = 18;
+  ctx.font = 'bold ' + size + 'px' + fam;
+  while (ctx.measureText(text).width > maxW && size > 14) {
+    size -= 1;
+    ctx.font = 'bold ' + size + 'px' + fam;
+  }
+  if (ctx.measureText(text).width <= maxW) {
+    ctx.fillText(text, cx, baseY);
+    ctx.restore();
+    return;
+  }
+  size = 16;
+  let lines;
+  for (;;) {
+    ctx.font = 'bold ' + size + 'px' + fam;
+    lines = [];
+    let line = '';
+    text.split(' ').forEach(function (w) {
+      const t = line ? (line + ' ' + w) : w;
+      if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else { line = t; }
+    });
+    if (line) lines.push(line);
+    if (lines.length <= 2 || size <= 11) break;
+    size -= 1;
+  }
+  const lh = size + 4;
+  lines.forEach(function (l, i) { ctx.fillText(l, cx, baseY - (lines.length - 1 - i) * lh); });
+  ctx.restore();
 }
 
 /* تفاف نص طويل على أكثر من سطر داخل الكانفاس (لدعم جملة "قيمة مبيعات المقصف...") */

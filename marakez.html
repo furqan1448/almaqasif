@@ -1703,8 +1703,8 @@ function previewNotice() {
     type: currentNoticeType, center: currentCenter, amount: amount, sigDataUrl: sigDataUrl,
     senderName: senderName, day: dayNameFor(today), date: today,
     months: months, term: term, year: year, reason: currentNoticeReason,
-    centerLabel: currentNoticeType === 'تسليم' ? 'توقيع المستلمة' : undefined,
-    adminLabel: currentNoticeType === 'تسليم' ? 'توقيع المسلّمة' : undefined,
+    centerLabel: currentNoticeType === 'تسليم' ? 'المستلمة' : undefined,
+    adminLabel: currentNoticeType === 'تسليم' ? 'المسلّمة' : undefined,
     receiverName: (currentNoticeType === 'تسليم' && signingNoticeId_ && signingAdminName_) ? signingAdminName_ : undefined
   }).then(function (dataUrl) {
     currentNoticeDataUrl = dataUrl;
