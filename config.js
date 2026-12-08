@@ -1,5 +1,5 @@
 // ⚠️ حطي هنا رابط الـ Web app اللي طلعلك من Google Apps Script بعد الـ Deploy
-const API_URL = "https://script.google.com/macros/s/AKfycbze3EjcD6lVX5tY2NEkdPkMqjWU0ta8OytTFL5Wc0iDhgNFxklcAyjhsasWUCZ1qK_R/exec";
+const API_URL = "https://script.google.com/macros/s/AKfycbxJ8P6CJSbNDs7sYBAzWEXzKnNULdHPZqpqVfN1KBtLIsQBX6uzL_1yKK4weCnx_kn7/exec";
 
 // 📘 رابط دليل معايير تقييم مسؤولة المقصف (رابط Google Drive). الصقيه بين علامتي التنصيص.
 // يظهر زر «دليل معايير التقييم» داخل أيقونة «تقييم مسؤولة المقصف» بصفحة المراكز. لو تركتيه فاضي ما يظهر الزر.
@@ -3113,6 +3113,7 @@ function printMasoulaEvalsList(list) {
    وتوقّع فقط، ثم يُرسَل إلى الإدارة كأي إشعار عادي. */
 const NOTICE_AWAIT_CENTER_ = 'بانتظار توقيع المركز';
 let signingNoticeId_ = '';
+let signingAdminName_ = '';   // إشعار تسليم أنشأته الإدارة: اسم المسلّمة (الإدارة) لعرضه في صورة المركز
 let formNoticesCache_ = [];
 
 /* إشعار التسليم (مكافأة / رسوم حفل): المركز هي «المستلمة» والإدارة هي «المسلّمة» — عكس إشعار الاستلام */
@@ -3157,6 +3158,7 @@ function startSignById_(id) {
 
 function startSignAdminNotice_(n) {
   signingNoticeId_ = n['معرف'];
+  signingAdminName_ = noticeIsDelivery_(n) ? noticeAdminName_(n) : '';
   const setVal = function (id, v) { const el = document.getElementById(id); if (el) el.value = v; };
   setVal('senderName', noticeCenterName_(n));
   applyNoticeNameLabel_(noticeIsDelivery_(n));
@@ -3204,6 +3206,7 @@ function startSignAdminNotice_(n) {
 function endSignMode_(clearFields) {
   const was = !!signingNoticeId_;
   signingNoticeId_ = '';
+  signingAdminName_ = '';
   ['senderName', 'noticeAmount', 'noticeTerm', 'noticeYear'].forEach(function (id) {
     const el = document.getElementById(id); if (el) el.disabled = false;
   });

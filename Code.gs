@@ -3411,6 +3411,8 @@ function createAdminNotice_(p) {
   const isDlv = type === 'تسليم';
   const personName = String(isDlv ? (p.receiverName || p.senderName || '') : (p.senderName || '')).trim();
   if (!personName) return { ok: false, error: isDlv ? 'اسم المستلمة مطلوب' : 'اسم المسلّمة مطلوب' };
+  const adminPerson = String(p.adminName || '').trim();
+  if (isDlv && !adminPerson) return { ok: false, error: 'اسم المسلّمة (الإدارة) مطلوب' };
   if (!(amount > 0)) return { ok: false, error: 'المبلغ مطلوب' };
   if (!p.month || !p.term || !p.year) return { ok: false, error: 'الشهر والفصل الدراسي والعام مطلوبة' };
   const sh = sheet_('الإشعارات');
@@ -3421,7 +3423,7 @@ function createAdminNotice_(p) {
   appendRowByHeaders_(sh, {
     'معرف': id, 'النوع': type, 'اسم المركز': center,
     'يوم الإرسال': now.day, 'تاريخ الإرسال': now.date, 'وقت الإرسال': now.time,
-    'اسم المسلّمة': isDlv ? '' : personName, 'اسم المستلمة': isDlv ? personName : '', 'دور المركز': isDlv ? 'مستلمة' : '', 'المبلغ': amount,
+    'اسم المسلّمة': isDlv ? adminPerson : personName, 'اسم المستلمة': isDlv ? personName : '', 'دور المركز': isDlv ? 'مستلمة' : '', 'المبلغ': amount,
     'الشهر': p.month, 'الفصل الدراسي': p.term, 'العام': p.year,
     'بيان مخصص': p.reason || '',
     'الحالة': NOTICE_AWAIT_CENTER_, 'سجّل بواسطة': 'الإدارة'

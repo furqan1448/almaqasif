@@ -288,7 +288,11 @@ tr.am-done td { background:#eaf6ee; }
             </select>
             <label id="anSenderLabel">اسم المسلّمة</label>
             <input type="text" id="anSender" placeholder="اسم المسلّمة">
-            <div id="anRoleHint" style="display:none;margin:4px 0 0;font-size:0.82rem;color:#8a7d76;">في إشعار التسليم: المركز هي «المستلمة» (تكتبين اسمها هنا وتوقّع عليه)، والإدارة هي «المسلّمة».</div>
+            <div id="anRoleHint" style="display:none;margin:4px 0 0;font-size:0.82rem;color:#8a7d76;">في إشعار التسليم: المركز هي «المستلمة» (اسمها هنا وتوقّع عليه)، والإدارة هي «المسلّمة» (اسمك في الخانة التالية).</div>
+            <div id="anAdminWrap" style="display:none;">
+              <label>اسم المسلّمة (الإدارة)</label>
+              <input type="text" id="anAdminName" placeholder="اسمك كمسلّمة">
+            </div>
             <label>المبلغ (ريال)</label>
             <input type="number" id="anAmount" placeholder="0.00" step="0.01">
             <label>أشهر مبيعات المقصف (يمكن اختيار أكثر من شهر)</label>
@@ -3038,7 +3042,7 @@ function openDetail(notice) {
   currentNotice = notice;
   if (notice['الحالة'] === 'بانتظار الاطلاع') getCenterSig_(notice); // نجلب توقيع المركز بالخلفية عشان يكون جاهز وقت التوقيع
   document.getElementById('detailNoticeImg').src = notice['رابط صورة الإشعار الموقع'] || notice['رابط صورة الإشعار'];
-  document.getElementById('receiverName').value = '';
+  document.getElementById('receiverName').value = noticeIsDelivery_(notice) ? noticeAdminName_(notice) : '';   // أنشأته الإدارة نيابةً عن المركز: اسم المسلّمة مكتوب مسبقًا
   document.getElementById('receiverNameLabel').textContent = noticeIsDelivery_(notice) ? 'اسم المسلّمة' : 'اسم المستلمة';   // إشعار التسليم: الإدارة هي المسلّمة
   const isPending = notice['الحالة'] === 'بانتظار الاطلاع';
   document.getElementById('signCard').classList.toggle('hidden', !isPending);
@@ -3111,6 +3115,7 @@ function anTypeChanged_() {
   document.getElementById('anSenderLabel').textContent = isDlv ? 'اسم المستلمة' : 'اسم المسلّمة';
   document.getElementById('anSender').placeholder = isDlv ? 'اسم المستلمة' : 'اسم المسلّمة';
   const h = document.getElementById('anRoleHint'); if (h) h.style.display = isDlv ? 'block' : 'none';
+  const w = document.getElementById('anAdminWrap'); if (w) w.style.display = isDlv ? 'block' : 'none';
 }
 
 function createAdminNotice_() {
@@ -3127,13 +3132,15 @@ function createAdminNotice_() {
   const year = document.getElementById('anYear').value;
   const fail = function (t) { err.textContent = t; err.style.display = 'block'; };
   if (!center) return fail('اختاري المركز');
+  const adminName = (document.getElementById('anAdminName').value || '').trim();
   if (!sender) return fail(type === 'تسليم' ? 'أدخلي اسم المستلمة' : 'أدخلي اسم المسلّمة');
+  if (type === 'تسليم' && !adminName) return fail('أدخلي اسم المسلّمة (الإدارة)');
   if (!(Number(amount) > 0)) return fail('أدخلي المبلغ');
   if (!months.length || !term || !year) return fail('اختاري شهرًا واحدًا أو أكثر، والفصل الدراسي، والعام');
   if (!confirm('سيُرسَل هذا الإشعار إلى مركز «' + center + '» ليوقّع عليه. هل تريدين المتابعة؟')) return;
   const btn = document.getElementById('anCreateBtn');
   setBtnBusy(btn, true, 'جارٍ الإنشاء...');
-  callApi('createAdminNotice', { center: center, type: type, reason: reason, senderName: sender, receiverName: type === 'تسليم' ? sender : undefined, amount: amount, month: months.join('، '), term: term, year: year }).then(function (r) {
+  callApi('createAdminNotice', { center: center, type: type, reason: reason, senderName: sender, receiverName: type === 'تسليم' ? sender : undefined, adminName: type === 'تسليم' ? adminName : undefined, amount: amount, month: months.join('، '), term: term, year: year }).then(function (r) {
     setBtnBusy(btn, false);
     if (!r || !r.ok) return fail((r && r.error) || 'تعذّر إنشاء الإشعار');
     ok.style.display = 'block';
@@ -3142,6 +3149,7 @@ function createAdminNotice_() {
     document.getElementById('anCenter').dispatchEvent(new Event('change', { bubbles: true }));   // يمسح الاسم المعبّأ تلقائيًا واقتراحاته
     document.getElementById('anType').selectedIndex = 0;
     anTypeChanged_();
+    document.getElementById('anAdminName').value = '';
     document.getElementById('anSender').value = '';
     document.getElementById('anSender').dataset.auto = '';
     document.getElementById('anAmount').value = '';
@@ -3176,7 +3184,7 @@ function renderAwaitingNotices_(list) {
     div.innerHTML =
       '<div>' +
         '<div><strong>' + n['اسم المركز'] + '</strong> - إشعار ' + n['النوع'] + reason + '</div>' +
-        '<div class="meta">' + Number(n['المبلغ']).toFixed(2) + ' ريال · ' + (noticeIsDelivery_(n) ? 'المستلمة: ' : 'المسلّمة: ') + noticeCenterName_(n) + '</div>' +
+        '<div class="meta">' + Number(n['المبلغ']).toFixed(2) + ' ريال · ' + (noticeIsDelivery_(n) ? 'المستلمة: ' : 'المسلّمة: ') + noticeCenterName_(n) + (noticeIsDelivery_(n) && noticeAdminName_(n) ? ' · المسلّمة: ' + noticeAdminName_(n) : '') + '</div>' +
         (n['الشهر'] ? '<div class="meta">مبيعات ' + n['الشهر'] + ' · الفصل ' + n['الفصل الدراسي'] + ' · ' + n['العام'] + '</div>' : '') +
         seenStatusHtml_(n.seen) +
         '<div class="row-actions" style="margin-top:6px;"><a href="#" onclick="deleteAwaitingNotice_(' + n._row + '); return false;">حذف</a></div>' +

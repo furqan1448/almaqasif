@@ -1766,7 +1766,8 @@ function previewNotice() {
     senderName: senderName, day: dayNameFor(today), date: today,
     months: months, term: term, year: year, reason: currentNoticeReason,
     centerLabel: currentNoticeType === 'تسليم' ? 'توقيع المستلمة' : undefined,
-    adminLabel: currentNoticeType === 'تسليم' ? 'توقيع المسلّمة' : undefined
+    adminLabel: currentNoticeType === 'تسليم' ? 'توقيع المسلّمة' : undefined,
+    receiverName: (currentNoticeType === 'تسليم' && signingNoticeId_ && signingAdminName_) ? signingAdminName_ : undefined
   }).then(function (dataUrl) {
     currentNoticeDataUrl = dataUrl;
     document.getElementById('noticePreviewImg').src = currentNoticeDataUrl;
