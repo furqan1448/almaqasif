@@ -1033,6 +1033,28 @@ tr.am-done td { background:#eaf6ee; }
           <option value="current">الفصل الحالي</option>
           <option value="all">كل الفصول</option>
         </select>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div>
+            <label>فرز حسب البند</label>
+            <select id="incomeCategoryFilter" onchange="renderIncomeItems_()">
+              <option value="">الكل</option>
+              <option value="إيراد">إيراد (مبلغ مستلم)</option>
+              <option value="ربح">أرباح أخرى (الكل)</option>
+              <option value="مشتريات">مشتريات (من الفواتير)</option>
+              <option value="مصروفات">مصروفات</option>
+              <option value="مكافأة المتعاونة">مكافأة المتعاونة</option>
+              <option value="تسديد شركة أعمال الإخلاص">تسديد شركة أعمال الإخلاص</option>
+            </select>
+          </div>
+          <div>
+            <label>المصدر</label>
+            <select id="incomeSourceFilter" onchange="renderIncomeItems_()">
+              <option value="">الكل</option>
+              <option value="manual">ما أكتبه بنفسي</option>
+              <option value="invoice">من بيان الفواتير</option>
+            </select>
+          </div>
+        </div>
         <table class="log-table" id="incomeTable">
           <thead><tr><th>البند</th><th>البيان</th><th>المبلغ</th><th>اليوم</th><th>التاريخ</th><th>مرفق</th><th></th></tr></thead>
           <tbody id="incomeTbody"><tr><td colspan="7">جاري التحميل...</td></tr></tbody>
@@ -1050,6 +1072,7 @@ tr.am-done td { background:#eaf6ee; }
           <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>(−) إجمالي المسدَّد لشركة أعمال الإخلاص</span><strong id="incomeTotalCompanyPaid">0</strong></div>
           <div style="display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid var(--gold-light);margin-top:4px;"><span>الربح</span><strong id="incomeNetProfit" style="color:var(--maroon);">0</strong></div>
         </div>
+        <div style="display:flex;justify-content:space-between;padding:8px 4px 0;font-size:0.9rem;color:#8a7d76;"><span>المعروض: <strong id="incomeItemsCount">0</strong> بند</span><span>مجموعه: <strong id="incomeItemsSum" style="color:var(--maroon);">0.00</strong></span></div>
         <div class="export-row">
           <button class="btn outline" onclick="exportIncomeItems()">⬇️ Excel</button>
         </div>
@@ -5370,16 +5393,43 @@ function loadIncomeItems() {
     document.getElementById('incomeTotalCompanyPaid').textContent = (r.totalCompanyPaid || 0).toFixed(2);
     currentIncomeReceipts = r.receipts || [];
     renderIncomeReceipts_();
-    if (!currentIncomeItems.length) { tbody.innerHTML = '<tr><td colspan="7">لا توجد بنود بعد</td></tr>'; return; }
-    tbody.innerHTML = '';
-    currentIncomeItems.forEach(function (item) {
+    renderIncomeItems_();
+  });
+}
+
+function incomeItemKey_(item) {
+  if (item.fromInvoice) return item['نوع القيد'] === 'مشتريات' ? 'مشتريات' : 'مصروفات';
+  return String(item['البند'] || '').trim();
+}
+
+function filteredIncomeItems_() {
+  const cat = document.getElementById('incomeCategoryFilter').value;
+  const src = document.getElementById('incomeSourceFilter').value;
+  return currentIncomeItems.filter(function (item) {
+    const k = incomeItemKey_(item);
+    if (cat === 'ربح') { if (k !== 'ربح' && k !== 'مشتريات') return false; }
+    else if (cat && k !== cat) return false;
+    if (src === 'invoice' && !item.fromInvoice) return false;
+    if (src === 'manual' && item.fromInvoice) return false;
+    return true;
+  });
+}
+
+function renderIncomeItems_() {
+  const tbody = document.getElementById('incomeTbody');
+  const list = filteredIncomeItems_();
+  const total = list.reduce(function (s, i) { return s + (Number(i['المبلغ']) || 0); }, 0);
+  document.getElementById('incomeItemsCount').textContent = list.length;
+  document.getElementById('incomeItemsSum').textContent = total.toFixed(2);
+  if (!list.length) { tbody.innerHTML = '<tr><td colspan="7">' + (currentIncomeItems.length ? 'لا توجد بنود بهذا الفرز' : 'لا توجد بنود بعد') + '</td></tr>'; return; }
+  tbody.innerHTML = '';
+  list.forEach(function (item) {
       const tr = document.createElement('tr');
       const fromInv = !!item.fromInvoice;
       const attachHtml = item['رابط المرفق'] ? '<a href="' + item['رابط المرفق'] + '" target="_blank">' + (item['البند'] === COMPANY_PAYMENT_CATEGORY ? '📎 السند' : 'عرض') + '</a>' : '—';
-      tr.innerHTML = '<td>' + (item['البند'] || '') + '</td><td>' + (item['البيان'] || '') + '</td><td>' + Number(item['المبلغ']).toFixed(2) + '</td><td>' + (item['اليوم'] || '') + '</td><td>' + toHijriStr(item['التاريخ']) + '</td><td>' + attachHtml + '</td>' +
+      tr.innerHTML = '<td>' + (incomeItemKey_(item) === 'مشتريات' ? 'مشتريات (أرباح أخرى)' : (item['البند'] || '')) + '</td><td>' + (item['البيان'] || '') + '</td><td>' + Number(item['المبلغ']).toFixed(2) + '</td><td>' + (item['اليوم'] || '') + '</td><td>' + toHijriStr(item['التاريخ']) + '</td><td>' + attachHtml + '</td>' +
         (fromInv ? '<td><span style="color:#8a7d76;font-size:0.8rem;">تلقائي</span></td>' : '<td><div class="row-actions"><a href="#" onclick="editIncomeItem(' + item._row + '); return false;">تعديل</a><a href="#" onclick="deleteIncomeRow(' + item._row + '); return false;">حذف</a></div></td>');
       tbody.appendChild(tr);
-    });
   });
 }
 
@@ -5461,9 +5511,10 @@ function deleteIncomeRow(row) {
 }
 
 function exportIncomeItems() {
-  if (!currentIncomeItems.length) { alert('لا توجد بيانات لتصديرها'); return; }
-  const rows = currentIncomeItems.map(function (item) {
-    return { 'البند': item['البند'] || '', 'البيان': item['البيان'] || '', 'المبلغ': Number(item['المبلغ']), 'المبلغ كتابة': item['المبلغ كتابة'] || '', 'اليوم': item['اليوم'] || '', 'التاريخ': item['التاريخ'] || '' };
+  const listForExport = filteredIncomeItems_();
+  if (!listForExport.length) { alert('لا توجد بيانات لتصديرها'); return; }
+  const rows = listForExport.map(function (item) {
+    return { 'البند': incomeItemKey_(item) === 'مشتريات' ? 'مشتريات (أرباح أخرى)' : (item['البند'] || ''), 'البيان': item['البيان'] || '', 'المبلغ': Number(item['المبلغ']), 'المبلغ كتابة': item['المبلغ كتابة'] || '', 'اليوم': item['اليوم'] || '', 'التاريخ': item['التاريخ'] || '' };
   });
   exportToExcel(rows, 'قائمة-الدخل', 'قائمة الدخل');
 }

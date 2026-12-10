@@ -4357,7 +4357,7 @@ function getIncomeItems_(p) {
       'البيان': bits.join(' — '),
       'المبلغ': amt, 'المبلغ كتابة': '',
       'اليوم': r['اليوم'] || '', 'التاريخ': r['التاريخ'] || '',
-      'رابط المرفق': '', fromInvoice: true
+      'رابط المرفق': '', 'نوع القيد': type, fromInvoice: true
     });
   });
   invoiceItems.reverse();
