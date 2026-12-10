@@ -1758,7 +1758,8 @@ function previewNotice() {
 
   const sigCanvas = document.getElementById('sigPad');
   const sigDataUrl = sigCanvas.toDataURL('image/png');
-  if (signingNoticeId_ && sigLooksBlank_('sigPad', sigDataUrl)) { errBox.textContent = 'وقّعي في خانة التوقيع أولاً'; errBox.style.display = 'block'; return; }
+  // التوقيع إجباري لكل إشعار استلام/تسليم (جديد أو توقيع على إشعار من الإدارة)
+  if (sigLooksBlank_('sigPad', sigDataUrl)) { errBox.textContent = 'التوقيع إجباري: وقّعي في خانة التوقيع أولاً'; errBox.style.display = 'block'; return; }
   const today = todayStr();
 
   generateNoticeImage({
@@ -1785,6 +1786,12 @@ function sendNotice() {
   const sigCanvas = document.getElementById('sigPad');
   const sigDataUrl = sigCanvas.toDataURL('image/png');
   const btn = document.getElementById('sendNoticeBtn');
+  if (sigLooksBlank_('sigPad', sigDataUrl) || !currentNoticeDataUrl) {   // لا إرسال بدون توقيع (حتى لو مُسح بعد المعاينة)
+    const eb = document.getElementById('noticeError');
+    eb.textContent = 'التوقيع إجباري: وقّعي في خانة التوقيع ثم اضغطي «معاينة» قبل الإرسال';
+    eb.style.display = 'block'; eb.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
   btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
 
   (signingNoticeId_ ? callApi('centerSignNotice', { id: signingNoticeId_, center: currentCenter, signature: sigDataUrl, noticeImage: currentNoticeDataUrl }) : callApi('submitNotice', {

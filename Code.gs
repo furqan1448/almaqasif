@@ -3390,6 +3390,8 @@ function getMasoulaDashboard_(p) {
 /* ------------------- إشعارات الاستلام والتسليم ------------------- */
 
 function submitNotice_(p) {
+  // التوقيع إجباري: ما يُحفظ أي إشعار استلام/تسليم بدون صورة توقيع
+  if (!/^data:image\//.test(String((p && p.signature) || ''))) return { ok: false, error: 'التوقيع إجباري: وقّعي في خانة التوقيع قبل الإرسال' };
   const sh = sheet_('الإشعارات');
   const id = Utilities.getUuid();
   const now = nowParts_();
