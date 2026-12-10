@@ -7800,8 +7800,9 @@ function caRenderInv_() {
   }).join('') : caEmpty_(11, 'لا توجد فواتير');
   const sumBox = document.getElementById('caInvSum');
   if (sumBox) {
+    const receiptNotices = (caNt_ || []).filter(function (n) { return String(n['النوع'] || '').trim() === 'استلام'; });
     const deliveryNotices = (caNt_ || []).filter(function (n) { return String(n['النوع'] || '').trim() === 'تسليم'; });
-    sumBox.innerHTML = caInv_.length ? invoiceSummaryHtml_(invoiceSummary_(caInv_), deliveryNotices) : '';
+    sumBox.innerHTML = caInv_.length ? invoiceSummaryHtml_(invoiceSummary_(caInv_), receiptNotices, deliveryNotices) : '';
   }
 }
 /* «ملاحظات الإدارة» على الفاتورة: تُحفظ عند الخروج من الخانة، ويصل المركز ومسؤولاته إشعار بها */
