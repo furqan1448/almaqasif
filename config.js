@@ -1,5 +1,5 @@
 // ⚠️ حطي هنا رابط الـ Web app اللي طلعلك من Google Apps Script بعد الـ Deploy
-const API_URL = "https://script.google.com/macros/s/AKfycbwh6VOPs8G9IAHjGyGVVfG41F5Yh_VJhgUl2ILP2ydpxru5aUINA7ghEWBNMJmD1TM1/exec";
+const API_URL = "https://script.google.com/macros/s/AKfycbykYmPc1A2NBZn2KVePWtA7jJuJRdX3QB5a6RZU7-IlZthP6HCmCLgRfWZk0xp5uOb0/exec";
 
 // 📘 رابط دليل معايير تقييم مسؤولة المقصف (رابط Google Drive). الصقيه بين علامتي التنصيص.
 // يظهر زر «دليل معايير التقييم» داخل أيقونة «تقييم مسؤولة المقصف» بصفحة المراكز. لو تركتيه فاضي ما يظهر الزر.
@@ -2380,9 +2380,7 @@ function invoiceSummaryHtml_(s, receiptNotices, deliveryNotices) {
       (last ? 'margin-top:6px;border-top:2px solid var(--gold,#C2AA85);font-weight:800;font-size:1.05rem;color:var(--maroon,#8C1A2C);' : '') +
       '"><span>' + l[0] + '</span><span dir="ltr">' + l[1].toFixed(2) + ' ريال</span></div>';
   });
-  /* توضيح رمادي: المبلغ المسلم هو نفسه اللي يُكتب في إشعار «الاستلام» */
-  h += '<div style="font-size:0.8rem;color:#8a7d76;margin-top:6px;">هذا المبلغ (المطلوب تسليمه) هو نفسه المبلغ اللي يُكتب في إشعار «الاستلام»</div>';
-  /*احتساب المبلغ المطلوب توثيقه في إشعار الاستلام = المطلوب تسليمه − إشعارات الاستلام السابقة (بدون خصم المكافآت والرسوم) */
+  /* احتساب المبلغ المطلوب توثيقه في إشعار الاستلام = المطلوب تسليمه − إشعارات الاستلام السابقة (بدون خصم المكافآت والرسوم) */
   const deliverable = Number(s.deliverable || 0);
   const receiptSum = (receiptNotices || []).filter(function (n) { return String((n && n['النوع']) || '').trim() === 'استلام'; })
     .reduce(function (sum, n) { return sum + (Number(n['المبلغ']) || 0); }, 0);
@@ -2390,6 +2388,10 @@ function invoiceSummaryHtml_(s, receiptNotices, deliveryNotices) {
     .reduce(function (sum, n) { return sum + (Number(n['المبلغ']) || 0); }, 0);
   const amountToDocument = deliverable - receiptSum;   // المبلغ المطلوب توثيقه في إشعار الاستلام (بدون خصم المكافآت والرسوم)
   const netRemaining = amountToDocument - deliverySum; // صافي المبلغ المتبقي للتسليم (بعد خصم المكافآت والرسوم)
+  /* توضيح رمادي يظهر فقط لو ما في إشعارات استلام سابقة */
+  if (receiptSum === 0) {
+    h += '<div style="font-size:0.8rem;color:#8a7d76;margin-top:6px;">هذا المبلغ (المطلوب تسليمه) هو نفسه المبلغ اللي يُكتب في إشعار «الاستلام»</div>';
+  }
   h += '<div style="font-size:0.8rem;color:#8a7d76;margin-top:6px;">المبلغ المستحق وفق الفواتير: <b>' + deliverable.toFixed(2) + ' ريال</b></div>';
   if (receiptSum > 0) {
     h += '<div style="font-size:0.8rem;color:#8a7d76;margin-top:6px;">− إشعارات الاستلام السابقة: <b>' + receiptSum.toFixed(2) + ' ريال</b></div>';
