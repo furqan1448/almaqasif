@@ -1569,7 +1569,7 @@ function loadInvoices() {
     summaryBox.innerHTML = invoiceSummaryHtml_(invoiceSummary_(currentInvoicesData));
     /* جلب إشعارات المركز لعرض المبلغ الصافي من إشعارات التسليم بعد خصم إشعارات الاستلام */
     callApi('getCenterNotices', { center: currentCenter, term: term }).then(function (nr) {
-      const allNotices = [].concat(nr.pending || [], nr.done || []);
+      const allNotices = (nr && nr.notices) || [];
       const receiptNotices = allNotices.filter(function (n) { return String(n['النوع'] || '').trim() === 'استلام'; });
       const deliveryNotices = allNotices.filter(function (n) { return String(n['النوع'] || '').trim() === 'تسليم'; });
       const sm_ = invoiceSummary_(currentInvoicesData);
