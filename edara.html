@@ -340,6 +340,10 @@ tr.am-done td { background:#eaf6ee; }
 
         <div class="card" id="signCard">
           <h3 style="margin-top:0;color:var(--maroon);">توقيع الاطلاع</h3>
+          <div id="byCenterNote" class="hidden" style="margin-bottom:12px;padding:10px 14px;border-radius:12px;background:#FBF8F3;border:1.5px solid var(--gold-light);line-height:1.8;">
+            سلّمتها المديرة نيابةً عن وحدة المقاصف، والإشعار موقّع من المسلّمة والمستلمة. اضغطي «تم الاطلاع» فقط.
+          </div>
+          <div id="adminSignFields">
           <label id="receiverNameLabel">اسم المستلمة</label>
           <input type="text" id="receiverName" placeholder="اكتبي اسمك">
           <div class="sig-mode-toggle">
@@ -352,6 +356,7 @@ tr.am-done td { background:#eaf6ee; }
             <img id="adminSigPad_preview" class="sig-upload-preview hidden">
           </div>
           <div class="sig-actions"><button onclick="clearAdminSig()">مسح التوقيع</button></div>
+          </div>
           <button class="btn" onclick="signAndSend()" style="margin-top:18px;">تم الاطلاع - إرسال للمركز</button>
           <div class="error-msg" id="adminError"></div>
         </div>
@@ -1684,7 +1689,7 @@ tr.am-done td { background:#eaf6ee; }
 
 <script>window.PDF_LIBS_ENABLED = true; /* مكتبات الـPDF تتحمّل بالخلفية - انظر config.js */</script>
 <script src="logo-config.js"></script>
-<script src="config.js?v=8"></script>
+<script src="config.js?v=9"></script>
 <script src="shell.js?v=11" defer></script>
 <script src="price-menu.js"></script>
 <script src="receipt-plan.js"></script>
@@ -3030,7 +3035,7 @@ function buildNoticeRow_(n, isPending) {
   div.innerHTML =
     '<div>' +
       '<div><strong>' + n['اسم المركز'] + '</strong> - إشعار ' + n['النوع'] + '</div>' +
-      '<div class="meta">' + Number(n['المبلغ']).toFixed(2) + ' ريال · ' + timeInfo + '</div>' +
+      '<div class="meta">' + (String(n['لا ترغب'] || '') === 'نعم' ? '<b style="color:#8C1A2C;">المتعاونة لا ترغب في المكافأة</b>' : Number(n['المبلغ']).toFixed(2) + ' ريال') + ' · ' + timeInfo + '</div>' +
       salesInfo +
       (!isPending && n['نوع الطلب'] ? '<div class="meta" style="color:#b8321f;font-weight:700;">⚠️ طلب ' + n['نوع الطلب'] + ' من المركز — السبب: ' + rewardEsc_(n['سبب الطلب'] || '') + '</div>' : '') +
     '</div>' +
@@ -3057,7 +3062,12 @@ function openDetail(notice) {
   document.getElementById('editSignedCard').classList.add('hidden');
   renderNoticeRequestCard_(notice);
   checkRewardNotice_(notice);
+  const byCenter = noticeByCenter_(notice);
+  document.getElementById('byCenterNote').classList.toggle('hidden', !byCenter);
+  document.getElementById('adminSignFields').classList.toggle('hidden', byCenter);
 }
+
+function noticeByCenter_(n) { return String((n && n['سلّمته المديرة']) || '').trim() === 'نعم'; }
 
 /* طلب تعديل/حذف أرسلته المركز/المسؤولة على إشعار تم الاطلاع عليه */
 function renderNoticeRequestCard_(n) {
@@ -3477,6 +3487,22 @@ function clearAdminSig() {
 function signAndSend() {
   const errBox = document.getElementById('adminError');
   errBox.style.display = 'none';
+  if (noticeByCenter_(currentNotice)) {   // مكافأة سلّمتها المديرة: موقّع من الطرفين، اطلاع فقط
+    const b0 = event.target, n0 = currentNotice;
+    b0.disabled = true; b0.innerHTML = '<span class="spinner"></span>';
+    callApi('adminSignNotice', { id: n0['معرف'] }).then(function (r) {
+      b0.disabled = false; b0.textContent = 'تم الاطلاع - إرسال للمركز';
+      if (r && r.ok) {
+        document.getElementById('signCard').classList.add('hidden');
+        document.getElementById('alreadySignedCard').classList.remove('hidden');
+        document.getElementById('signedNoticeImg').src = n0['رابط صورة الإشعار'];
+      } else { errBox.textContent = (r && r.error) || 'حدث خطأ أثناء الاطلاع'; errBox.style.display = 'block'; }
+    }).catch(function () {
+      b0.disabled = false; b0.textContent = 'تم الاطلاع - إرسال للمركز';
+      errBox.textContent = 'حدث خطأ أثناء الاطلاع، حاولي مرة أخرى'; errBox.style.display = 'block';
+    });
+    return;
+  }
   const receiverName = document.getElementById('receiverName').value.trim();
   if (!receiverName) { errBox.textContent = noticeIsDelivery_(currentNotice) ? 'أدخلي اسم المسلّمة' : 'أدخلي اسم المستلمة'; errBox.style.display = 'block'; return; }
   const sigDataUrl = getSignatureDataUrl('adminSigPad');

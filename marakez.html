@@ -581,7 +581,7 @@ input.no-spin { -moz-appearance: textfield; appearance: textfield; }
       <!-- الإشعار يظهر بالأعلى ويتعبّى تلقائياً أثناء الكتابة بالخانات تحته -->
       <div class="card np-sticky" id="noticePreviewCard">
         <div class="np-head">
-          <div><h3>الإشعار</h3><div class="np-hint"></div></div>
+          <div><h3>الإشعار</h3><div class="np-hint">يبقى ظاهراً ويتعبّى وأنتِ تكتبين تحت · اضغطي عليه للتكبير</div></div>
           <button type="button" class="np-tog" id="npToggle" onclick="toggleNoticePreviewSize_()">تصغير</button>
         </div>
         <img id="noticePreviewImg" class="notice-preview" alt="الإشعار" onclick="openNoticePreviewFull_()">
@@ -592,14 +592,22 @@ input.no-spin { -moz-appearance: textfield; appearance: textfield; }
         <label id="senderNameLabel">اسم المسلّمة</label>
         <input type="text" id="senderName" placeholder="اكتبي اسمك">
 
+        <!-- إشعار تسليم المكافأة فقط: المتعاونة لا ترغب في المكافأة -->
+        <label id="rewardDeclineRow" class="hidden" style="display:flex;align-items:center;gap:10px;margin-top:14px;padding:10px 14px;border:1.5px dashed var(--gold-light);border-radius:12px;background:#FBF8F3;cursor:pointer;font-weight:700;color:var(--maroon);">
+          <input type="checkbox" id="rewardDecline" onchange="onRewardDeclineChange_()" style="width:20px;height:20px;margin:0;accent-color:var(--maroon);">
+          المتعاونة لا ترغب في المكافأة
+        </label>
+
         <!-- إشعار تسليم المكافأة: المبلغ المفترض تسليمه لمتعاونة المقصف = ١٠٪ من «المطلوب تسليمه» في بيان الفواتير (يُحسب تلقائياً) -->
         <div id="rewardCalcBox" class="hidden" style="margin-top:12px;border:1px solid var(--gold-light);border-radius:12px;overflow:hidden;background:#fff;">
           <div style="padding:9px 14px;background:var(--gold-light);color:var(--maroon);font-weight:700;">المبلغ المفترض تسليمه</div>
           <div id="rewardCalcBody" style="padding:10px 14px;line-height:1.9;font-size:0.95rem;"></div>
         </div>
 
+        <div id="noticeAmountBox">
         <label>المبلغ (ريال)</label>
         <input type="number" id="noticeAmount" placeholder="0.00" step="0.01">
+        </div>
 
         <label>أشهر مبيعات المقصف (تقدرين تختارين أكثر من شهر)</label>
         <div class="month-chips" id="noticeMonthChips"></div>
@@ -615,7 +623,7 @@ input.no-spin { -moz-appearance: textfield; appearance: textfield; }
           </div>
         </div>
 
-        <label>التوقيع</label>
+        <label id="sigPadLabel">التوقيع</label>
         <div class="sig-mode-toggle">
           <button type="button" class="sig-mode-btn active" data-sigtoggle="sigPad" data-mode="draw" onclick="setSigMode('sigPad','draw')">رسم التوقيع</button>
           <button type="button" class="sig-mode-btn" data-sigtoggle="sigPad" data-mode="upload" onclick="setSigMode('sigPad','upload')">رفع صورة توقيع</button>
@@ -627,6 +635,25 @@ input.no-spin { -moz-appearance: textfield; appearance: textfield; }
         </div>
         <div class="sig-actions">
           <button onclick="clearSig()">مسح التوقيع</button>
+        </div>
+
+        <!-- إشعار تسليم المكافأة: المديرة تسلّم نيابةً عن وحدة المقاصف (اسمها وتوقيعها بخانة «المسلّمة») -->
+        <div id="rewardGiverBox" class="hidden" style="margin-top:18px;padding-top:14px;border-top:1.5px dashed var(--gold-light);">
+          <label>اسم المسلّمة (نيابةً عن وحدة المقاصف)</label>
+          <input type="text" id="rewardGiverName" placeholder="اكتبي اسمك">
+          <label>توقيع المسلّمة</label>
+          <div class="sig-mode-toggle">
+            <button type="button" class="sig-mode-btn active" data-sigtoggle="sigPadGiver" data-mode="draw" onclick="setSigMode('sigPadGiver','draw')">رسم التوقيع</button>
+            <button type="button" class="sig-mode-btn" data-sigtoggle="sigPadGiver" data-mode="upload" onclick="setSigMode('sigPadGiver','upload')">رفع صورة توقيع</button>
+          </div>
+          <div class="sig-wrap" id="sigPadGiver_drawWrap"><canvas id="sigPadGiver" class="sig-pad"></canvas></div>
+          <div class="sig-upload-wrap hidden" id="sigPadGiver_uploadWrap">
+            <input type="file" accept="image/*" id="sigPadGiver_file">
+            <img id="sigPadGiver_preview" class="sig-upload-preview hidden">
+          </div>
+          <div class="sig-actions">
+            <button type="button" onclick="clearSignatureWidget('sigPadGiver'); livePreview_();">مسح التوقيع</button>
+          </div>
         </div>
 
         <button class="btn" id="sendNoticeBtn" onclick="sendNotice()" style="margin-top:20px;">إرسال إلى إدارة وحدة المقاصف</button>
@@ -731,7 +758,7 @@ input.no-spin { -moz-appearance: textfield; appearance: textfield; }
 
 <script>window.PDF_LIBS_ENABLED = true; /* مكتبات الـPDF تتحمّل بالخلفية - انظر config.js */</script>
 <script src="logo-config.js"></script>
-<script src="config.js?v=8"></script>
+<script src="config.js?v=9"></script>
 <script src="shell.js?v=11" defer></script>
 <script src="price-menu.js"></script>
 <script src="autosave.js?v=2"></script>
@@ -1668,6 +1695,7 @@ function openNoticeForm(type, reason) {
   setSigMode('sigPad', 'draw');
   setTimeout(function () { setupSignatureWidget('sigPad'); }, 50);
   initRewardCalc_(type === 'تسليم' && !reason);
+  applyRewardMode_();
 }
 
 /* -------- مكافأة متعاونة المقصف: ١٠٪ من «المطلوب تسليمه» في بيان الفواتير (الفصل الحالي) --------
@@ -1705,6 +1733,29 @@ function initRewardCalc_(active) {
 
 /* -------- الإشعار المباشر: يُرسم تلقائياً مع كل تعديل بالخانات أو التوقيع -------- */
 let livePreviewTimer_ = null, livePreviewSeq_ = 0;
+/* إشعار تسليم المكافأة الجديد (مو توقيع على إشعار أنشأته الإدارة):
+   المستلمة = متعاونة المقصف (الخانة الأولى + التوقيع الأول)، والمسلّمة = المديرة نيابةً عن وحدة المقاصف */
+function isRewardMode_() { return currentNoticeType === 'تسليم' && !currentNoticeReason && !signingNoticeId_; }
+function rewardDeclined_() { const c = document.getElementById('rewardDecline'); return isRewardMode_() && !!(c && c.checked); }
+function applyRewardMode_() {
+  const on = isRewardMode_();
+  document.getElementById('rewardGiverBox').classList.toggle('hidden', !on);
+  document.getElementById('rewardDeclineRow').classList.toggle('hidden', !on);
+  document.getElementById('rewardDeclineRow').style.display = on ? 'flex' : 'none';
+  document.getElementById('rewardDecline').checked = false;
+  document.getElementById('rewardGiverName').value = '';
+  if (on) document.getElementById('senderNameLabel').textContent = 'اسم المستلمة (متعاونة المقصف)';
+  document.getElementById('sigPadLabel').textContent = on ? 'توقيع المستلمة' : 'التوقيع';
+  onRewardDeclineChange_();
+  if (on) { setSigMode('sigPadGiver', 'draw'); setTimeout(function () { setupSignatureWidget('sigPadGiver'); clearSignatureWidget('sigPadGiver'); }, 60); }
+}
+function onRewardDeclineChange_() {
+  const declined = rewardDeclined_();
+  document.getElementById('noticeAmountBox').classList.toggle('hidden', declined);
+  document.getElementById('rewardCalcBox').classList.toggle('hidden', declined || !isRewardMode_());
+  livePreview_();
+}
+
 function noticeImageOpts_() {
   const senderName = document.getElementById('senderName').value.trim();
   const amount = document.getElementById('noticeAmount').value;
@@ -1714,6 +1765,19 @@ function noticeImageOpts_() {
   let sigDataUrl = getSignatureDataUrl('sigPad');
   if (sigLooksBlank_('sigPad', sigDataUrl)) sigDataUrl = '';
   const today = todayStr();
+  if (isRewardMode_()) {
+    let giverSig = getSignatureDataUrl('sigPadGiver');
+    if (sigLooksBlank_('sigPadGiver', giverSig)) giverSig = '';
+    const declined = rewardDeclined_();
+    return {
+      type: currentNoticeType, center: currentCenter, amount: declined ? 0 : amount, sigDataUrl: sigDataUrl,
+      adminSigDataUrl: giverSig, declined: declined,
+      senderName: senderName, receiverName: document.getElementById('rewardGiverName').value.trim(),
+      day: dayNameFor(today), date: today,
+      months: months, term: term, year: year, reason: '',
+      centerLabel: 'المستلمة', adminLabel: 'المسلّمة'
+    };
+  }
   return {
     type: currentNoticeType, center: currentCenter, amount: amount, sigDataUrl: sigDataUrl,
     senderName: senderName, day: dayNameFor(today), date: today,
@@ -1763,7 +1827,7 @@ function previewNotice() { livePreview_(); }
   ['input', 'change'].forEach(function (ev) { v.addEventListener(ev, livePreview_); });
   v.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('.month-chip, .sig-mode-btn, .sig-actions button')) livePreview_(); });
   ['pointerup', 'mouseup', 'touchend'].forEach(function (ev) {
-    v.addEventListener(ev, function (e) { if (e.target && e.target.id === 'sigPad') livePreview_(); });
+    v.addEventListener(ev, function (e) { if (e.target && (e.target.id === 'sigPad' || e.target.id === 'sigPadGiver')) livePreview_(); });
   });
   v.addEventListener('change', function (e) { if (e.target && e.target.type === 'file') setTimeout(livePreview_, 700); });
 })();
@@ -1774,9 +1838,13 @@ function sendNotice() {
   errBox.style.display = 'none';
   const o = noticeImageOpts_();
   if (!o.senderName) return fail('أدخلي اسم ' + (currentNoticeType === 'تسليم' ? 'المستلمة' : 'المسلّمة'));
-  if (!o.amount) return fail('أدخلي المبلغ');
+  if (!o.amount && !o.declined) return fail('أدخلي المبلغ');
   if (!o.months.length || !o.term || !o.year) return fail('اختاري شهر واحد أو أكثر، والفصل الدراسي، والعام');
-  if (!o.sigDataUrl) return fail('التوقيع إجباري: وقّعي في خانة التوقيع أولاً');
+  if (!o.sigDataUrl) return fail(isRewardMode_() ? 'توقيع المستلمة إجباري' : 'التوقيع إجباري: وقّعي في خانة التوقيع أولاً');
+  if (isRewardMode_()) {
+    if (!o.receiverName) return fail('أدخلي اسم المسلّمة (نيابةً عن وحدة المقاصف)');
+    if (!o.adminSigDataUrl) return fail('توقيع المسلّمة إجباري');
+  }
   const btn = document.getElementById('sendNoticeBtn');
   btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
   livePreviewSeq_++;   // نلغي أي رسم مباشر معلّق
@@ -1811,7 +1879,10 @@ function sendNoticeNow_() {
     center: currentCenter,
     senderName: senderName,
     receiverName: currentNoticeType === 'تسليم' ? senderName : undefined,   // إشعار التسليم: اسم المستلمة (المركز)
-    amount: amount,
+    giverName: isRewardMode_() ? document.getElementById('rewardGiverName').value.trim() : undefined,   // المسلّمة نيابةً عن الوحدة
+    giverSignature: isRewardMode_() ? getSignatureDataUrl('sigPadGiver') : undefined,
+    declined: rewardDeclined_() ? 'نعم' : '',
+    amount: rewardDeclined_() ? 0 : amount,
     month: months.join('، '),
     term: term,
     year: year,

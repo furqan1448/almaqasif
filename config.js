@@ -1,5 +1,5 @@
 // ⚠️ حطي هنا رابط الـ Web app اللي طلعلك من Google Apps Script بعد الـ Deploy
-const API_URL = "https://script.google.com/macros/s/AKfycbyy9wXGNfG-BjUpzvPULa89LS3mvtzAc5uO2aiJOUpl5J0thGILSSpDb-57agjg8eOK/exec";
+const API_URL = "https://script.google.com/macros/s/AKfycbzbHmfm6zCehzvAgKfhvDe_f-yNsmhNRH2i-p8nLKa4_o1ODvUz18Ak6jE3YUaQrzU-/exec";
 
 // 📘 رابط دليل معايير تقييم مسؤولة المقصف (رابط Google Drive). الصقيه بين علامتي التنصيص.
 // يظهر زر «دليل معايير التقييم» داخل أيقونة «تقييم مسؤولة المقصف» بصفحة المراكز. لو تركتيه فاضي ما يظهر الزر.
@@ -1742,7 +1742,7 @@ async function generateNoticeImage(opts) {
 
   ctx.fillStyle = '#6e1523';
   ctx.font = 'bold 22px Tajawal, sans-serif';
-  ctx.fillText(toArabicAmountStr(opts.amount), boxX + boxW / 2, boxY + 28);
+  ctx.fillText(opts.declined ? 'لا ترغب' : toArabicAmountStr(opts.amount), boxX + boxW / 2, boxY + 28);
   ctx.restore();
 
   ctx.textAlign = 'right';
@@ -1761,7 +1761,7 @@ async function generateNoticeImage(opts) {
 
   // سطر: مبلغ وقدره (كتابةً) + نقداً - رقم المبلغ نفسه بارز داخل صندوق أعلى الإطار
   drawDottedField_(ctx, rx, 376, W - 160, 'مبلغ وقدره:',
-    amountToArabicWords(opts.amount) + ' نقداً',
+    opts.declined ? 'لا شيء — المستلمة لا ترغب في المكافأة' : (amountToArabicWords(opts.amount) + ' نقداً'),
     { valueFont: '16.5px Tajawal, sans-serif' });
 
   // سطر: وذلك (السبب) - قيمة المبيعات (استلام) أو مكافأة المتعاونة (تسليم)
@@ -3195,6 +3195,7 @@ function startSignById_(id) {
 function startSignAdminNotice_(n) {
   signingNoticeId_ = n['معرف'];
   signingAdminName_ = noticeIsDelivery_(n) ? noticeAdminName_(n) : '';
+  if (typeof applyRewardMode_ === 'function') applyRewardMode_();   // التوقيع على إشعار من الإدارة: بدون خانات المسلّمة/لا ترغب
   const setVal = function (id, v) { const el = document.getElementById(id); if (el) el.value = v; };
   setVal('senderName', noticeCenterName_(n));
   applyNoticeNameLabel_(noticeIsDelivery_(n));

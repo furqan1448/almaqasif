@@ -3392,6 +3392,11 @@ function getMasoulaDashboard_(p) {
 function submitNotice_(p) {
   // التوقيع إجباري: ما يُحفظ أي إشعار استلام/تسليم بدون صورة توقيع
   if (!/^data:image\//.test(String((p && p.signature) || ''))) return { ok: false, error: 'التوقيع إجباري: وقّعي في خانة التوقيع قبل الإرسال' };
+  // إشعار تسليم المكافأة من المديرة نيابةً عن وحدة المقاصف: اسم المسلّمة وتوقيعها إجباريان
+  const byCenter_ = String(p.type || '').trim() === 'تسليم' && !p.reason && String(p.giverName || '').trim() !== '';
+  if (byCenter_ && !/^data:image\//.test(String(p.giverSignature || ''))) return { ok: false, error: 'توقيع المسلّمة إجباري' };
+  const declined_ = byCenter_ && String(p.declined || '') === 'نعم';
+  if (declined_) p.amount = 0;
   const sh = sheet_('الإشعارات');
   const id = Utilities.getUuid();
   const now = nowParts_();
@@ -3405,10 +3410,12 @@ function submitNotice_(p) {
   const isDlv_ = String(p.type || '').trim() === 'تسليم';
   const centerPerson_ = isDlv_ ? (p.receiverName || p.senderName || '') : (p.senderName || '');
   if (isDlv_) ensureNoticeCol_(sh, 'دور المركز');
+  if (byCenter_) { ensureNoticeCol_(sh, 'سلّمته المديرة'); ensureNoticeCol_(sh, 'لا ترغب'); }
   appendRowByHeaders_(sh, {
     'معرف': id, 'النوع': p.type, 'اسم المركز': p.center,
     'يوم الإرسال': now.day, 'تاريخ الإرسال': now.date, 'وقت الإرسال': now.time,
-    'اسم المسلّمة': isDlv_ ? '' : centerPerson_, 'اسم المستلمة': isDlv_ ? centerPerson_ : '',
+    'اسم المسلّمة': isDlv_ ? (byCenter_ ? String(p.giverName).trim() : '') : centerPerson_, 'اسم المستلمة': isDlv_ ? centerPerson_ : '',
+    'سلّمته المديرة': byCenter_ ? 'نعم' : '', 'لا ترغب': declined_ ? 'نعم' : '',
     'دور المركز': isDlv_ ? 'مستلمة' : '', 'المبلغ': p.amount,
     'الشهر': p.month || '', 'الفصل الدراسي': p.term || '', 'العام': p.year || '',
     'بيان مخصص': p.reason || '',
@@ -3418,7 +3425,7 @@ function submitNotice_(p) {
   invalidateCache_('الإشعارات');
 
   notifyAdminNewNotice_(p.type, p.center, p.amount, now, noticeImageUrl, centerPerson_);
-  pushNotify_(['admin'], 'إشعار ' + p.type + ' جديد', centerDisplay_(p.center) + ' — ' + p.amount + ' ريال' + (centerPerson_ ? ' — ' + centerPerson_ : ''), 'notice');
+  pushNotify_(['admin'], 'إشعار ' + p.type + ' جديد', centerDisplay_(p.center) + ' — ' + (declined_ ? 'المتعاونة لا ترغب في المكافأة' : p.amount + ' ريال') + (centerPerson_ ? ' — ' + centerPerson_ : ''), 'notice');
 
   return { ok: true, id: id };
 }
@@ -3755,9 +3762,11 @@ function adminSignNotice_(p) {
   if (!target) return { ok: false, error: 'الإشعار غير موجود' };
 
   const now = nowParts_();
+  const byCenter_ = String(target['سلّمته المديرة'] || '').trim() === 'نعم';
 
   // نحفظ الصورة النهائية الموقعة بس (فيها توقيع المركز + توقيع الإدارة سوا) - توفير وقت
-  const signedImageUrl = saveImage_(p.signedNoticeImage,
+  // إشعار مكافأة سلّمته المديرة: موقّع أصلاً من الطرفين، فالاطلاع ما يغيّر الصورة ولا الأسماء
+  const signedImageUrl = byCenter_ ? (target['رابط صورة الإشعار'] || '') : saveImage_(p.signedNoticeImage,
     noticeFileName_('إشعار موقع', target['النوع'], target['اسم المركز'], target['تاريخ الإرسال'], p.id),
     ['الإشعارات', target['اسم المركز']]);
 
@@ -3767,7 +3776,9 @@ function adminSignNotice_(p) {
   sh.getRange(row, colIndex_(sh, 'يوم اطلاع الإدارة')).setValue(now.day);
   sh.getRange(row, colIndex_(sh, 'تاريخ اطلاع الإدارة')).setValue(now.date);
   sh.getRange(row, colIndex_(sh, 'وقت اطلاع الإدارة')).setValue(now.time);
-  if (String(target['النوع']).trim() === 'تسليم') {
+  if (byCenter_) {
+    // لا شيء: الأسماء محفوظة من المركز
+  } else if (String(target['النوع']).trim() === 'تسليم') {
     // إشعار تسليم: الإدارة هي «المسلّمة» (الاسم المكتوب عند الاطلاع)، والمركز هي «المستلمة»
     ensureNoticeCol_(sh, 'دور المركز');
     if (String(target['دور المركز'] || '').trim() !== 'مستلمة') {
