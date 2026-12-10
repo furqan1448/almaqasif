@@ -3393,9 +3393,11 @@ function submitNotice_(p) {
   // التوقيع إجباري: ما يُحفظ أي إشعار استلام/تسليم بدون صورة توقيع
   if (!/^data:image\//.test(String((p && p.signature) || ''))) return { ok: false, error: 'التوقيع إجباري: وقّعي في خانة التوقيع قبل الإرسال' };
   // إشعار تسليم المكافأة من المديرة نيابةً عن وحدة المقاصف: اسم المسلّمة وتوقيعها إجباريان
-  const byCenter_ = String(p.type || '').trim() === 'تسليم' && !p.reason && String(p.giverName || '').trim() !== '';
-  if (byCenter_ && !/^data:image\//.test(String(p.giverSignature || ''))) return { ok: false, error: 'توقيع المسلّمة إجباري' };
-  const declined_ = byCenter_ && String(p.declined || '') === 'نعم';
+  // «المتعاونة لا ترغب في المكافأة»: يكفي اسم المتعاونة وتوقيعها (بدون المسلّمة ولا المبلغ ولا الأشهر)
+  const wantsDecline_ = String(p.type || '').trim() === 'تسليم' && !p.reason && String(p.declined || '') === 'نعم';
+  const byCenter_ = String(p.type || '').trim() === 'تسليم' && !p.reason && (String(p.giverName || '').trim() !== '' || wantsDecline_);
+  if (byCenter_ && !wantsDecline_ && !/^data:image\//.test(String(p.giverSignature || ''))) return { ok: false, error: 'توقيع المسلّمة إجباري' };
+  const declined_ = byCenter_ && wantsDecline_;
   if (declined_) p.amount = 0;
   const sh = sheet_('الإشعارات');
   const id = Utilities.getUuid();
@@ -3414,7 +3416,7 @@ function submitNotice_(p) {
   appendRowByHeaders_(sh, {
     'معرف': id, 'النوع': p.type, 'اسم المركز': p.center,
     'يوم الإرسال': now.day, 'تاريخ الإرسال': now.date, 'وقت الإرسال': now.time,
-    'اسم المسلّمة': isDlv_ ? (byCenter_ ? String(p.giverName).trim() : '') : centerPerson_, 'اسم المستلمة': isDlv_ ? centerPerson_ : '',
+    'اسم المسلّمة': isDlv_ ? (byCenter_ ? String(p.giverName || '').trim() : '') : centerPerson_, 'اسم المستلمة': isDlv_ ? centerPerson_ : '',
     'سلّمته المديرة': byCenter_ ? 'نعم' : '', 'لا ترغب': declined_ ? 'نعم' : '',
     'دور المركز': isDlv_ ? 'مستلمة' : '', 'المبلغ': p.amount,
     'الشهر': p.month || '', 'الفصل الدراسي': p.term || '', 'العام': p.year || '',

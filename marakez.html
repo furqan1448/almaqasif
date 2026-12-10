@@ -609,6 +609,7 @@ input.no-spin { -moz-appearance: textfield; appearance: textfield; }
         <input type="number" id="noticeAmount" placeholder="0.00" step="0.01">
         </div>
 
+        <div id="noticeSalesInfoBox">
         <label>أشهر مبيعات المقصف (تقدرين تختارين أكثر من شهر)</label>
         <div class="month-chips" id="noticeMonthChips"></div>
 
@@ -621,6 +622,7 @@ input.no-spin { -moz-appearance: textfield; appearance: textfield; }
             <label>العام</label>
             <select id="noticeYear"></select>
           </div>
+        </div>
         </div>
 
         <label id="sigPadLabel">التوقيع</label>
@@ -1753,6 +1755,10 @@ function onRewardDeclineChange_() {
   const declined = rewardDeclined_();
   document.getElementById('noticeAmountBox').classList.toggle('hidden', declined);
   document.getElementById('rewardCalcBox').classList.toggle('hidden', declined || !isRewardMode_());
+  /* المتعاونة لا ترغب: تبقى فقط خانة اسمها وتوقيعها - نخفي الأشهر والفصل والعام وخانة المسلّمة */
+  document.getElementById('noticeSalesInfoBox').classList.toggle('hidden', declined);
+  document.getElementById('rewardGiverBox').classList.toggle('hidden', declined || !isRewardMode_());
+  if (!declined && isRewardMode_()) setTimeout(function () { setupSignatureWidget('sigPadGiver'); }, 60);
   livePreview_();
 }
 
@@ -1771,10 +1777,10 @@ function noticeImageOpts_() {
     const declined = rewardDeclined_();
     return {
       type: currentNoticeType, center: currentCenter, amount: declined ? 0 : amount, sigDataUrl: sigDataUrl,
-      adminSigDataUrl: giverSig, declined: declined,
-      senderName: senderName, receiverName: document.getElementById('rewardGiverName').value.trim(),
+      adminSigDataUrl: declined ? '' : giverSig, declined: declined,
+      senderName: senderName, receiverName: declined ? '' : document.getElementById('rewardGiverName').value.trim(),
       day: dayNameFor(today), date: today,
-      months: months, term: term, year: year, reason: '',
+      months: declined ? [] : months, term: declined ? '' : term, year: declined ? '' : year, reason: '',
       centerLabel: 'المستلمة', adminLabel: 'المسلّمة'
     };
   }
@@ -1839,9 +1845,9 @@ function sendNotice() {
   const o = noticeImageOpts_();
   if (!o.senderName) return fail('أدخلي اسم ' + (currentNoticeType === 'تسليم' ? 'المستلمة' : 'المسلّمة'));
   if (!o.amount && !o.declined) return fail('أدخلي المبلغ');
-  if (!o.months.length || !o.term || !o.year) return fail('اختاري شهر واحد أو أكثر، والفصل الدراسي، والعام');
+  if (!o.declined && (!o.months.length || !o.term || !o.year)) return fail('اختاري شهر واحد أو أكثر، والفصل الدراسي، والعام');
   if (!o.sigDataUrl) return fail(isRewardMode_() ? 'توقيع المستلمة إجباري' : 'التوقيع إجباري: وقّعي في خانة التوقيع أولاً');
-  if (isRewardMode_()) {
+  if (isRewardMode_() && !o.declined) {
     if (!o.receiverName) return fail('أدخلي اسم المسلّمة (نيابةً عن وحدة المقاصف)');
     if (!o.adminSigDataUrl) return fail('توقيع المسلّمة إجباري');
   }
@@ -1879,13 +1885,13 @@ function sendNoticeNow_() {
     center: currentCenter,
     senderName: senderName,
     receiverName: currentNoticeType === 'تسليم' ? senderName : undefined,   // إشعار التسليم: اسم المستلمة (المركز)
-    giverName: isRewardMode_() ? document.getElementById('rewardGiverName').value.trim() : undefined,   // المسلّمة نيابةً عن الوحدة
-    giverSignature: isRewardMode_() ? getSignatureDataUrl('sigPadGiver') : undefined,
+    giverName: (isRewardMode_() && !rewardDeclined_()) ? document.getElementById('rewardGiverName').value.trim() : undefined,   // المسلّمة نيابةً عن الوحدة (لا تظهر لو المتعاونة لا ترغب)
+    giverSignature: (isRewardMode_() && !rewardDeclined_()) ? getSignatureDataUrl('sigPadGiver') : undefined,
     declined: rewardDeclined_() ? 'نعم' : '',
     amount: rewardDeclined_() ? 0 : amount,
-    month: months.join('، '),
-    term: term,
-    year: year,
+    month: rewardDeclined_() ? '' : months.join('، '),
+    term: rewardDeclined_() ? '' : term,
+    year: rewardDeclined_() ? '' : year,
     reason: currentNoticeReason,
     signature: sigDataUrl,
     noticeImage: currentNoticeDataUrl
@@ -1924,7 +1930,7 @@ function loadNotices() {
       const senderEsc = String(n['اسم المسلّمة'] || '').replace(/'/g, "\\'");
       div.innerHTML =
         '<div>' +
-          '<div>إشعار ' + n['النوع'] + ' - ' + Number(n['المبلغ']).toFixed(2) + ' ريال</div>' +
+          '<div>إشعار ' + n['النوع'] + ' - ' + (String(n['لا ترغب'] || '') === 'نعم' ? 'المتعاونة لا ترغب في المكافأة' : Number(n['المبلغ']).toFixed(2) + ' ريال') + '</div>' +
           '<div class="meta">' + formatDayDateTime(n['يوم الإرسال'], n['تاريخ الإرسال'], n['وقت الإرسال']) + (n['اسم المسلّمة'] ? (' · المسلّمة: ' + n['اسم المسلّمة']) : '') + '</div>' +
           (n['الشهر'] ? '<div class="meta">مبيعات ' + n['الشهر'] + ' · الفصل ' + n['الفصل الدراسي'] + ' · ' + n['العام'] + '</div>' : '') +
           '<div class="row-actions" style="margin-top:6px;">' +
@@ -1952,7 +1958,7 @@ function buildNoticeItem_(n) {
   const senderEsc = String(n['اسم المسلّمة'] || '').replace(/'/g, "\\'");
   div.innerHTML =
     '<div>' +
-      '<div>إشعار ' + n['النوع'] + ' - ' + Number(n['المبلغ']).toFixed(2) + ' ريال</div>' +
+      '<div>إشعار ' + n['النوع'] + ' - ' + (String(n['لا ترغب'] || '') === 'نعم' ? 'المتعاونة لا ترغب في المكافأة' : Number(n['المبلغ']).toFixed(2) + ' ريال') + '</div>' +
       '<div class="meta">' + formatDayDateTime(n['يوم الإرسال'], n['تاريخ الإرسال'], n['وقت الإرسال']) + (n['اسم المسلّمة'] ? (' · المسلّمة: ' + n['اسم المسلّمة']) : '') + '</div>' +
       (n['الشهر'] ? '<div class="meta">مبيعات ' + n['الشهر'] + ' · الفصل ' + n['الفصل الدراسي'] + ' · ' + n['العام'] + '</div>' : '') +
       '<div class="row-actions" style="margin-top:6px;">' +

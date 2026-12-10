@@ -1723,27 +1723,30 @@ async function generateNoticeImage(opts) {
   ctx.fillStyle = '#2b2321';
   const rx = W - 90;
 
-  // صندوق واحد صغير أعلى الإطار مع تسمية فوقه (بأسلوب سند القبض المرفق)
-  ctx.save();
-  const boxW = 160, boxH = 42, boxX = rx - boxW, boxY = 178;
+  // صندوق المبلغ: لا يظهر إطلاقاً لو المتعاونة لا ترغب في المكافأة (يظهر فقط اسمها وتوقيعها)
+  if (!opts.declined) {
+    // (بأسلوب سند القبض المرفق)
+    ctx.save();
+    const boxW = 160, boxH = 42, boxX = rx - boxW, boxY = 178;
 
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#8a7d76';
-  ctx.font = 'bold 13px Tajawal, sans-serif';
-  ctx.fillText('المبلغ بالريال السعودي', boxX + boxW / 2, boxY - 8);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#8a7d76';
+    ctx.font = 'bold 13px Tajawal, sans-serif';
+    ctx.fillText('المبلغ بالريال السعودي', boxX + boxW / 2, boxY - 8);
 
-  ctx.fillStyle = '#F3ECDD';
-  ctx.strokeStyle = '#C2AA85';
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  if (ctx.roundRect) ctx.roundRect(boxX, boxY, boxW, boxH, 7); else ctx.rect(boxX, boxY, boxW, boxH);
-  ctx.fill();
-  ctx.stroke();
+    ctx.fillStyle = '#F3ECDD';
+    ctx.strokeStyle = '#C2AA85';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(boxX, boxY, boxW, boxH, 7); else ctx.rect(boxX, boxY, boxW, boxH);
+    ctx.fill();
+    ctx.stroke();
 
-  ctx.fillStyle = '#6e1523';
-  ctx.font = 'bold 22px Tajawal, sans-serif';
-  ctx.fillText(opts.declined ? 'لا ترغب' : toArabicAmountStr(opts.amount), boxX + boxW / 2, boxY + 28);
-  ctx.restore();
+    ctx.fillStyle = '#6e1523';
+    ctx.font = 'bold 22px Tajawal, sans-serif';
+    ctx.fillText(toArabicAmountStr(opts.amount), boxX + boxW / 2, boxY + 28);
+    ctx.restore();
+  }
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#2b2321';
@@ -1759,37 +1762,55 @@ async function generateNoticeImage(opts) {
   const verb = opts.type === 'تسليم' ? 'سلّمنا مركز' : 'استلمنا من مركز';
   drawDottedField_(ctx, rx, 334, W - 160, verb + ':', opts.center || '');
 
-  // سطر: مبلغ وقدره (كتابةً) + نقداً - رقم المبلغ نفسه بارز داخل صندوق أعلى الإطار
-  drawDottedField_(ctx, rx, 376, W - 160, 'مبلغ وقدره:',
-    opts.declined ? 'لا شيء — المستلمة لا ترغب في المكافأة' : (amountToArabicWords(opts.amount) + ' نقداً'),
-    { valueFont: '16.5px Tajawal, sans-serif' });
+  if (opts.declined) {
+    // المتعاونة لا ترغب في المكافأة: بدون مبلغ ولا أشهر ولا فصل - سطر البيان فقط ثم الاسم والتوقيع
+    drawDottedField_(ctx, rx, 376, W - 160, 'وذلك:', 'المتعاونة لا ترغب في مكافأة المقصف', { valueFont: '16.5px Tajawal, sans-serif' });
+  } else {
+    // سطر: مبلغ وقدره (كتابةً) + نقداً - رقم المبلغ نفسه بارز داخل صندوق أعلى الإطار
+    drawDottedField_(ctx, rx, 376, W - 160, 'مبلغ وقدره:',
+      amountToArabicWords(opts.amount) + ' نقداً',
+      { valueFont: '16.5px Tajawal, sans-serif' });
 
-  // سطر: وذلك (السبب) - قيمة المبيعات (استلام) أو مكافأة المتعاونة (تسليم)
-  // opts.reason: نص بيان مخصص (مثل "قيمة رسوم حفل تحفيظ الصغار") يلغي البيان الافتراضي - يُستخدم لأنواع إشعارات فرعية جديدة بدون تعديل هذي الدالة
-  const reasonLine = opts.reason
-    ? opts.reason
-    : (opts.type === 'تسليم'
-      ? 'مكافأة لمتعاونة المقصف'
-      : 'قيمة مبيعات المقصف ' + monthsPhrase(opts.months) +
-        ' للفصل الدراسي ' + (opts.term || '.......') + ' لعام ' + (opts.year || '.......'));
-  drawDottedField_(ctx, rx, 418, W - 160, 'وذلك:', reasonLine, { valueFont: '16.5px Tajawal, sans-serif' });
+    // سطر: وذلك (السبب) - قيمة المبيعات (استلام) أو مكافأة المتعاونة (تسليم)
+    // opts.reason: نص بيان مخصص (مثل "قيمة رسوم حفل تحفيظ الصغار") يلغي البيان الافتراضي - يُستخدم لأنواع إشعارات فرعية جديدة بدون تعديل هذي الدالة
+    const reasonLine = opts.reason
+      ? opts.reason
+      : (opts.type === 'تسليم'
+        ? 'مكافأة لمتعاونة المقصف'
+        : 'قيمة مبيعات المقصف ' + monthsPhrase(opts.months) +
+          ' للفصل الدراسي ' + (opts.term || '.......') + ' لعام ' + (opts.year || '.......'));
+    drawDottedField_(ctx, rx, 418, W - 160, 'وذلك:', reasonLine, { valueFont: '16.5px Tajawal, sans-serif' });
+  }
 
   ctx.fillStyle = '#8C1A2C';
   // opts.centerLabel: عنوان خانة المركز (الافتراضي «المسلّمة»؛ في إشعار التسليم «المستلمة») - بدون كلمة «توقيع»
   // الأسماء الطويلة: يصغر الخط تلقائياً، ولو بعده ما اتسع يلتف على سطرين بدل ما يتداخل مع الخانة الثانية
-  drawSigCaption_(ctx, (opts.centerLabel || 'المسلّمة') + (opts.senderName ? (': ' + opts.senderName) : ''), W * 0.28, 508, 380);
-  drawSigCaption_(ctx, (opts.adminLabel || 'المستلمة') + (opts.receiverName ? (': ' + opts.receiverName) : ''), W * 0.72, 508, 380);
+  const centerCaption_ = (opts.centerLabel || 'المسلّمة') + (opts.senderName ? (': ' + opts.senderName) : '');
+  if (opts.declined) {
+    // اسم المتعاونة وتوقيعها فقط، في المنتصف (بدون خانة المسلّمة)
+    drawSigCaption_(ctx, centerCaption_, W / 2, 508, 380);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    drawSignatureFit_(ctx, sigImg, W / 2, 514, 300, 110);
+  } else {
+    drawSigCaption_(ctx, centerCaption_, W * 0.28, 508, 380);
+    drawSigCaption_(ctx, (opts.adminLabel || 'المستلمة') + (opts.receiverName ? (': ' + opts.receiverName) : ''), W * 0.72, 508, 380);
 
-  // صندوق التوقيع 300×110 (أكبر من قبل)، والصورة تنرسم داخله بنسبتها الأصلية بدون تمطيط
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  drawSignatureFit_(ctx, sigImg, W * 0.28, 514, 300, 110);
-  drawSignatureFit_(ctx, adminImg, W * 0.72, 514, 300, 110);
+    // صندوق التوقيع 300×110 (أكبر من قبل)، والصورة تنرسم داخله بنسبتها الأصلية بدون تمطيط
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    drawSignatureFit_(ctx, sigImg, W * 0.28, 514, 300, 110);
+    drawSignatureFit_(ctx, adminImg, W * 0.72, 514, 300, 110);
+  }
 
   ctx.strokeStyle = '#e8dcc8';
   ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(60, 634); ctx.lineTo(W * 0.28 + 150, 634); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(W * 0.72 - 150, 634); ctx.lineTo(W - 60, 634); ctx.stroke();
+  if (opts.declined) {
+    ctx.beginPath(); ctx.moveTo(60, 634); ctx.lineTo(W - 60, 634); ctx.stroke();
+  } else {
+    ctx.beginPath(); ctx.moveTo(60, 634); ctx.lineTo(W * 0.28 + 150, 634); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(W * 0.72 - 150, 634); ctx.lineTo(W - 60, 634); ctx.stroke();
+  }
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#8a7d76';
