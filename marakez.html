@@ -28,6 +28,21 @@ input.no-spin { -moz-appearance: textfield; appearance: textfield; }
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script src="push.js?v=4" defer></script>
+<style>
+/* الإشعار يبقى ظاهراً بأعلى الشاشة أثناء تعبئة الخانات تحته */
+#noticePreviewCard.np-sticky { position: sticky; top: 0; z-index: 25; padding: 8px 10px 10px; margin-bottom: 12px;
+  box-shadow: 0 6px 16px rgba(0,0,0,0.10); background: #fff; }
+#noticePreviewCard .np-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#noticePreviewCard .np-head h3 { margin: 0; font-size: 1rem; color: var(--maroon); }
+#noticePreviewCard .np-hint { font-size: 0.78rem; color: #8a7a6a; }
+#noticePreviewCard .np-tog { border: 1.5px solid var(--gold-light); background: #fff; color: var(--maroon); border-radius: 999px;
+  padding: 4px 12px; font: 700 0.8rem 'Tajawal', sans-serif; cursor: pointer; white-space: nowrap; }
+#noticePreviewCard .notice-preview { margin-top: 6px; max-height: 34vh; object-fit: contain; background: #FBF8F3; cursor: zoom-in; display: block; }
+#noticePreviewCard.np-small .notice-preview { max-height: 15vh; }
+@media (min-width: 900px) { #noticePreviewCard .notice-preview { max-height: 42vh; } }
+.np-full { position: fixed; inset: 0; z-index: 2000; background: rgba(30,15,15,0.85); display: flex; align-items: center; justify-content: center; padding: 12px; cursor: zoom-out; }
+.np-full img { max-width: 100%; max-height: 100%; border-radius: 10px; background: #fff; }
+</style>
 </head>
 <body>
 
@@ -564,10 +579,12 @@ input.no-spin { -moz-appearance: textfield; appearance: textfield; }
     <div id="noticeFormView" class="hidden">
       <a class="back-link" onclick="showView('homeView')">⟵ رجوع</a>
       <!-- الإشعار يظهر بالأعلى ويتعبّى تلقائياً أثناء الكتابة بالخانات تحته -->
-      <div class="card" id="noticePreviewCard">
-        <h3 style="margin-top:0;color:var(--maroon);">الإشعار</h3>
-        <div style="font-size:0.85rem;color:#8a7a6a;margin:-4px 0 8px;">يتعبّى تلقائياً من البيانات اللي تكتبينها تحت</div>
-        <img id="noticePreviewImg" class="notice-preview" alt="الإشعار">
+      <div class="card np-sticky" id="noticePreviewCard">
+        <div class="np-head">
+          <div><h3>الإشعار</h3><div class="np-hint">يبقى ظاهراً ويتعبّى وأنتِ تكتبين تحت · اضغطي عليه للتكبير</div></div>
+          <button type="button" class="np-tog" id="npToggle" onclick="toggleNoticePreviewSize_()">تصغير</button>
+        </div>
+        <img id="noticePreviewImg" class="notice-preview" alt="الإشعار" onclick="openNoticePreviewFull_()">
       </div>
       <div class="card">
         <h3 style="margin-top:0;color:var(--maroon);" id="noticeFormTitle">إشعار</h3>
@@ -1720,7 +1737,26 @@ function livePreview_() {
   if (livePreviewTimer_) clearTimeout(livePreviewTimer_);
   livePreviewTimer_ = setTimeout(renderLivePreview_, 250);
 }
-function previewNotice() { livePreview_(); }   // للتوافق مع أي استدعاء قديم
+function toggleNoticePreviewSize_() {
+  const c = document.getElementById('noticePreviewCard');
+  const small = c.classList.toggle('np-small');
+  document.getElementById('npToggle').textContent = small ? 'تكبير' : 'تصغير';
+  try { localStorage.setItem('mq_np_small', small ? '1' : ''); } catch (e) {}
+}
+function openNoticePreviewFull_() {
+  const src = document.getElementById('noticePreviewImg').src;
+  if (!src) return;
+  const ov = document.createElement('div');
+  ov.className = 'np-full';
+  const im = document.createElement('img'); im.src = src; im.alt = 'الإشعار';
+  ov.appendChild(im);
+  ov.onclick = function () { ov.remove(); };
+  document.body.appendChild(ov);
+}
+(function () {   // نتذكّر اختيار الحجم (مكبّر/مصغّر) بين الإشعارات
+  try { if (localStorage.getItem('mq_np_small') === '1') { document.getElementById('noticePreviewCard').classList.add('np-small'); document.getElementById('npToggle').textContent = 'تكبير'; } } catch (e) {}
+})();
+function previewNotice() { livePreview_(); }
 (function () {
   const v = document.getElementById('noticeFormView');
   if (!v) return;
