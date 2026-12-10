@@ -121,6 +121,10 @@ input.no-spin { -moz-appearance: textfield; appearance: textfield; }
           <div class="ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/><circle cx="12" cy="9" r="1"/></svg></div>
           <span class="label">إشعار تسليم رسوم حفل تحفيظ الصغار</span>
         </div>
+        <div class="icon-btn" id="noticeAckTile" onclick="openNoticeForm('إقرار')">
+          <div class="ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><circle cx="12" cy="15" r="3.2"/><path d="M10.7 15l1 1 1.7-1.9"/></svg></div>
+          <span class="label">إقرار عدم الرغبة في المكافأة</span>
+        </div>
         <div class="icon-btn" onclick="showView('returnsView')">
           <div class="ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 8 5 12l4 4"/><path d="M5 12h9a5 5 0 0 1 5 5v1"/></svg></div>
           <span class="label">البضائع المرتجعة</span>
@@ -581,7 +585,7 @@ input.no-spin { -moz-appearance: textfield; appearance: textfield; }
       <!-- الإشعار يظهر بالأعلى ويتعبّى تلقائياً أثناء الكتابة بالخانات تحته -->
       <div class="card np-sticky" id="noticePreviewCard">
         <div class="np-head">
-          <div><h3>الإشعار</h3><div class="np-hint">يبقى ظاهراً ويتعبّى وأنتِ تكتبين تحت · اضغطي عليه للتكبير</div></div>
+          <div><h3 id="noticePreviewTitle">الإشعار</h3><div class="np-hint">يبقى ظاهراً ويتعبّى وأنتِ تكتبين تحت · اضغطي عليه للتكبير</div></div>
           <button type="button" class="np-tog" id="npToggle" onclick="toggleNoticePreviewSize_()">تصغير</button>
         </div>
         <img id="noticePreviewImg" class="notice-preview" alt="الإشعار" onclick="openNoticePreviewFull_()">
@@ -591,12 +595,6 @@ input.no-spin { -moz-appearance: textfield; appearance: textfield; }
 
         <label id="senderNameLabel">اسم المسلّمة</label>
         <input type="text" id="senderName" placeholder="اكتبي اسمك">
-
-        <!-- إشعار تسليم المكافأة فقط: المتعاونة لا ترغب في المكافأة -->
-        <label id="rewardDeclineRow" class="hidden" style="display:flex;align-items:center;gap:10px;margin-top:14px;padding:10px 14px;border:1.5px dashed var(--gold-light);border-radius:12px;background:#FBF8F3;cursor:pointer;font-weight:700;color:var(--maroon);">
-          <input type="checkbox" id="rewardDecline" onchange="onRewardDeclineChange_()" style="width:20px;height:20px;margin:0;accent-color:var(--maroon);">
-          المتعاونة لا ترغب في المكافأة
-        </label>
 
         <!-- إشعار تسليم المكافأة: المبلغ المفترض تسليمه لمتعاونة المقصف = ١٠٪ من «المطلوب تسليمه» في بيان الفواتير (يُحسب تلقائياً) -->
         <div id="rewardCalcBox" class="hidden" style="margin-top:12px;border:1px solid var(--gold-light);border-radius:12px;overflow:hidden;background:#fff;">
@@ -986,7 +984,7 @@ function showDashboard() {
    العرض والجداول والتصدير شغالة، وإضافة المرفقات تضل شغالة زي ما هي دايماً. */
 function applyReadOnlyRestrictions() {
   if (!isReadOnlyCenter) return;
-  ['noticeReceiveTile', 'noticeDeliverTile', 'noticeFeeTile', 'ordersTile',
+  ['noticeReceiveTile', 'noticeDeliverTile', 'noticeFeeTile', 'noticeAckTile', 'ordersTile',
    'salesAddCard', 'invoicesAddCard', 'returnsAddCard', 'difficultyAddCard'
   ].forEach(function (id) {
     const el = document.getElementById(id);
@@ -1679,7 +1677,8 @@ function openNoticeForm(type, reason) {
   endSignMode_(true);
   currentNoticeType = type;
   currentNoticeReason = reason || '';
-  document.getElementById('noticeFormTitle').textContent = 'إشعار ' + type;
+  document.getElementById('noticeFormTitle').textContent = type === 'إقرار' ? 'إقرار عدم الرغبة في المكافأة' : ('إشعار ' + type);
+  document.getElementById('noticePreviewTitle').textContent = type === 'إقرار' ? 'الإقرار' : 'الإشعار';
   applyNoticeNameLabel_(type === 'تسليم');   // إشعار التسليم: المركز هي المستلمة والإدارة هي المسلّمة
   document.getElementById('senderName').value = '';
   document.getElementById('noticeAmount').value = '';
@@ -1689,8 +1688,10 @@ function openNoticeForm(type, reason) {
   document.getElementById('noticePreviewCard').classList.remove('hidden');
   document.getElementById('noticePreviewImg').removeAttribute('src');
   document.getElementById('noticeSuccess').style.display = 'none';
+  document.getElementById('noticeSuccess').textContent = type === 'إقرار' ? 'تم حفظ الإقرار وإشعار الإدارة ✅' : 'تم الإرسال بنجاح، بانتظار الاطلاع من الإدارة ✅';
   document.getElementById('noticeError').style.display = 'none';
   document.getElementById('sendNoticeBtn').classList.remove('hidden');
+  document.getElementById('sendNoticeBtn').textContent = type === 'إقرار' ? 'حفظ الإقرار' : 'إرسال إلى إدارة وحدة المقاصف';
   showView('noticeFormView');
   setTimeout(livePreview_, 150);
   loadFormNotices_();
@@ -1738,27 +1739,29 @@ let livePreviewTimer_ = null, livePreviewSeq_ = 0;
 /* إشعار تسليم المكافأة الجديد (مو توقيع على إشعار أنشأته الإدارة):
    المستلمة = متعاونة المقصف (الخانة الأولى + التوقيع الأول)، والمسلّمة = المديرة نيابةً عن وحدة المقاصف */
 function isRewardMode_() { return currentNoticeType === 'تسليم' && !currentNoticeReason && !signingNoticeId_; }
-function rewardDeclined_() { const c = document.getElementById('rewardDecline'); return isRewardMode_() && !!(c && c.checked); }
+/* «إقرار عدم الرغبة في المكافأة»: نوع مستقل، خانتان فقط (اسم المتعاونة وتوقيعها) */
+function isAckMode_() { return currentNoticeType === 'إقرار'; }
+function noticeSendBtnLabel_() { return isAckMode_() ? 'حفظ الإقرار' : 'إرسال إلى إدارة وحدة المقاصف'; }
 function applyRewardMode_() {
   const on = isRewardMode_();
+  const ack = isAckMode_();
+  /* خانة المسلّمة نيابةً عن الوحدة: في إشعار تسليم المكافأة فقط */
   document.getElementById('rewardGiverBox').classList.toggle('hidden', !on);
-  document.getElementById('rewardDeclineRow').classList.toggle('hidden', !on);
-  document.getElementById('rewardDeclineRow').style.display = on ? 'flex' : 'none';
-  document.getElementById('rewardDecline').checked = false;
+  /* الإقرار: بدون مبلغ ولا أشهر ولا فصل ولا حساب مكافأة ولا خانة مسلّمة */
+  document.getElementById('noticeAmountBox').classList.toggle('hidden', ack);
+  document.getElementById('noticeSalesInfoBox').classList.toggle('hidden', ack);
+  document.getElementById('rewardCalcBox').classList.toggle('hidden', ack || !on);
   document.getElementById('rewardGiverName').value = '';
-  if (on) document.getElementById('senderNameLabel').textContent = 'اسم المستلمة (متعاونة المقصف)';
-  document.getElementById('sigPadLabel').textContent = on ? 'توقيع المستلمة' : 'التوقيع';
-  onRewardDeclineChange_();
+  if (ack) {
+    document.getElementById('senderNameLabel').textContent = 'اسم متعاونة المقصف';
+    document.getElementById('senderName').placeholder = 'اكتبي اسم متعاونة المقصف';
+    document.getElementById('sigPadLabel').textContent = 'توقيع المتعاونة';
+  } else {
+    document.getElementById('senderNameLabel').textContent = on ? 'اسم المستلمة (متعاونة المقصف)' : (currentNoticeType === 'تسليم' ? 'اسم المستلمة' : 'اسم المسلّمة');
+    document.getElementById('senderName').placeholder = 'اكتبي اسمك';
+    document.getElementById('sigPadLabel').textContent = on ? 'توقيع المستلمة' : 'التوقيع';
+  }
   if (on) { setSigMode('sigPadGiver', 'draw'); setTimeout(function () { setupSignatureWidget('sigPadGiver'); clearSignatureWidget('sigPadGiver'); }, 60); }
-}
-function onRewardDeclineChange_() {
-  const declined = rewardDeclined_();
-  document.getElementById('noticeAmountBox').classList.toggle('hidden', declined);
-  document.getElementById('rewardCalcBox').classList.toggle('hidden', declined || !isRewardMode_());
-  /* المتعاونة لا ترغب: تبقى فقط خانة اسمها وتوقيعها - نخفي الأشهر والفصل والعام وخانة المسلّمة */
-  document.getElementById('noticeSalesInfoBox').classList.toggle('hidden', declined);
-  document.getElementById('rewardGiverBox').classList.toggle('hidden', declined || !isRewardMode_());
-  if (!declined && isRewardMode_()) setTimeout(function () { setupSignatureWidget('sigPadGiver'); }, 60);
   livePreview_();
 }
 
@@ -1771,16 +1774,22 @@ function noticeImageOpts_() {
   let sigDataUrl = getSignatureDataUrl('sigPad');
   if (sigLooksBlank_('sigPad', sigDataUrl)) sigDataUrl = '';
   const today = todayStr();
+  if (isAckMode_()) {
+    return {
+      type: 'إقرار', ack: true, center: currentCenter, amount: 0, sigDataUrl: sigDataUrl,
+      senderName: senderName, day: dayNameFor(today), date: today,
+      months: [], term: '', year: '', reason: ''
+    };
+  }
   if (isRewardMode_()) {
     let giverSig = getSignatureDataUrl('sigPadGiver');
     if (sigLooksBlank_('sigPadGiver', giverSig)) giverSig = '';
-    const declined = rewardDeclined_();
     return {
-      type: currentNoticeType, center: currentCenter, amount: declined ? 0 : amount, sigDataUrl: sigDataUrl,
-      adminSigDataUrl: declined ? '' : giverSig, declined: declined,
-      senderName: senderName, receiverName: declined ? '' : document.getElementById('rewardGiverName').value.trim(),
+      type: currentNoticeType, center: currentCenter, amount: amount, sigDataUrl: sigDataUrl,
+      adminSigDataUrl: giverSig,
+      senderName: senderName, receiverName: document.getElementById('rewardGiverName').value.trim(),
       day: dayNameFor(today), date: today,
-      months: declined ? [] : months, term: declined ? '' : term, year: declined ? '' : year, reason: '',
+      months: months, term: term, year: year, reason: '',
       centerLabel: 'المستلمة', adminLabel: 'المسلّمة'
     };
   }
@@ -1843,13 +1852,17 @@ function sendNotice() {
   const fail = function (msg) { errBox.textContent = msg; errBox.style.display = 'block'; errBox.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
   errBox.style.display = 'none';
   const o = noticeImageOpts_();
-  if (!o.senderName) return fail('أدخلي اسم ' + (currentNoticeType === 'تسليم' ? 'المستلمة' : 'المسلّمة'));
-  if (!o.amount && !o.declined) return fail('أدخلي المبلغ');
-  if (!o.declined && (!o.months.length || !o.term || !o.year)) return fail('اختاري شهر واحد أو أكثر، والفصل الدراسي، والعام');
-  if (!o.sigDataUrl) return fail(isRewardMode_() ? 'توقيع المستلمة إجباري' : 'التوقيع إجباري: وقّعي في خانة التوقيع أولاً');
-  if (isRewardMode_() && !o.declined) {
-    if (!o.receiverName) return fail('أدخلي اسم المسلّمة (نيابةً عن وحدة المقاصف)');
-    if (!o.adminSigDataUrl) return fail('توقيع المسلّمة إجباري');
+  if (!o.senderName) return fail('أدخلي اسم ' + (isAckMode_() ? 'متعاونة المقصف' : (currentNoticeType === 'تسليم' ? 'المستلمة' : 'المسلّمة')));
+  if (isAckMode_()) {
+    if (!o.sigDataUrl) return fail('توقيع المتعاونة إجباري');
+  } else {
+    if (!o.amount) return fail('أدخلي المبلغ');
+    if (!o.months.length || !o.term || !o.year) return fail('اختاري شهر واحد أو أكثر، والفصل الدراسي، والعام');
+    if (!o.sigDataUrl) return fail(isRewardMode_() ? 'توقيع المستلمة إجباري' : 'التوقيع إجباري: وقّعي في خانة التوقيع أولاً');
+    if (isRewardMode_()) {
+      if (!o.receiverName) return fail('أدخلي اسم المسلّمة (نيابةً عن وحدة المقاصف)');
+      if (!o.adminSigDataUrl) return fail('توقيع المسلّمة إجباري');
+    }
   }
   const btn = document.getElementById('sendNoticeBtn');
   btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
@@ -1859,7 +1872,7 @@ function sendNotice() {
     document.getElementById('noticePreviewImg').src = dataUrl;
     return sendNoticeNow_();
   }).catch(function () {
-    btn.disabled = false; btn.textContent = 'إرسال إلى إدارة وحدة المقاصف';
+    btn.disabled = false; btn.textContent = noticeSendBtnLabel_();
     fail('تعذّر الإرسال، تأكدي من الاتصال بالإنترنت وأعيدي المحاولة');
   });
 }
@@ -1885,18 +1898,17 @@ function sendNoticeNow_() {
     center: currentCenter,
     senderName: senderName,
     receiverName: currentNoticeType === 'تسليم' ? senderName : undefined,   // إشعار التسليم: اسم المستلمة (المركز)
-    giverName: (isRewardMode_() && !rewardDeclined_()) ? document.getElementById('rewardGiverName').value.trim() : undefined,   // المسلّمة نيابةً عن الوحدة (لا تظهر لو المتعاونة لا ترغب)
-    giverSignature: (isRewardMode_() && !rewardDeclined_()) ? getSignatureDataUrl('sigPadGiver') : undefined,
-    declined: rewardDeclined_() ? 'نعم' : '',
-    amount: rewardDeclined_() ? 0 : amount,
-    month: rewardDeclined_() ? '' : months.join('، '),
-    term: rewardDeclined_() ? '' : term,
-    year: rewardDeclined_() ? '' : year,
+    giverName: isRewardMode_() ? document.getElementById('rewardGiverName').value.trim() : undefined,   // المسلّمة نيابةً عن الوحدة
+    giverSignature: isRewardMode_() ? getSignatureDataUrl('sigPadGiver') : undefined,
+    amount: isAckMode_() ? 0 : amount,
+    month: isAckMode_() ? '' : months.join('، '),
+    term: isAckMode_() ? '' : term,
+    year: isAckMode_() ? '' : year,
     reason: currentNoticeReason,
     signature: sigDataUrl,
     noticeImage: currentNoticeDataUrl
   })).then(function (r) {
-    btn.disabled = false; btn.textContent = 'إرسال إلى إدارة وحدة المقاصف';
+    btn.disabled = false; btn.textContent = noticeSendBtnLabel_();
     if (r.ok) {
       document.getElementById('noticeSuccess').style.display = 'block';
       btn.classList.add('hidden');
@@ -1930,8 +1942,8 @@ function loadNotices() {
       const senderEsc = String(n['اسم المسلّمة'] || '').replace(/'/g, "\\'");
       div.innerHTML =
         '<div>' +
-          '<div>إشعار ' + n['النوع'] + ' - ' + (String(n['لا ترغب'] || '') === 'نعم' ? 'المتعاونة لا ترغب في المكافأة' : Number(n['المبلغ']).toFixed(2) + ' ريال') + '</div>' +
-          '<div class="meta">' + formatDayDateTime(n['يوم الإرسال'], n['تاريخ الإرسال'], n['وقت الإرسال']) + (n['اسم المسلّمة'] ? (' · المسلّمة: ' + n['اسم المسلّمة']) : '') + '</div>' +
+          '<div>' + (n['النوع'] === 'إقرار' ? 'إقرار' : 'إشعار ' + n['النوع']) + ' - ' + (String(n['لا ترغب'] || '') === 'نعم' ? 'المتعاونة لا ترغب في المكافأة' : Number(n['المبلغ']).toFixed(2) + ' ريال') + '</div>' +
+          '<div class="meta">' + formatDayDateTime(n['يوم الإرسال'], n['تاريخ الإرسال'], n['وقت الإرسال']) + (n['اسم المسلّمة'] ? (' · ' + (n['النوع'] === 'إقرار' ? 'المتعاونة' : 'المسلّمة') + ': ' + n['اسم المسلّمة']) : '') + '</div>' +
           (n['الشهر'] ? '<div class="meta">مبيعات ' + n['الشهر'] + ' · الفصل ' + n['الفصل الدراسي'] + ' · ' + n['العام'] + '</div>' : '') +
           '<div class="row-actions" style="margin-top:6px;">' +
             noticeActionsHtml_(n, isReadOnlyCenter) +
@@ -1958,8 +1970,8 @@ function buildNoticeItem_(n) {
   const senderEsc = String(n['اسم المسلّمة'] || '').replace(/'/g, "\\'");
   div.innerHTML =
     '<div>' +
-      '<div>إشعار ' + n['النوع'] + ' - ' + (String(n['لا ترغب'] || '') === 'نعم' ? 'المتعاونة لا ترغب في المكافأة' : Number(n['المبلغ']).toFixed(2) + ' ريال') + '</div>' +
-      '<div class="meta">' + formatDayDateTime(n['يوم الإرسال'], n['تاريخ الإرسال'], n['وقت الإرسال']) + (n['اسم المسلّمة'] ? (' · المسلّمة: ' + n['اسم المسلّمة']) : '') + '</div>' +
+      '<div>' + (n['النوع'] === 'إقرار' ? 'إقرار' : 'إشعار ' + n['النوع']) + ' - ' + (String(n['لا ترغب'] || '') === 'نعم' ? 'المتعاونة لا ترغب في المكافأة' : Number(n['المبلغ']).toFixed(2) + ' ريال') + '</div>' +
+      '<div class="meta">' + formatDayDateTime(n['يوم الإرسال'], n['تاريخ الإرسال'], n['وقت الإرسال']) + (n['اسم المسلّمة'] ? (' · ' + (n['النوع'] === 'إقرار' ? 'المتعاونة' : 'المسلّمة') + ': ' + n['اسم المسلّمة']) : '') + '</div>' +
       (n['الشهر'] ? '<div class="meta">مبيعات ' + n['الشهر'] + ' · الفصل ' + n['الفصل الدراسي'] + ' · ' + n['العام'] + '</div>' : '') +
       '<div class="row-actions" style="margin-top:6px;">' +
         noticeActionsHtml_(n, ro) +
@@ -1982,13 +1994,16 @@ function buildNoticeItem_(n) {
 function loadFormNotices_() {
   const box = document.getElementById('formNoticesList');
   if (!box) return;
-  document.getElementById('formNoticesTitle').textContent = 'إشعارات ' + currentNoticeType + (currentNoticeReason ? ' ' + currentNoticeReason.replace(/^قيمة\s*/, '') : '') + ' المسجّلة (الفصل الحالي)';
+  const isAckList_ = currentNoticeType === 'إقرار';
+  document.getElementById('formNoticesTitle').textContent = isAckList_
+    ? 'إقرارات عدم الرغبة المسجّلة (الفصل الحالي)'
+    : ('إشعارات ' + currentNoticeType + (currentNoticeReason ? ' ' + currentNoticeReason.replace(/^قيمة\s*/, '') : '') + ' المسجّلة (الفصل الحالي)');
   box.innerHTML = 'جاري التحميل...';
   callApi('getCenterNotices', { center: currentCenter, term: 'current' }).then(function (r) {
     const list = ((r && r.notices) || []).filter(function (n) { return n['النوع'] === currentNoticeType && String(n['بيان مخصص'] || '') === String(currentNoticeReason || ''); })
       .sort(function (a, b) { return (b._row || 0) - (a._row || 0); });
     formNoticesCache_ = list;
-    if (!r || !r.ok || !list.length) { box.innerHTML = 'لا توجد إشعارات ' + currentNoticeType + ' مسجّلة بعد'; return; }
+    if (!r || !r.ok || !list.length) { box.innerHTML = isAckList_ ? 'لا توجد إقرارات مسجّلة بعد' : ('لا توجد إشعارات ' + currentNoticeType + ' مسجّلة بعد'); return; }
     box.innerHTML = '';
     list.forEach(function (n) { box.appendChild(buildNoticeItem_(n)); });
   });
@@ -2006,6 +2021,7 @@ function nrEsc_(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, funct
 
 function noticeActionsHtml_(n, ro) {
   if (ro) return '';
+  if (String(n['النوع'] || '').trim() === 'إقرار') return '';   // الإقرار يُغلق تلقائياً «تم الاطلاع» ولا يُعدّل من المركز
   if (n['الحالة'] !== 'تم الاطلاع') {
     const isRecv = noticeIsRecvFlag_(n);
     const senderEsc = String((isRecv ? n['اسم المستلمة'] : n['اسم المسلّمة']) || '').replace(/'/g, "\\'");

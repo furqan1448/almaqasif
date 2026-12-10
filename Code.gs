@@ -3392,8 +3392,39 @@ function getMasoulaDashboard_(p) {
 function submitNotice_(p) {
   // التوقيع إجباري: ما يُحفظ أي إشعار استلام/تسليم بدون صورة توقيع
   if (!/^data:image\//.test(String((p && p.signature) || ''))) return { ok: false, error: 'التوقيع إجباري: وقّعي في خانة التوقيع قبل الإرسال' };
+
+  // «إقرار عدم الرغبة في المكافأة»: نوع مستقل عن إشعار التسليم.
+  // فيه اسم متعاونة المقصف وتوقيعها فقط، ويُحفظ بحالة «تم الاطلاع» مباشرةً (يُغلق تلقائياً)
+  // ولا يدخل في إجماليات إشعارات التسليم ولا في حساب الأرباح.
+  if (String(p.type || '').trim() === 'إقرار') {
+    const ackCenter_ = String(p.center || '').trim();
+    const ackPerson_ = String(p.senderName || '').trim();
+    if (!ackCenter_) return { ok: false, error: 'المركز غير محدد' };
+    if (!ackPerson_) return { ok: false, error: 'أدخلي اسم متعاونة المقصف' };
+    const ackSh_ = sheet_('الإشعارات');
+    const ackId_ = Utilities.getUuid();
+    const ackNow_ = nowParts_();
+    const ackImageUrl_ = saveImage_(p.noticeImage,
+      noticeFileName_('إقرار', 'عدم الرغبة في المكافأة', ackCenter_, ackNow_.date, ackId_),
+      ['الإشعارات', ackCenter_]);
+    ensureNoticeCol_(ackSh_, 'لا ترغب');
+    appendRowByHeaders_(ackSh_, {
+      'معرف': ackId_, 'النوع': 'إقرار', 'اسم المركز': ackCenter_,
+      'يوم الإرسال': ackNow_.day, 'تاريخ الإرسال': ackNow_.date, 'وقت الإرسال': ackNow_.time,
+      'اسم المسلّمة': ackPerson_, 'اسم المستلمة': '', 'لا ترغب': 'نعم',
+      'المبلغ': 0, 'الشهر': '', 'الفصل الدراسي': '', 'العام': '', 'بيان مخصص': '',
+      'رابط صورة الإشعار': ackImageUrl_, 'رابط صورة الإشعار الموقع': ackImageUrl_,
+      'الحالة': 'تم الاطلاع',
+      'يوم اطلاع الإدارة': ackNow_.day, 'تاريخ اطلاع الإدارة': ackNow_.date, 'وقت اطلاع الإدارة': ackNow_.time,
+      'بيانات توقيع المركز': p.signature || ''
+    });
+    invalidateCache_('الإشعارات');
+    pushNotify_(['admin'], 'إقرار بعدم الرغبة في المكافأة',
+      centerDisplay_(ackCenter_) + ' — متعاونة المقصف: ' + ackPerson_ + ' — لا ترغب في مكافأة المقصف', 'notice');
+    return { ok: true, id: ackId_ };
+  }
+
   // إشعار تسليم المكافأة من المديرة نيابةً عن وحدة المقاصف: اسم المسلّمة وتوقيعها إجباريان
-  // «المتعاونة لا ترغب في المكافأة»: يكفي اسم المتعاونة وتوقيعها (بدون المسلّمة ولا المبلغ ولا الأشهر)
   const wantsDecline_ = String(p.type || '').trim() === 'تسليم' && !p.reason && String(p.declined || '') === 'نعم';
   const byCenter_ = String(p.type || '').trim() === 'تسليم' && !p.reason && (String(p.giverName || '').trim() !== '' || wantsDecline_);
   if (byCenter_ && !wantsDecline_ && !/^data:image\//.test(String(p.giverSignature || ''))) return { ok: false, error: 'توقيع المسلّمة إجباري' };

@@ -68,9 +68,10 @@
             <div>
               <label>نوع الإشعار</label>
               <select id="noticeTypeFilter" onchange="renderNoticeLists()">
-                <option value="">الكل (استلام وتسليم)</option>
+                <option value="">الكل (استلام وتسليم وإقرار)</option>
                 <option value="استلام">استلام</option>
                 <option value="تسليم">تسليم</option>
+                <option value="إقرار">إقرار عدم الرغبة</option>
               </select>
             </div>
             <div>
@@ -443,8 +444,8 @@ function buildNoticeRow_(n, isPending) {
     : formatDayDateTime(n['يوم اطلاع الإدارة'], n['تاريخ اطلاع الإدارة'], n['وقت اطلاع الإدارة']);
   div.innerHTML =
     '<div>' +
-      '<div><strong>' + n['اسم المركز'] + '</strong> - إشعار ' + n['النوع'] + '</div>' +
-      '<div class="meta">' + Number(n['المبلغ']).toFixed(2) + ' ريال · ' + timeInfo + '</div>' +
+      '<div><strong>' + n['اسم المركز'] + '</strong> - ' + (String(n['النوع'] || '').trim() === 'إقرار' ? 'إقرار عدم الرغبة' : ('إشعار ' + n['النوع'])) + '</div>' +
+      '<div class="meta">' + (String(n['لا ترغب'] || '') === 'نعم' ? '<b style="color:#8C1A2C;">المتعاونة لا ترغب في المكافأة</b>' : Number(n['المبلغ']).toFixed(2) + ' ريال') + ' · ' + timeInfo + '</div>' +
       salesInfo +
     '</div>' +
     '<span class="status-pill ' + (isPending ? 'pending' : 'done') + '">' + (isPending ? 'بانتظار الاطلاع' : 'تم الاطلاع') + '</span>';

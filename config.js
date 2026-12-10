@@ -1713,11 +1713,43 @@ async function generateNoticeImage(opts) {
 
   ctx.fillStyle = '#8C1A2C';
   ctx.font = 'bold 34px Amiri, serif';
-  ctx.fillText('إشعار ' + opts.type, W / 2, 192);
+  const isAckDoc_ = !!opts.ack || String(opts.type || '').trim() === 'إقرار';
+  ctx.fillText(isAckDoc_ ? 'إقرار' : ('إشعار ' + opts.type), W / 2, 192);
 
   ctx.strokeStyle = '#C2AA85';
   ctx.lineWidth = 3;
   ctx.strokeRect(40, 148, W - 80, 330);
+
+  // «إقرار عدم الرغبة في المكافأة»: نص الإقرار ثم الاسم والتوقيع والتاريخ فقط
+  // (بدون مبلغ ولا أشهر ولا فصل ولا خانة مسلّمة)
+  if (isAckDoc_) {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#2b2321';
+    ctx.font = '22px Tajawal, sans-serif';
+    const ackCenterName_ = String(opts.center || '').trim();
+    const ackCenterPhrase_ = /^مركز\s/.test(ackCenterName_) ? ackCenterName_ : ('مركز ' + (ackCenterName_ || '.......'));
+    const ackLine_ = 'أقرّ أنا متعاونة مقصف ' + ackCenterPhrase_ + ' بعدم رغبتي في الحصول على مكافأة المقصف';
+    wrapText_(ctx, ackLine_, W / 2, 232, W - 200, 38);
+
+    drawDottedField_(ctx, W - 90, 404, W - 180, 'الاسم:', opts.senderName || '', { valueFont: '19px Tajawal, sans-serif' });
+
+    drawSigCaption_(ctx, 'التوقيع:', W / 2, 508, 380);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    drawSignatureFit_(ctx, sigImg, W / 2, 514, 340, 100);
+
+    const ackHijri_ = opts.date ? toHijriNumericStr(opts.date) : '';
+    const ackGreg_ = opts.date ? toGregorianArabicStr(opts.date) : '';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#2b2321';
+    ctx.font = '20px Tajawal, sans-serif';
+    ctx.fillText('التاريخ: ' + ackHijri_ + (ackGreg_ ? (' (' + ackGreg_ + ')') : ''), W / 2, 660);
+
+    ctx.fillStyle = '#8a7d76';
+    ctx.font = '16px Tajawal, sans-serif';
+    ctx.fillText('تم إنشاء هذا الإقرار آلياً عبر نظام وحدة المقاصف', W / 2, H - 16);
+    return canvas.toDataURL('image/png');
+  }
 
   ctx.textAlign = 'right';
   ctx.fillStyle = '#2b2321';
@@ -2133,7 +2165,11 @@ function getSignatureDataUrl(id) {
 /* -------- شريط إجمالي مبالغ الإشعارات (استلام / تسليم) --------
    list: مصفوفة إشعارات (كل إشعار فيه 'النوع' و 'المبلغ') - يرجّع عنصر HTML جاهز أو null لو القائمة فاضية */
 function buildNoticesTotalsBar_(list) {
-  list = (list || []).filter(function (n) { return n['الحالة'] !== 'بانتظار توقيع المركز'; });
+  list = (list || []).filter(function (n) {
+    return n['الحالة'] !== 'بانتظار توقيع المركز' &&
+      String(n['النوع'] || '').trim() !== 'إقرار' &&
+      String(n['لا ترغب'] || '').trim() !== 'نعم';   /* الإقرارات القديمة المحفوظة كإشعار تسليم لا تُحتسب مبالغ */
+  });
   if (!list.length) return null;
   const t = { 'استلام': { sum: 0, n: 0 }, 'تسليم': { sum: 0, n: 0 } };
   list.forEach(function (n) {
@@ -3192,6 +3228,7 @@ function applyNoticeNameLabel_(isDelivery) {
 }
 
 function noticeLabel_(type, reason) {
+  if (type === 'إقرار') return 'إقرار عدم الرغبة في المكافأة';
   if (type === 'استلام') return 'إشعار استلام';
   if (reason) return 'إشعار تسليم ' + String(reason).replace(/^قيمة\s*/, '');
   return 'إشعار تسليم المكافأة';

@@ -1914,8 +1914,8 @@ function loadNotices() {
       const senderEsc = String(n['اسم المسلّمة'] || '').replace(/'/g, "\\'");
       div.innerHTML =
         '<div>' +
-          '<div>إشعار ' + n['النوع'] + ' - ' + Number(n['المبلغ']).toFixed(2) + ' ريال</div>' +
-          '<div class="meta">' + formatDayDateTime(n['يوم الإرسال'], n['تاريخ الإرسال'], n['وقت الإرسال']) + (n['اسم المسلّمة'] ? (' · المسلّمة: ' + n['اسم المسلّمة']) : '') + '</div>' +
+          '<div>' + (n['النوع'] === 'إقرار' ? 'إقرار عدم الرغبة' : 'إشعار ' + n['النوع']) + ' - ' + (String(n['لا ترغب'] || '') === 'نعم' ? 'المتعاونة لا ترغب في المكافأة' : Number(n['المبلغ']).toFixed(2) + ' ريال') + '</div>' +
+          '<div class="meta">' + formatDayDateTime(n['يوم الإرسال'], n['تاريخ الإرسال'], n['وقت الإرسال']) + (n['اسم المسلّمة'] ? (' · ' + (n['النوع'] === 'إقرار' ? 'المتعاونة' : 'المسلّمة') + ': ' + n['اسم المسلّمة']) : '') + '</div>' +
           (n['الشهر'] ? '<div class="meta">مبيعات ' + n['الشهر'] + ' · الفصل ' + n['الفصل الدراسي'] + ' · ' + n['العام'] + '</div>' : '') +
           '<div class="row-actions" style="margin-top:6px;">' +
             noticeActionsHtml_(n, false) +
@@ -1942,8 +1942,8 @@ function buildNoticeItem_(n) {
   const senderEsc = String(n['اسم المسلّمة'] || '').replace(/'/g, "\\'");
   div.innerHTML =
     '<div>' +
-      '<div>إشعار ' + n['النوع'] + ' - ' + Number(n['المبلغ']).toFixed(2) + ' ريال</div>' +
-      '<div class="meta">' + formatDayDateTime(n['يوم الإرسال'], n['تاريخ الإرسال'], n['وقت الإرسال']) + (n['اسم المسلّمة'] ? (' · المسلّمة: ' + n['اسم المسلّمة']) : '') + '</div>' +
+      '<div>' + (n['النوع'] === 'إقرار' ? 'إقرار عدم الرغبة' : 'إشعار ' + n['النوع']) + ' - ' + (String(n['لا ترغب'] || '') === 'نعم' ? 'المتعاونة لا ترغب في المكافأة' : Number(n['المبلغ']).toFixed(2) + ' ريال') + '</div>' +
+      '<div class="meta">' + formatDayDateTime(n['يوم الإرسال'], n['تاريخ الإرسال'], n['وقت الإرسال']) + (n['اسم المسلّمة'] ? (' · ' + (n['النوع'] === 'إقرار' ? 'المتعاونة' : 'المسلّمة') + ': ' + n['اسم المسلّمة']) : '') + '</div>' +
       (n['الشهر'] ? '<div class="meta">مبيعات ' + n['الشهر'] + ' · الفصل ' + n['الفصل الدراسي'] + ' · ' + n['العام'] + '</div>' : '') +
       '<div class="row-actions" style="margin-top:6px;">' +
         noticeActionsHtml_(n, ro) +
@@ -1966,13 +1966,15 @@ function buildNoticeItem_(n) {
 function loadFormNotices_() {
   const box = document.getElementById('formNoticesList');
   if (!box) return;
-  document.getElementById('formNoticesTitle').textContent = 'إشعارات ' + currentNoticeType + (currentNoticeReason ? ' ' + currentNoticeReason.replace(/^قيمة\s*/, '') : '') + ' المسجّلة (الفصل الحالي)';
+  document.getElementById('formNoticesTitle').textContent = currentNoticeType === 'إقرار'
+    ? 'إقرارات عدم الرغبة المسجّلة (الفصل الحالي)'
+    : ('إشعارات ' + currentNoticeType + (currentNoticeReason ? ' ' + currentNoticeReason.replace(/^قيمة\s*/, '') : '') + ' المسجّلة (الفصل الحالي)');
   box.innerHTML = 'جاري التحميل...';
   callApi('getCenterNotices', { center: currentCenter, term: 'current' }).then(function (r) {
     const list = ((r && r.notices) || []).filter(function (n) { return n['النوع'] === currentNoticeType && String(n['بيان مخصص'] || '') === String(currentNoticeReason || ''); })
       .sort(function (a, b) { return (b._row || 0) - (a._row || 0); });
     formNoticesCache_ = list;
-    if (!r || !r.ok || !list.length) { box.innerHTML = 'لا توجد إشعارات ' + currentNoticeType + ' مسجّلة بعد'; return; }
+    if (!r || !r.ok || !list.length) { box.innerHTML = currentNoticeType === 'إقرار' ? 'لا توجد إقرارات مسجّلة بعد' : ('لا توجد إشعارات ' + currentNoticeType + ' مسجّلة بعد'); return; }
     box.innerHTML = '';
     list.forEach(function (n) { box.appendChild(buildNoticeItem_(n)); });
   });
