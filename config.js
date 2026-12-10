@@ -1,5 +1,5 @@
 // ⚠️ حطي هنا رابط الـ Web app اللي طلعلك من Google Apps Script بعد الـ Deploy
-const API_URL = "https://script.google.com/macros/s/AKfycbyy9wXGNfG-BjUpzvPULa89LS3mvtzAc5uO2aiJOUpl5J0thGILSSpDb-57agjg8eOK/exec";
+const API_URL = "https://script.google.com/macros/s/AKfycbzbHmfm6zCehzvAgKfhvDe_f-yNsmhNRH2i-p8nLKa4_o1ODvUz18Ak6jE3YUaQrzU-/exec";
 
 // 📘 رابط دليل معايير تقييم مسؤولة المقصف (رابط Google Drive). الصقيه بين علامتي التنصيص.
 // يظهر زر «دليل معايير التقييم» داخل أيقونة «تقييم مسؤولة المقصف» بصفحة المراكز. لو تركتيه فاضي ما يظهر الزر.
@@ -3230,10 +3230,11 @@ function startSignAdminNotice_(n) {
     if (back && back.nextSibling) view.insertBefore(b, back.nextSibling); else view.insertBefore(b, view.firstChild);
   }
   b.innerHTML = '<strong style="color:var(--maroon);">أنشأت الإدارة هذا الإشعار نيابةً عنكم.</strong>' +
-    '<div style="margin-top:6px;font-size:0.92rem;">راجعي البيانات أدناه ثم وقّعي في خانة التوقيع واضغطي «معاينة الإشعار» ثم «إرسال».</div>' +
+    '<div style="margin-top:6px;font-size:0.92rem;">راجعي البيانات أدناه ثم وقّعي في خانة التوقيع واضغطي «إرسال».</div>' +
     '<a href="#" id="signNoticeCancel" style="display:inline-block;margin-top:8px;font-size:0.88rem;color:var(--maroon);text-decoration:underline;">إلغاء التوقيع</a>';
   document.getElementById('signNoticeCancel').onclick = function (e) { e.preventDefault(); endSignMode_(true); };
-  const pv = document.getElementById('noticePreviewCard'); if (pv) pv.classList.add('hidden');
+  const pv = document.getElementById('noticePreviewCard'); if (pv) pv.classList.remove('hidden');
+  if (typeof livePreview_ === 'function') setTimeout(livePreview_, 100);   // الإشعار يتعبّى تلقائياً بالأعلى
   const sb = document.getElementById('sendNoticeBtn'); if (sb) sb.classList.remove('hidden');
   const ok = document.getElementById('noticeSuccess'); if (ok) ok.style.display = 'none';
   view.scrollIntoView({ behavior: 'smooth', block: 'start' });
