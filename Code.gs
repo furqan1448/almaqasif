@@ -1305,6 +1305,74 @@ function skipColsFor_(name) {
   return SKIP_READ_COLS_[base] || null;
 }
 
+/* ⚡ تسريع: أعمدة ثقيلة أخرى (تواقيع base64 + بيانات تقرير الزيارة) كانت تُخزَّن كاملة بالكاش وتُنقل مع كل طلب
+   يلمس شيتها — حتى عدّاد «بانتظار توقيعكِ» بالصفحة الرئيسية لكل مركز ولوحة الإدارة. ومع تراكم التقارير والبطاقات
+   يكبر الحجم لعدة ميقابايت فيبطؤ كل شيء (وتطرد هذه الأجزاء الضخمة بقية الشيتات من الكاش).
+   الحين: بالقراءة العادية تُستبدل قيمة هالأعمدة بـ 'HAS' (لو فيها شي) أو '' (لو فاضية)، فكل فحص «هل موقّع؟» يشتغل
+   كما هو، والقيمة الحقيقية تُجلب من الشيت عند الحاجة فقط وللصفوف المطلوبة فقط (fillHeavyCols_). */
+const FLAG_READ_COLS_ = {
+  'تقارير الزيارة': ['بيانات التقرير', 'توقيع الرئيسة', 'توقيع المديرة'],
+  'بطاقات التحفيز': ['التوقيع']
+};
+const HEAVY_FLAG_ = 'HAS';
+
+function flagColsFor_(name) {
+  const n = String(name || '');
+  const base = n.indexOf(ARCHIVE_PREFIX) === 0 ? n.slice(ARCHIVE_PREFIX.length) : n;
+  return FLAG_READ_COLS_[base] || null;
+}
+
+/* ترجع نسخاً من الصفوف مع القيم الحقيقية للأعمدة الثقيلة (تقرأ من الشيت مباشرة نطاق هالصفوف فقط).
+   تتأكد من المعرّف لكل صف (لو تغيّر ترتيب الصفوف يدوياً بالشيت) وترجع للبحث بالمعرّف عند الحاجة. */
+function fillHeavyCols_(name, rows, cols) {
+  if (!rows || !rows.length) return [];
+  const out = rows.map(function (r) { const c = {}; Object.keys(r).forEach(function (k) { c[k] = r[k]; }); return c; });
+  const sh = sheet_(name);
+  if (!sh) return out;
+  const idCol = colIndex_(sh, 'معرف');
+  const colIdx = cols.map(function (h) { return colIndex_(sh, h); });
+  const lastRow = sh.getLastRow();
+  if (lastRow < 2) return out;
+  const readSpan = function (from, to) {
+    const n = to - from + 1;
+    const ids = idCol > 0 ? sh.getRange(from, idCol, n, 1).getValues() : null;
+    const vals = colIdx.map(function (c) { return c > 0 ? sh.getRange(from, c, n, 1).getValues() : null; });
+    return { from: from, ids: ids, vals: vals };
+  };
+  const apply = function (o, span, idx) {
+    cols.forEach(function (h, j) {
+      const v = span.vals[j] ? span.vals[j][idx][0] : '';
+      o[h] = (v === null || v === undefined) ? '' : String(v);
+    });
+  };
+  const nums = out.map(function (o) { return Number(o._row) || 0; }).filter(function (n) { return n >= 2 && n <= lastRow; });
+  const missing = [];
+  if (nums.length) {
+    const span = readSpan(Math.min.apply(null, nums), Math.max.apply(null, nums));
+    out.forEach(function (o) {
+      const idx = (Number(o._row) || 0) - span.from;
+      const ok = idx >= 0 && idx < (span.vals[0] || span.ids || []).length &&
+        (!span.ids || String(span.ids[idx][0]).trim() === String(o['معرف'] || '').trim());
+      if (ok) apply(o, span, idx); else missing.push(o);
+    });
+  } else {
+    out.forEach(function (o) { missing.push(o); });
+  }
+  if (missing.length && idCol > 0) {
+    const all = readSpan(2, lastRow);
+    const pos = {};
+    all.ids.forEach(function (x, i) { pos[String(x[0]).trim()] = i; });
+    missing.forEach(function (o) {
+      const i = pos[String(o['معرف'] || '').trim()];
+      if (i !== undefined) { apply(o, all, i); o._row = i + 2; }
+      else cols.forEach(function (h) { o[h] = ''; });
+    });
+  } else {
+    missing.forEach(function (o) { cols.forEach(function (h) { o[h] = ''; }); });
+  }
+  return out;
+}
+
 /* تقرأ الشيت من قوقل شيتس مباشرة وتحوّله لكائنات (بدون كاش) */
 function readSheetObjectsRaw_(name) {
   const sh = sheet_(name);
@@ -1314,12 +1382,15 @@ function readSheetObjectsRaw_(name) {
   const data = sh.getDataRange().getValues();
   if (!data || data.length < 1) return [];
   const headers = data[0].map(function (h) { return String(h).trim(); });
+  const flags = flagColsFor_(name);
+  const isFlag = headers.map(function (h) { return !!(flags && flags.indexOf(h) !== -1); });
   const rows = [];
   for (let i = 1; i < data.length; i++) {
     const obj = {};
     for (let idx = 0; idx < headers.length; idx++) {
       let val = data[i][idx];
-      if (val instanceof Date) val = formatSheetDate_(val);
+      if (isFlag[idx]) val = (val === '' || val === null || val === undefined) ? '' : HEAVY_FLAG_;
+      else if (val instanceof Date) val = formatSheetDate_(val);
       obj[headers[idx]] = val;
     }
     obj._row = i + 1;
@@ -2606,14 +2677,10 @@ function getIncentiveEntries_(p) {
   if (p && p.kind) rows = rows.filter(function (r) { return r['نوع السجل'] === p.kind; });
   if (p && p.id) rows = rows.filter(function (r) { return r['معرف'] === p.id; });
   rows.sort(function (a, b) { return String(b['التاريخ'] || '').localeCompare(String(a['التاريخ'] || '')); });
-  // وضع خفيف: نشيل صور التواقيع الكبيرة من القائمة (تنجلب عند الطلب بـ id) عشان الرد يصغر ويسرع
-  if (p && (p.light === true || p.light === 'true') && !p.id) {
-    rows = rows.map(function (r) {
-      const c = {};
-      Object.keys(r).forEach(function (k) { c[k] = r[k]; });
-      if (c['التوقيع']) c['التوقيع'] = 'HAS';
-      return c;
-    });
+  // وضع خفيف: التواقيع أصلاً بالقراءة العادية = 'HAS' أو '' (انظر FLAG_READ_COLS_)، فنرجعها كما هي.
+  // غير ذلك: نجلب صور التواقيع الحقيقية للصفوف المطلوبة فقط.
+  if (!(p && (p.light === true || p.light === 'true') && !p.id)) {
+    rows = fillHeavyCols_('بطاقات التحفيز', rows, ['التوقيع']);
   }
   return { ok: true, list: rows };
 }
@@ -4094,8 +4161,9 @@ function vrArDigits_(v) {
   return String(v === undefined || v === null ? '' : v).replace(/[٠-٩]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); });
 }
 function amendVisitReport_(p) {
-  const row = findVisitReport_(p.id);
-  if (!row) return { ok: false, error: 'التقرير غير موجود (ربما حُذف)' };
+  const light = findVisitReport_(p.id);
+  if (!light) return { ok: false, error: 'التقرير غير موجود (ربما حُذف)' };
+  const row = fillHeavyCols_(VISIT_REPORT_SHEET_, [light], ['بيانات التقرير'])[0];
   const f = p.fields || {};
   let data = {};
   try { data = JSON.parse(row['بيانات التقرير'] || '{}'); } catch (e) { data = {}; }
@@ -4132,9 +4200,11 @@ function amendVisitReport_(p) {
   return { ok: true, data: data, statUpdated: statUpdated };
 }
 
+const VR_HEAVY_ = ['بيانات التقرير', 'توقيع الرئيسة', 'توقيع المديرة'];
+
 function getVisitReportsAdmin_(p) {
   const acksSeen = actionAcksRead_();
-  return { ok: true, reports: visitReportRows_().slice().reverse().map(function (r) {
+  return { ok: true, reports: fillHeavyCols_(VISIT_REPORT_SHEET_, visitReportRows_(), VR_HEAVY_).reverse().map(function (r) {
     const o = visitReportOut_(r);
     o.seen = o.status === VR_PENDING_ ? actionSeenOf_(acksSeen, 'تقرير زيارة:' + o.id) : [];
     return o;
@@ -4144,8 +4214,8 @@ function getVisitReportsAdmin_(p) {
 function getVisitReportsForCenter_(p) {
   const center = String((p && p.center) || '').trim();
   if (!center) return { ok: false, error: 'اسم المركز مطلوب' };
-  const list = visitReportRows_().filter(function (r) { return String(r['اسم المركز']).trim() === center; })
-    .slice().reverse().map(visitReportOut_);
+  const mine = visitReportRows_().filter(function (r) { return String(r['اسم المركز']).trim() === center; });
+  const list = fillHeavyCols_(VISIT_REPORT_SHEET_, mine, VR_HEAVY_).reverse().map(visitReportOut_);
   return { ok: true, reports: list };
 }
 

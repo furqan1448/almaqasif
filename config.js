@@ -3549,7 +3549,7 @@ function renderToSignBanner_(list) {
    الشاشة المفتوحة. ما يحدّث وأنتِ تكتبين بحقل أو وفي نافذة مفتوحة، ويرجع يحاول بعد ثواني. يتباطأ لو ما فيه حركة. */
 (function () {
   if (window.__liveSync_) return; window.__liveSync_ = true;
-  const POLL_ACTIVE_MS = 15000, POLL_IDLE_MS = 45000, IDLE_AFTER_MS = 5 * 60 * 1000, RECENT_USE_MS = 3 * 60 * 1000;
+  const POLL_ACTIVE_MS = 25000, POLL_IDLE_MS = 90000, IDLE_AFTER_MS = 5 * 60 * 1000, RECENT_USE_MS = 3 * 60 * 1000;
   let lastAct = Date.now(), timer = null, busy = false, errs = 0, lastPoll = 0;
   let pending = {}, pendTimer = null, tries = 0;
 
