@@ -1,5 +1,5 @@
 // ⚠️ حطي هنا رابط الـ Web app اللي طلعلك من Google Apps Script بعد الـ Deploy
-const API_URL = "https://script.google.com/macros/s/AKfycbwh6VOPs8G9IAHjGyGVVfG41F5Yh_VJhgUl2ILP2ydpxru5aUINA7ghEWBNMJmD1TM1/exec";
+const API_URL = "https://script.google.com/macros/s/AKfycbykYmPc1A2NBZn2KVePWtA7jJuJRdX3QB5a6RZU7-IlZthP6HCmCLgRfWZk0xp5uOb0/exec";
 
 // 📘 رابط دليل معايير تقييم مسؤولة المقصف (رابط Google Drive). الصقيه بين علامتي التنصيص.
 // يظهر زر «دليل معايير التقييم» داخل أيقونة «تقييم مسؤولة المقصف» بصفحة المراكز. لو تركتيه فاضي ما يظهر الزر.
@@ -2396,7 +2396,11 @@ function invoiceSummaryHtml_(s, receiptNotices, deliveryNotices) {
   if (deliverySum > 0) {
     h += '<div style="font-size:0.8rem;color:#8a7d76;margin-top:6px;">ناقص إشعارات التسليم (مكافأة / رسوم حفل): <b>' + deliverySum.toFixed(2) + ' ريال</b></div>';
   }
-  h += '<div style="font-size:0.9rem;color:var(--maroon);font-weight:800;margin-top:6px;border-top:1px solid #C2AA85;padding-top:6px;">المبلغ الصافي المتبقي لتسليمه: <b>' + netAmt.toFixed(2) + ' ريال</b></div>';
+  if (netAmt > 0) {
+    h += '<div style="font-size:0.9rem;color:var(--maroon);font-weight:800;margin-top:6px;border-top:1px solid #C2AA85;padding-top:6px;">المبلغ الصافي المتبقي لتسليمه: <b>' + netAmt.toFixed(2) + ' ريال</b></div>';
+  } else {
+    h += '<div style="font-size:0.9rem;color:#1f6b40;font-weight:800;margin-top:6px;border-top:1px solid #C2AA85;padding-top:6px;">✔ تم التسليم بالكامل — لا يوجد مبلغ متبقي.</div>';
+  }
   if (s.proofReturns > 0) {
     h += '<div style="font-size:0.8rem;color:#8a7d76;margin-top:6px;">يوجد رجيع للإثبات فقط بقيمة ' + s.proofReturns.toFixed(2) + ' ريال (غير مخصوم من المطلوب تسليمه).</div>';
   }
