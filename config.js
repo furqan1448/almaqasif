@@ -1,5 +1,5 @@
 // ⚠️ حطي هنا رابط الـ Web app اللي طلعلك من Google Apps Script بعد الـ Deploy
-const API_URL = "https://script.google.com/macros/s/AKfycbwh6VOPs8G9IAHjGyGVVfG41F5Yh_VJhgUl2ILP2ydpxru5aUINA7ghEWBNMJmD1TM1/exec";
+const API_URL = "https://script.google.com/macros/s/AKfycbykYmPc1A2NBZn2KVePWtA7jJuJRdX3QB5a6RZU7-IlZthP6HCmCLgRfWZk0xp5uOb0/exec";
 
 // 📘 رابط دليل معايير تقييم مسؤولة المقصف (رابط Google Drive). الصقيه بين علامتي التنصيص.
 // يظهر زر «دليل معايير التقييم» داخل أيقونة «تقييم مسؤولة المقصف» بصفحة المراكز. لو تركتيه فاضي ما يظهر الزر.
@@ -2380,19 +2380,23 @@ function invoiceSummaryHtml_(s, receiptNotices, deliveryNotices) {
       (last ? 'margin-top:6px;border-top:2px solid var(--gold,#C2AA85);font-weight:800;font-size:1.05rem;color:var(--maroon,#8C1A2C);' : '') +
       '"><span>' + l[0] + '</span><span dir="ltr">' + l[1].toFixed(2) + ' ريال</span></div>';
   });
-  /* توضيح رمادي: المبلغ المسلم هو نفسه اللي يُكتب في إشعار «استلام» */
+  /* توضيح رمادي: المبلغ المسلم هو نفسه اللي يُكتب في إشعار «الاستلام» */
   h += '<div style="font-size:0.8rem;color:#8a7d76;margin-top:6px;">هذا المبلغ (المطلوب تسليمه) هو نفسه المبلغ اللي يُكتب في إشعار «الاستلام»</div>';
-  /* مقارنة بين إشعارات الاستلام وإشعارات التسليم لحساب المبلغ الصافي المسلم فعلياً */
+  /* حساب المبلغ الصافي المتبقي لتسليمه = المطلوب تسليمه − إشعارات الاستلام − إشعارات التسليم (مكافأة / رسوم حفل) */
+  const deliverable = Number(s.deliverable || 0);
   const receiptSum = (receiptNotices || []).filter(function (n) { return String((n && n['النوع']) || '').trim() === 'استلام'; })
     .reduce(function (sum, n) { return sum + (Number(n['المبلغ']) || 0); }, 0);
   const deliverySum = (deliveryNotices || []).filter(function (n) { return String((n && n['النوع']) || '').trim() === 'تسليم'; })
     .reduce(function (sum, n) { return sum + (Number(n['المبلغ']) || 0); }, 0);
-  const netAmt = receiptSum - deliverySum;
-  if (receiptSum > 0 || deliverySum > 0) {
-    h += '<div style="font-size:0.8rem;color:#8a7d76;margin-top:6px;">مبلغ إشعارات الاستلام: <b>' + receiptSum.toFixed(2) + ' ريال</b></div>';
-    h += '<div style="font-size:0.8rem;color:#8a7d76;margin-top:6px;">مبلغ إشعارات التسليم (مكافأة / رسوم حفل): <b>' + deliverySum.toFixed(2) + ' ريال</b></div>';
-    h += '<div style="font-size:0.9rem;color:var(--maroon);font-weight:800;margin-top:6px;border-top:1px solid #C2AA85;padding-top:6px;">المبلغ الصافي المسلم بعد الخصومات: <b>' + netAmt.toFixed(2) + ' ريال</b></div>';
+  const netAmt = deliverable - receiptSum - deliverySum;
+  h += '<div style="font-size:0.8rem;color:#8a7d76;margin-top:6px;">المطلوب تسليمه (بيان الفواتير): <b>' + deliverable.toFixed(2) + ' ريال</b></div>';
+  if (receiptSum > 0) {
+    h += '<div style="font-size:0.8rem;color:#8a7d76;margin-top:6px;">ناقص إشعارات الاستلام: <b>' + receiptSum.toFixed(2) + ' ريال</b></div>';
   }
+  if (deliverySum > 0) {
+    h += '<div style="font-size:0.8rem;color:#8a7d76;margin-top:6px;">ناقص إشعارات التسليم (مكافأة / رسوم حفل): <b>' + deliverySum.toFixed(2) + ' ريال</b></div>';
+  }
+  h += '<div style="font-size:0.9rem;color:var(--maroon);font-weight:800;margin-top:6px;border-top:1px solid #C2AA85;padding-top:6px;">المبلغ الصافي المتبقي لتسليمه: <b>' + netAmt.toFixed(2) + ' ريال</b></div>';
   if (s.proofReturns > 0) {
     h += '<div style="font-size:0.8rem;color:#8a7d76;margin-top:6px;">يوجد رجيع للإثبات فقط بقيمة ' + s.proofReturns.toFixed(2) + ' ريال (غير مخصوم من المطلوب تسليمه).</div>';
   }
