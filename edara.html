@@ -7799,7 +7799,10 @@ function caRenderInv_() {
     return '<tr><td>' + caEsc_(p.type) + '</td><td>' + caEsc_(v['رقم الفاتورة'] || '—') + '</td><td>' + caEsc_(v['مصدر الفاتورة'] || '—') + '</td><td>' + caEsc_(toHijriStr(v['التاريخ'])) + '</td><td>' + p.amount.toFixed(2) + '</td><td>' + p.profit.toFixed(2) + '</td><td><b>' + p.effect.toFixed(2) + '</b></td><td>' + caEsc_(v['ملاحظات'] || '') + '</td><td><input type="text" maxlength="300" value="' + caEsc_(v['ملاحظات الإدارة'] || '') + '" placeholder="اكتبي ملاحظة..." onchange="caSaveAdminNote_(' + i + ', this)" style="width:150px;min-width:110px;padding:5px 6px;font-size:0.8rem;margin:0;"></td><td><input type="checkbox" ' + (v['حالة المراجعة'] ? 'checked' : '') + ' onchange="caToggleReview_(' + i + ', this)" title="تمت المراجعة" style="width:20px;height:20px;margin:0;accent-color:#1f6b40;"></td><td>' + caActs_('inv', i) + '</td></tr>';
   }).join('') : caEmpty_(11, 'لا توجد فواتير');
   const sumBox = document.getElementById('caInvSum');
-  if (sumBox) sumBox.innerHTML = caInv_.length ? invoiceSummaryHtml_(invoiceSummary_(caInv_)) : '';
+  if (sumBox) {
+    const deliveryNotices = (caNt_ || []).filter(function (n) { return String(n['النوع'] || '').trim() === 'تسليم'; });
+    sumBox.innerHTML = caInv_.length ? invoiceSummaryHtml_(invoiceSummary_(caInv_), deliveryNotices) : '';
+  }
 }
 /* «ملاحظات الإدارة» على الفاتورة: تُحفظ عند الخروج من الخانة، ويصل المركز ومسؤولاته إشعار بها */
 function caSaveAdminNote_(i, inp) {

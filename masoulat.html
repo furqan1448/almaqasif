@@ -1567,6 +1567,13 @@ function loadInvoices() {
       tbody.appendChild(tr);
     });
     summaryBox.innerHTML = invoiceSummaryHtml_(invoiceSummary_(currentInvoicesData));
+    /* جلب إشعارات المركز لعرض المبلغ الصافي من إشعارات التسليم (مكافأة / رسوم حفل) */
+    callApi('getCenterNotices', { center: currentCenter, term: term }).then(function (nr) {
+      const allNotices = [].concat(nr.pending || [], nr.done || []);
+      const deliveryNotices = allNotices.filter(function (n) { return String(n['النوع'] || '').trim() === 'تسليم'; });
+      const sm_ = invoiceSummary_(currentInvoicesData);
+      summaryBox.innerHTML = invoiceSummaryHtml_(sm_, deliveryNotices);
+    });
   });
 }
 
