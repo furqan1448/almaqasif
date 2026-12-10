@@ -4333,6 +4333,38 @@ function getIncomeItems_(p) {
     else if (cat === COMPANY_PAYMENT_CATEGORY_) totalCompanyPaid += amt;
   });
 
+  // من بيان الفواتير (سواء سجّلها المركز أو المسؤولة أو الإدارة نيابةً عنهم) - لنفس الفصل المختار:
+  //   قيد «مصروفات» ← يُخصم من الربح (المبلغ الإجمالي)  |  قيد «مشتريات» ← يُضاف إلى «أرباح أخرى» (ربح المشتريات)
+  //   قيد «فاتورة» العادي لا يدخل هنا. المراكز التجريبية (المستبعدة من الإحصائيات) لا تُحتسب.
+  const isExcludedCenter_ = statsExcludedMatcher_();
+  let invoiceExpenses = 0, invoicePurchasesProfit = 0;
+  const invoiceItems = [];
+  getRowsForTerm_('الفواتير', p && p.term, 'الفصل الدراسي').forEach(function (r) {
+    const center = String(r['اسم المركز'] || '').trim();
+    if (center && isExcludedCenter_(center)) return;
+    const type = entryTypeOf_(r);
+    if (type === 'فاتورة') return;
+    const isExp = type === 'مصروفات';
+    const amt = Number(isExp ? r['المبلغ الإجمالي'] : r['الربح']) || 0;
+    if (!amt) return;
+    if (isExp) invoiceExpenses += amt; else invoicePurchasesProfit += amt;
+    const bits = ['من بيان الفواتير', centerDisplay_(center)];
+    if (r['رقم الفاتورة']) bits.push('رقم ' + r['رقم الفاتورة']);
+    if (r['ملاحظات']) bits.push(r['ملاحظات']);
+    if (String(r[ADMIN_REG_COL_] || '').trim() === 'نعم') bits.push('سجّلتها الإدارة');
+    invoiceItems.push({
+      'البند': isExp ? 'مصروفات' : 'ربح',
+      'البيان': bits.join(' — '),
+      'المبلغ': amt, 'المبلغ كتابة': '',
+      'اليوم': r['اليوم'] || '', 'التاريخ': r['التاريخ'] || '',
+      'رابط المرفق': '', fromInvoice: true
+    });
+  });
+  invoiceItems.reverse();
+  rows = rows.concat(invoiceItems);
+  totalExpenses += invoiceExpenses;
+  totalOtherProfit += invoicePurchasesProfit;
+
   // الإشعارات (استلام / تسليم المكافأة / رسوم حفل تحفيظ الصغار) بمبالغها - لنفس الفصل المختار
   const NOTICE_KIND_LABELS_ = { receive: 'استلام', reward: 'تسليم المكافأة', fee: 'رسوم حفل تحفيظ الصغار' };
   const receipts = getRowsForTerm_('الإشعارات', p && p.term, 'فصل الأرشفة')
@@ -4361,6 +4393,7 @@ function getIncomeItems_(p) {
   return {
     ok: true, items: rows, totalIncome: totalIncome, manualIncome: manualIncome,
     totalOtherProfit: totalOtherProfit, totalExpenses: totalExpenses, totalHelperReward: totalHelperReward,
+    invoiceExpenses: invoiceExpenses, invoicePurchasesProfit: invoicePurchasesProfit,
     totalCompanyPaid: totalCompanyPaid, totalFeeNotices: totalFeeNotices,
     netProfit: totalIncome + totalOtherProfit - totalExpenses - totalHelperReward - totalFeeNotices - totalCompanyPaid,
     receipts: receipts, totalReceipts: totalReceipts

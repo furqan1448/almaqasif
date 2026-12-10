@@ -1042,7 +1042,9 @@ tr.am-done td { background:#eaf6ee; }
           <div style="display:flex;justify-content:space-between;padding:0 14px 2px 0;font-size:0.85rem;color:#8a7d76;"><span>منها إشعارات الاستلام</span><span id="incomeTotalReceipts">0</span></div>
           <div style="display:flex;justify-content:space-between;padding:0 14px 4px 0;font-size:0.85rem;color:#8a7d76;"><span>منها مبالغ مستلمة أخرى</span><span id="incomeManualRevenue">0</span></div>
           <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>(+) أرباح أخرى</span><strong id="incomeTotalOtherProfit">0</strong></div>
+          <div style="display:flex;justify-content:space-between;padding:0 14px 4px 0;font-size:0.85rem;color:#8a7d76;"><span>منها مشتريات من بيان الفواتير</span><span id="incomeInvPurchases">0</span></div>
           <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>(−) المصروفات</span><strong id="incomeTotalExpenses">0</strong></div>
+          <div style="display:flex;justify-content:space-between;padding:0 14px 4px 0;font-size:0.85rem;color:#8a7d76;"><span>منها مصروفات من بيان الفواتير</span><span id="incomeInvExpenses">0</span></div>
           <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>(−) مكافأة المتعاونة (إشعارات التسليم)</span><strong id="incomeTotalHelperReward">0</strong></div>
           <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>(−) رسوم حفل تحفيظ الصغار</span><strong id="incomeTotalFee">0</strong></div>
           <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>(−) إجمالي المسدَّد لشركة أعمال الإخلاص</span><strong id="incomeTotalCompanyPaid">0</strong></div>
@@ -1070,15 +1072,6 @@ tr.am-done td { background:#eaf6ee; }
         <div class="card" style="background:var(--cream);box-shadow:none;margin-top:14px;">
           <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>عدد الإشعارات المعروضة</span><strong id="incomeReceiptsCount">0</strong></div>
           <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>إجمالي المعروض</span><strong id="incomeReceiptsTotal2" style="color:var(--maroon);">0</strong></div>
-        </div>
-        <div class="card" style="background:var(--cream);box-shadow:none;margin-top:14px;">
-          <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>إيرادات المقاصف (قيمة الاستلام)</span><strong id="incSumRevenue">0</strong></div>
-          <div style="padding:4px 0 0;font-weight:700;">المصروفات</div>
-          <div style="display:flex;justify-content:space-between;padding:2px 14px 2px 0;font-size:0.92rem;"><span>(−) مكافأة متعاونة المقصف</span><span id="incSumReward">0</span></div>
-          <div style="display:flex;justify-content:space-between;padding:2px 14px 4px 0;font-size:0.92rem;"><span>(−) رسوم الحفل</span><span id="incSumFee">0</span></div>
-          <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>إجمالي المصروفات</span><strong id="incSumExpenses">0</strong></div>
-          <div style="display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid var(--gold-light);margin-top:4px;"><span>الصافي</span><strong id="incSumNet" style="color:var(--maroon);">0</strong></div>
-          <div style="color:#8a7d76;font-size:0.8rem;margin-top:4px;">الملخص يشمل كل إشعارات الفصل المختار، بغض النظر عن فلتر النوع.</div>
         </div>
         <div class="export-row">
           <button class="btn outline" onclick="exportIncomeReceipts()">⬇️ Excel</button>
@@ -5370,6 +5363,8 @@ function loadIncomeItems() {
     document.getElementById('incomeTotalReceipts').textContent = (r.totalReceipts || 0).toFixed(2);
     document.getElementById('incomeManualRevenue').textContent = (r.manualIncome || 0).toFixed(2);
     document.getElementById('incomeTotalOtherProfit').textContent = (r.totalOtherProfit || 0).toFixed(2);
+    document.getElementById('incomeInvPurchases').textContent = (r.invoicePurchasesProfit || 0).toFixed(2);
+    document.getElementById('incomeInvExpenses').textContent = (r.invoiceExpenses || 0).toFixed(2);
     document.getElementById('incomeTotalHelperReward').textContent = (r.totalHelperReward || 0).toFixed(2);
     document.getElementById('incomeTotalFee').textContent = (r.totalFeeNotices || 0).toFixed(2);
     document.getElementById('incomeTotalCompanyPaid').textContent = (r.totalCompanyPaid || 0).toFixed(2);
@@ -5379,9 +5374,10 @@ function loadIncomeItems() {
     tbody.innerHTML = '';
     currentIncomeItems.forEach(function (item) {
       const tr = document.createElement('tr');
+      const fromInv = !!item.fromInvoice;
       const attachHtml = item['رابط المرفق'] ? '<a href="' + item['رابط المرفق'] + '" target="_blank">' + (item['البند'] === COMPANY_PAYMENT_CATEGORY ? '📎 السند' : 'عرض') + '</a>' : '—';
       tr.innerHTML = '<td>' + (item['البند'] || '') + '</td><td>' + (item['البيان'] || '') + '</td><td>' + Number(item['المبلغ']).toFixed(2) + '</td><td>' + (item['اليوم'] || '') + '</td><td>' + toHijriStr(item['التاريخ']) + '</td><td>' + attachHtml + '</td>' +
-        '<td><div class="row-actions"><a href="#" onclick="editIncomeItem(' + item._row + '); return false;">تعديل</a><a href="#" onclick="deleteIncomeRow(' + item._row + '); return false;">حذف</a></div></td>';
+        (fromInv ? '<td><span style="color:#8a7d76;font-size:0.8rem;">تلقائي</span></td>' : '<td><div class="row-actions"><a href="#" onclick="editIncomeItem(' + item._row + '); return false;">تعديل</a><a href="#" onclick="deleteIncomeRow(' + item._row + '); return false;">حذف</a></div></td>');
       tbody.appendChild(tr);
     });
   });
@@ -5398,17 +5394,7 @@ function incomeNoticesSummary_() {
   return { revenue: revenue, reward: reward, fee: fee, expenses: reward + fee, net: revenue - reward - fee };
 }
 
-function renderIncomeNoticesSummary_() {
-  const m = incomeNoticesSummary_();
-  document.getElementById('incSumRevenue').textContent = m.revenue.toFixed(2);
-  document.getElementById('incSumReward').textContent = m.reward.toFixed(2);
-  document.getElementById('incSumFee').textContent = m.fee.toFixed(2);
-  document.getElementById('incSumExpenses').textContent = m.expenses.toFixed(2);
-  document.getElementById('incSumNet').textContent = m.net.toFixed(2);
-}
-
 function renderIncomeReceipts_() {
-  renderIncomeNoticesSummary_();
   const list = filteredIncomeReceipts_();
   const total = list.reduce(function (s, n) { return s + (Number(n.amount) || 0); }, 0);
   const tbody = document.getElementById('incomeReceiptsTbody');
