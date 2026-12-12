@@ -826,11 +826,11 @@ input.as-select::placeholder { color: var(--ink); opacity: 1; }
 .roles { max-width: 760px; margin: 24px auto 0; padding: 0 20px 24px; display: flex; flex-direction: column; gap: 14px; }
 .roles .role-card { display: flex; align-items: center; gap: 12px; min-height: 100px; padding: 0 14px; border: 1px solid #EFE6DA; border-radius: 26px; text-align: right; background: #fff; box-shadow: 0 8px 24px rgba(140,26,44,.07); }
 .roles .role-card:hover { transform: translateY(-2px); border-color: #E3D4BE; }
-.roles .role-card .ic { flex: none; width: 54px; height: 54px; margin: 0; border-radius: 50%; background: #E8DCC8; color: #8C1A2C; }
+.roles .role-card .ic { flex: none; width: 54px; height: 54px; margin: 0; border-radius: 50%; background: #8C1A2C; color: #fff; }
 .roles .role-card .tx { flex: 1; min-width: 0; }
 .roles .role-card .title { font-family: 'Tajawal', sans-serif; font-size: clamp(.92rem, 4.4vw, 1.22rem); font-weight: 700; color: #2B1A1D; white-space: nowrap; }
 .roles .role-card .sub2 { font-size: .85rem; color: #6F645D; margin-top: 3px; }
-.roles .role-card .go { flex: none; width: 32px; height: 32px; border-radius: 50%; background: #B8606E; color: #fff; display: flex; align-items: center; justify-content: center; }
+.roles .role-card .go { flex: none; width: 32px; height: 32px; border-radius: 50%; background: #F4EBDD; color: #8C1A2C; display: flex; align-items: center; justify-content: center; }
 .home-foot { text-align: center; font-size: .85rem; color: #7A6F68; padding: 4px 20px 34px; }
 @media (min-width: 900px) {
   .hero { padding: 20px 48px; }
