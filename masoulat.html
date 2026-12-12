@@ -884,7 +884,7 @@ function doLogin() {
 
 function logout() {
   try { _persistClear_(); } catch (e) {}
-  try { sessionStorage.removeItem('maqasif_view_masoula'); } catch (e) {}
+  try { sessionStorage.removeItem('maqasif_view_masoula'); sessionStorage.removeItem('maqasif_notice_masoula'); } catch (e) {}
   _restoreView_ = '';
   if (typeof deliveryNoticeReset_ === 'function') deliveryNoticeReset_();
   if (typeof popupNoticeReset_ === 'function') popupNoticeReset_();
@@ -919,7 +919,14 @@ function showDashboard() {
   showView('homeView');
   if (_restoreView_) {   /* بعد تحديث الصفحة: نرجع للقسم نفسه بدل الرئيسية (بعد اكتمال تحميل الصفحة) */
     const rv = _restoreView_; _restoreView_ = '';
-    const goRv = function () { if (document.getElementById(rv)) showView(rv); };
+    const goRv = function () {
+      if (rv === 'noticeFormView') {   /* نموذج الإشعار: نعيد فتحه بنوعه وسببه المحفوظين */
+        let nf = null; try { nf = JSON.parse(sessionStorage.getItem('maqasif_notice_masoula') || 'null'); } catch (e) {}
+        if (nf && nf.t && typeof openNoticeForm === 'function') openNoticeForm(nf.t, nf.r || undefined);
+        return;
+      }
+      if (document.getElementById(rv)) showView(rv);
+    };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', goRv); else goRv();
   }
   loadDashboardData();
@@ -989,7 +996,7 @@ function loadDashboardData() {
 }
 
 function showView(id) {
-  try { if (id && id !== 'homeView' && id !== 'noticeFormView') sessionStorage.setItem('maqasif_view_masoula', id); else sessionStorage.removeItem('maqasif_view_masoula'); } catch (e) {}
+  try { if (id && id !== 'homeView') sessionStorage.setItem('maqasif_view_masoula', id); else sessionStorage.removeItem('maqasif_view_masoula'); } catch (e) {}
   ['homeView', 'salesView', 'noticeFormView', 'noticesView', 'invoicesView', 'returnsView', 'attachmentsView', 'difficultiesView', 'tasksView', 'announcementsView', 'priceListView', 'cardsDeliverView', 'cardsReceiveView', 'cardsFollowupView', 'meetingMinutesView', 'faqView', 'ordersView', 'profileView'].forEach(function (v) {
     document.getElementById(v).classList.toggle('hidden', v !== id);
   });
@@ -1766,6 +1773,7 @@ function openNoticeForm(type, reason) {
   document.getElementById('noticeError').style.display = 'none';
   document.getElementById('sendNoticeBtn').classList.remove('hidden');
   showView('noticeFormView');
+  try { sessionStorage.setItem('maqasif_notice_masoula', JSON.stringify({ t: type, r: reason || '' })); } catch (e) {}   /* لاستعادة النموذج نفسه بعد تحديث الصفحة */
   setTimeout(livePreview_, 150);
   loadFormNotices_();
   setTimeout(function () { sigPadHandle = initSignaturePad('sigPad'); }, 50);
