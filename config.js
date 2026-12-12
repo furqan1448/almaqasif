@@ -1637,7 +1637,7 @@ async function shareMeetingMinutesPdf(opts) {
 }
 
 /* -------- توليد صورة الإشعار (مشتركة بين صفحة المراكز والإدارة) --------
-   تتطلب وجود عنصر: <canvas id="noticeCanvas" width="900" height="560" style="display:none;"></canvas> */
+   تتطلب وجود عنصر: <canvas id="noticeCanvas" width="900" height="710" style="display:none;"></canvas> */
 
 function loadImage_(src) {
   return new Promise(function (resolve) {
@@ -1658,198 +1658,200 @@ async function generateNoticeImage(opts) {
   const canvas = document.getElementById('noticeCanvas');
   const ctx = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height;
+  const MAROON = '#8B1A2E', DARK = '#2b2321', GRAY = '#6f6862';
 
-  // نتأكد إن خط "Tajawal" (وخط "Amiri" للعناوين) متحمّلين فعلياً بالمتصفح
-  // قبل ما نرسم النص على الكانفاس، وإلا يرجع لخط افتراضي غير واضح
+  // نتأكد إن خط "Tajawal" متحمّل فعلياً بالمتصفح قبل الرسم على الكانفاس
   try {
     await Promise.all([
-      document.fonts.load('bold 34px Amiri'),
+      document.fonts.load('800 54px Tajawal'),
       document.fonts.load('20px Tajawal'),
-      document.fonts.load('bold 23px Tajawal')
+      document.fonts.load('bold 20px Tajawal')
     ]);
-  } catch (e) { /* تجاهل - المتصفحات القديمة جداً ما تدعم document.fonts */ }
+  } catch (e) { /* المتصفحات القديمة جداً ما تدعم document.fonts */ }
 
   const [sigImg, adminImg, logoImg] = await Promise.all([
     loadImage_(opts.sigDataUrl), loadImage_(opts.adminSigDataUrl),
     loadImage_(typeof FURQAN_LOGO_URL !== 'undefined' ? FURQAN_LOGO_URL : '')
   ]);
 
+  const isAckDoc_ = !!opts.ack || String(opts.type || '').trim() === 'إقرار';
+  const showAmount_ = !isAckDoc_ && !opts.declined;
+  const twoSigs_ = !isAckDoc_ && !opts.declined;
+  const L = 64, R = W - 50;            // حدود المحتوى (يسار / يمين)
+
+  // ---------- الخلفية + الشريط الجانبي ----------
   ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = '#FBF8F3';
+  ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = MAROON;
+  ctx.fillRect(0, 0, 34, H);
 
-  const grad = ctx.createLinearGradient(0, 0, W, 0);
-  grad.addColorStop(0, '#8C1A2C');
-  grad.addColorStop(1, '#6e1523');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, W, 130);
-
-  ctx.direction = 'rtl';
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#fff';
-  ctx.font = 'bold 24px Tajawal, sans-serif';
-  ctx.fillText('جمعية فرقان لتحفيظ القرآن الكريم', W / 2, 34);
-  ctx.font = '14px Tajawal, sans-serif';
-  ctx.fillStyle = '#e8dcc8';
-  ctx.fillText('إدارة التعليم النسائي - مكتب إشراف الداخل', W / 2, 62);
-  ctx.font = 'bold 17px Tajawal, sans-serif';
-  ctx.fillStyle = '#fff';
-  ctx.fillText('وحدة المقاصف', W / 2, 92);
-
+  // ---------- العلامة المائية (الشعار بشفافية خفيفة بالمنتصف) ----------
   if (logoImg) {
-    const logoSize = 84;
     ctx.save();
-    ctx.beginPath();
-    ctx.arc(W - 88, 65, logoSize / 2, 0, Math.PI * 2);
-    ctx.closePath();
-    ctx.fillStyle = '#fff';
-    ctx.fill();
-    ctx.clip();
+    ctx.globalAlpha = 0.09;
+    ctx.globalCompositeOperation = 'multiply';   // تختفي الخلفية البيضاء للشعار
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(logoImg, W - 88 - logoSize / 2, 65 - logoSize / 2, logoSize, logoSize);
+    const wm = 360;
+    ctx.drawImage(logoImg, 435 - wm / 2, 385 - wm / 2, wm, wm);
     ctx.restore();
   }
 
-  ctx.fillStyle = '#8C1A2C';
-  ctx.font = 'bold 34px Amiri, serif';
-  const isAckDoc_ = !!opts.ack || String(opts.type || '').trim() === 'إقرار';
-  ctx.fillText(isAckDoc_ ? 'إقرار' : ('إشعار ' + opts.type), W / 2, 192);
+  ctx.direction = 'rtl';
 
-  ctx.strokeStyle = '#C2AA85';
-  ctx.lineWidth = 3;
-  ctx.strokeRect(40, 148, W - 80, 330);
+  // ---------- الترويسة: العنوان + الجهة + الشعار ----------
+  if (logoImg) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    const ls = 92;
+    ctx.drawImage(logoImg, R - ls + 12, 78 - ls / 2, ls, ls);
+    ctx.restore();
+  }
+  ctx.textAlign = 'right';
+  ctx.fillStyle = MAROON;
+  ctx.font = '800 50px Tajawal, sans-serif';
+  ctx.fillText(isAckDoc_ ? 'إقرار' : ('إشعار ' + opts.type), 744, 88);
+  ctx.fillStyle = GRAY;
+  ctx.font = '15px Tajawal, sans-serif';
+  ctx.fillText('جمعية فرقان لتحفيظ القرآن الكريم  |  وحدة المقاصف', 744, 123);
 
-  // «إقرار عدم الرغبة في المكافأة»: نص الإقرار ثم الاسم والتوقيع والتاريخ فقط
-  // (بدون مبلغ ولا أشهر ولا فصل ولا خانة مسلّمة)
+  ctx.fillStyle = MAROON;
+  ctx.fillRect(L, 142, R - L, 3);
+
+  // ---------- اليوم + التاريخ ----------
+  const hijri = opts.date ? toHijriNumericStr(opts.date) : '';
+  const greg = opts.date ? toGregorianArabicStr(opts.date) : '';
+  const dateVal_ = hijri + (greg ? (' (' + greg + ')') : '');
+
   if (isAckDoc_) {
+    // «إقرار عدم الرغبة في المكافأة»: نص الإقرار ثم الاسم والتاريخ والتوقيع فقط
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#2b2321';
-    ctx.font = '22px Tajawal, sans-serif';
+    ctx.fillStyle = DARK;
+    ctx.font = '23px Tajawal, sans-serif';
     const ackCenterName_ = String(opts.center || '').trim();
     const ackCenterPhrase_ = /^مركز\s/.test(ackCenterName_) ? ackCenterName_ : ('مركز ' + (ackCenterName_ || '.......'));
     const ackLine_ = 'أقرّ أنا متعاونة مقصف ' + ackCenterPhrase_ + ' بعدم رغبتي في الحصول على مكافأة المقصف';
-    wrapText_(ctx, ackLine_, W / 2, 232, W - 200, 38);
+    wrapText_(ctx, ackLine_, W / 2, 215, W - 220, 40);
 
-    drawDottedField_(ctx, W - 90, 404, W - 180, 'الاسم:', opts.senderName || '', { valueFont: '19px Tajawal, sans-serif' });
+    drawNoticeRow_(ctx, R, L, 320, 'الاسم:', opts.senderName || '');
+    drawNoticeRow_(ctx, R, L, 395, 'التاريخ:', dateVal_);
 
-    drawSigCaption_(ctx, 'التوقيع:', W / 2, 508, 380);
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    drawSignatureFit_(ctx, sigImg, W / 2, 514, 340, 100);
-
-    const ackHijri_ = opts.date ? toHijriNumericStr(opts.date) : '';
-    const ackGreg_ = opts.date ? toGregorianArabicStr(opts.date) : '';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#2b2321';
-    ctx.font = '20px Tajawal, sans-serif';
-    ctx.fillText('التاريخ: ' + ackHijri_ + (ackGreg_ ? (' (' + ackGreg_ + ')') : ''), W / 2, 660);
-
-    ctx.fillStyle = '#8a7d76';
-    ctx.font = '16px Tajawal, sans-serif';
-    ctx.fillText('تم إنشاء هذا الإقرار آلياً عبر نظام وحدة المقاصف', W / 2, H - 16);
-    return canvas.toDataURL('image/png');
-  }
-
-  ctx.textAlign = 'right';
-  ctx.fillStyle = '#2b2321';
-  const rx = W - 90;
-
-  // صندوق المبلغ: لا يظهر إطلاقاً لو المتعاونة لا ترغب في المكافأة (يظهر فقط اسمها وتوقيعها)
-  if (!opts.declined) {
-    // (بأسلوب سند القبض المرفق)
-    ctx.save();
-    const boxW = 160, boxH = 42, boxX = rx - boxW, boxY = 178;
-
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#8a7d76';
-    ctx.font = 'bold 13px Tajawal, sans-serif';
-    ctx.fillText('المبلغ بالريال السعودي', boxX + boxW / 2, boxY - 8);
-
-    ctx.fillStyle = '#F3ECDD';
-    ctx.strokeStyle = '#C2AA85';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(boxX, boxY, boxW, boxH, 7); else ctx.rect(boxX, boxY, boxW, boxH);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = '#6e1523';
-    ctx.font = 'bold 22px Tajawal, sans-serif';
-    ctx.fillText(toArabicAmountStr(opts.amount), boxX + boxW / 2, boxY + 28);
-    ctx.restore();
-  }
-
-  ctx.textAlign = 'right';
-  ctx.fillStyle = '#2b2321';
-
-  // اليوم / التاريخ (هجري وميلادي)
-  ctx.font = '22px Tajawal, sans-serif';
-  ctx.fillText('اليوم: ' + (opts.day || ''), rx, 253);
-  const hijri = opts.date ? toHijriNumericStr(opts.date) : '';
-  const greg = opts.date ? toGregorianArabicStr(opts.date) : '';
-  ctx.fillText('التاريخ: ' + hijri + (greg ? (' (' + greg + ')') : ''), rx, 286);
-
-  // سطر: استلمنا من مركز: [المركز] (خط منقّط بأسلوب سند القبض)
-  const verb = opts.type === 'تسليم' ? 'سلّمنا مركز' : 'استلمنا من مركز';
-  drawDottedField_(ctx, rx, 334, W - 160, verb + ':', opts.center || '');
-
-  if (opts.declined) {
-    // المتعاونة لا ترغب في المكافأة: بدون مبلغ ولا أشهر ولا فصل - سطر البيان فقط ثم الاسم والتوقيع
-    drawDottedField_(ctx, rx, 376, W - 160, 'وذلك:', 'المتعاونة لا ترغب في مكافأة المقصف', { valueFont: '16.5px Tajawal, sans-serif' });
+    drawNoticeSigBox_(ctx, sigImg, W / 2, 'التوقيع:', true);
   } else {
-    // سطر: مبلغ وقدره (كتابةً) + نقداً - رقم المبلغ نفسه بارز داخل صندوق أعلى الإطار
-    drawDottedField_(ctx, rx, 376, W - 160, 'مبلغ وقدره:',
-      amountToArabicWords(opts.amount) + ' نقداً',
-      { valueFont: '16.5px Tajawal, sans-serif' });
+    drawNoticeRow_(ctx, R, 640, 199, 'اليوم:', opts.day || '');
+    drawNoticeRow_(ctx, 610, L, 199, 'التاريخ:', dateVal_);
 
-    // سطر: وذلك (السبب) - قيمة المبيعات (استلام) أو مكافأة المتعاونة (تسليم)
-    // opts.reason: نص بيان مخصص (مثل "قيمة رسوم حفل تحفيظ الصغار") يلغي البيان الافتراضي - يُستخدم لأنواع إشعارات فرعية جديدة بدون تعديل هذي الدالة
-    const reasonLine = opts.reason
-      ? opts.reason
-      : (opts.type === 'تسليم'
-        ? 'مكافأة لمتعاونة المقصف'
-        : 'قيمة مبيعات المقصف ' + monthsPhrase(opts.months) +
-          ' للفصل الدراسي ' + (opts.term || '.......') + ' لعام ' + (opts.year || '.......'));
-    drawDottedField_(ctx, rx, 418, W - 160, 'وذلك:', reasonLine, { valueFont: '16.5px Tajawal, sans-serif' });
+    // ---------- المبلغ (خانة مفصولة: عنوان + رقم) ----------
+    if (showAmount_) {
+      const bx = L, by = 222, bh = 52, lw = 84, vw = 167;   // الإجمالي 251 بعرض
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(bx, by, lw + vw, bh);
+      ctx.fillStyle = MAROON;
+      ctx.fillRect(bx + vw, by, lw, bh);
+      ctx.strokeStyle = MAROON;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bx + 1, by + 1, lw + vw - 2, bh - 2);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 17px Tajawal, sans-serif';
+      ctx.fillText('المبلغ', bx + vw + lw / 2, by + 32);
+      ctx.fillStyle = MAROON;
+      ctx.font = 'bold 30px Tajawal, sans-serif';
+      ctx.fillText(toArabicAmountStr(opts.amount), bx + vw / 2, by + 36);
+    }
+
+    // سطر: استلمنا من مركز / سلّمنا مركز
+    const verb = opts.type === 'تسليم' ? 'سلّمنا مركز' : 'استلمنا من مركز';
+    drawNoticeRow_(ctx, R, showAmount_ ? 344 : L, 258, verb + ':', opts.center || '');
+
+    if (opts.declined) {
+      drawNoticeRow_(ctx, R, L, 331, 'وذلك:', 'المتعاونة لا ترغب في مكافأة المقصف');
+    } else {
+      drawNoticeRow_(ctx, R, L, 331, 'مبلغ وقدره:', amountToArabicWords(opts.amount) + ' نقداً', { valueSize: 18 });
+      // opts.reason: نص بيان مخصص يلغي البيان الافتراضي (لأنواع الإشعارات الفرعية)
+      const reasonLine = opts.reason
+        ? opts.reason
+        : (opts.type === 'تسليم'
+          ? 'مكافأة لمتعاونة المقصف'
+          : 'قيمة مبيعات المقصف ' + monthsPhrase(opts.months) +
+            ' للفصل الدراسي ' + (opts.term || '.......') + ' لعام ' + (opts.year || '.......'));
+      drawNoticeRow_(ctx, R, L, 405, 'وذلك:', reasonLine, { valueSize: 18 });
+    }
   }
 
-  ctx.fillStyle = '#8C1A2C';
-  // opts.centerLabel: عنوان خانة المركز (الافتراضي «المسلّمة»؛ في إشعار التسليم «المستلمة») - بدون كلمة «توقيع»
-  // الأسماء الطويلة: يصغر الخط تلقائياً، ولو بعده ما اتسع يلتف على سطرين بدل ما يتداخل مع الخانة الثانية
-  const centerCaption_ = (opts.centerLabel || 'المسلّمة') + (opts.senderName ? (': ' + opts.senderName) : '');
-  if (opts.declined) {
-    // اسم المتعاونة وتوقيعها فقط، في المنتصف (بدون خانة المسلّمة)
-    drawSigCaption_(ctx, centerCaption_, W / 2, 508, 380);
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    drawSignatureFit_(ctx, sigImg, W / 2, 514, 300, 110);
-  } else {
-    drawSigCaption_(ctx, centerCaption_, W * 0.28, 508, 380);
-    drawSigCaption_(ctx, (opts.adminLabel || 'المستلمة') + (opts.receiverName ? (': ' + opts.receiverName) : ''), W * 0.72, 508, 380);
-
-    // صندوق التوقيع 300×110 (أكبر من قبل)، والصورة تنرسم داخله بنسبتها الأصلية بدون تمطيط
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    drawSignatureFit_(ctx, sigImg, W * 0.28, 514, 300, 110);
-    drawSignatureFit_(ctx, adminImg, W * 0.72, 514, 300, 110);
+  // ---------- التواقيع ----------
+  if (!isAckDoc_) {
+    // opts.centerLabel: عنوان خانة المركز (الافتراضي «المسلّمة»؛ في إشعار التسليم «المستلمة»)
+    const centerCaption_ = (opts.centerLabel || 'المسلّمة') + (opts.senderName ? (': ' + opts.senderName) : '');
+    if (twoSigs_) {
+      drawNoticeSigBox_(ctx, sigImg, 685, centerCaption_, false);
+      drawNoticeSigBox_(ctx, adminImg, 239, (opts.adminLabel || 'المستلمة') + (opts.receiverName ? (': ' + opts.receiverName) : ''), false);
+    } else {
+      drawNoticeSigBox_(ctx, sigImg, W / 2, centerCaption_, true);
+    }
   }
 
-  ctx.strokeStyle = '#e8dcc8';
-  ctx.lineWidth = 1;
-  if (opts.declined) {
-    ctx.beginPath(); ctx.moveTo(60, 634); ctx.lineTo(W - 60, 634); ctx.stroke();
-  } else {
-    ctx.beginPath(); ctx.moveTo(60, 634); ctx.lineTo(W * 0.28 + 150, 634); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(W * 0.72 - 150, 634); ctx.lineTo(W - 60, 634); ctx.stroke();
-  }
-
+  // ---------- التذييل ----------
   ctx.textAlign = 'center';
   ctx.fillStyle = '#8a7d76';
-  ctx.font = '16px Tajawal, sans-serif';
-  ctx.fillText('تم إنشاء هذا الإشعار آلياً عبر نظام وحدة المقاصف', W / 2, H - 16);
+  ctx.font = '15px Tajawal, sans-serif';
+  ctx.fillText(isAckDoc_ ? 'تم إنشاء هذا الإقرار آلياً عبر نظام وحدة المقاصف'
+                         : 'تم إنشاء هذا الإشعار آلياً عبر نظام وحدة المقاصف', W / 2, 680);
 
   return canvas.toDataURL('image/png');
+}
+
+/* سطر بيانات بأسلوب الإشعار الجديد: التسمية (غامقة) على اليمين، القيمة (عنابي) بجانبها،
+   وخط سفلي عنابي خفيف يمتد من rx إلى leftX. القيمة الطويلة يصغر خطها تلقائياً. */
+function drawNoticeRow_(ctx, rx, leftX, baseY, label, value, o) {
+  o = o || {};
+  ctx.save();
+  ctx.direction = 'rtl';
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#2b2321';
+  ctx.font = 'bold 20px Tajawal, sans-serif';
+  ctx.fillText(label, rx, baseY - 10);
+  const labelW = ctx.measureText(label).width;
+  if (value) {
+    let size = o.valueSize || 20;
+    const maxW = (rx - leftX) - labelW - 24;
+    ctx.font = size + 'px Tajawal, sans-serif';
+    while (ctx.measureText(value).width > maxW && size > 11) {
+      size -= 1;
+      ctx.font = size + 'px Tajawal, sans-serif';
+    }
+    ctx.fillStyle = '#8B1A2E';
+    ctx.fillText(value, rx - labelW - 14, baseY - 10);
+  }
+  ctx.strokeStyle = 'rgba(139,26,46,0.65)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(leftX, baseY);
+  ctx.lineTo(rx, baseY);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/* خانة توقيع: صورة التوقيع فوق خط عنابي + اسم/تسمية تحته. cx = مركز الخانة. */
+function drawNoticeSigBox_(ctx, img, cx, caption, single) {
+  const lineW = single ? 300 : 330;
+  const lineY = 566;
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  drawSignatureFit_(ctx, img, cx, lineY - 112, 300, 106);
+  ctx.strokeStyle = 'rgba(139,26,46,0.75)';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(cx - lineW / 2, lineY);
+  ctx.lineTo(cx + lineW / 2, lineY);
+  ctx.stroke();
+  ctx.fillStyle = '#2b2321';
+  drawSigCaption_(ctx, caption, cx, lineY + 22, lineW + 30);
+  ctx.restore();
 }
 
 /* يرسم عنوان خانة التوقيع (مثل «المسلّمة: الاسم») متوسّطًا داخل عرض محدد بدون تداخل:
