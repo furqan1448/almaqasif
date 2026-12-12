@@ -1714,7 +1714,7 @@ async function generateNoticeImage(opts) {
   ctx.fillStyle = '#8C1A2C';
   ctx.font = 'bold 34px Amiri, serif';
   const isAckDoc_ = !!opts.ack || String(opts.type || '').trim() === 'إقرار';
-  ctx.fillText(isAckDoc_ ? 'إقرار' : ('إشعار ' + opts.type), W / 2, 192);
+  ctx.fillText(isAckDoc_ ? 'إقرار' : (String(opts.type || '').trim() === 'استلام' ? 'إيصال استلام' : ('إشعار ' + opts.type)), W / 2, 192);
 
   ctx.strokeStyle = '#C2AA85';
   ctx.lineWidth = 3;
@@ -1751,103 +1751,75 @@ async function generateNoticeImage(opts) {
     return canvas.toDataURL('image/png');
   }
 
-  ctx.textAlign = 'right';
-  ctx.fillStyle = '#2b2321';
-  const rx = W - 90;
+  /* ===== إيصال استلام (بديل لإشعار الاستلام القديم) =====
+     التصميم يتوافق مع نموذج الإيصال الرسمي المرفق:
+     - عنوان "إيصال استلام" في الأعلى
+     - اليوم والتاريخ على اليمين
+     - صندوق المبلغ بارز
+     - اسم من تسلم منه + مبلغوثيق
+     - خانتا توقيع في الأسفل (المستلم / المسلمة)
+  ======================================================== */
+  ctx.font = 'bold 34px Amiri, serif';
+  ctx.fillText('إيصال استلام', W / 2, 192);
 
-  // صندوق المبلغ: لا يظهر إطلاقاً لو المتعاونة لا ترغب في المكافأة (يظهر فقط اسمها وتوقيعها)
-  if (!opts.declined) {
-    // (بأسلوب سند القبض المرفق)
-    ctx.save();
-    const boxW = 160, boxH = 42, boxX = rx - boxW, boxY = 178;
+  ctx.strokeStyle = '#C2AA85';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(40, 148, W - 80, 330);
 
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#8a7d76';
-    ctx.font = 'bold 13px Tajawal, sans-serif';
-    ctx.fillText('المبلغ بالريال السعودي', boxX + boxW / 2, boxY - 8);
-
-    ctx.fillStyle = '#F3ECDD';
-    ctx.strokeStyle = '#C2AA85';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(boxX, boxY, boxW, boxH, 7); else ctx.rect(boxX, boxY, boxW, boxH);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = '#6e1523';
-    ctx.font = 'bold 22px Tajawal, sans-serif';
-    ctx.fillText(toArabicAmountStr(opts.amount), boxX + boxW / 2, boxY + 28);
-    ctx.restore();
-  }
-
-  ctx.textAlign = 'right';
-  ctx.fillStyle = '#2b2321';
-
-  // اليوم / التاريخ (هجري وميلادي)
-  ctx.font = '22px Tajawal, sans-serif';
+  /* اليوم والتاريخ على اليمين */
+  ctx.font = '20px Tajawal, sans-serif';
   ctx.fillText('اليوم: ' + (opts.day || ''), rx, 253);
   const hijri = opts.date ? toHijriNumericStr(opts.date) : '';
   const greg = opts.date ? toGregorianArabicStr(opts.date) : '';
   ctx.fillText('التاريخ: ' + hijri + (greg ? (' (' + greg + ')') : ''), rx, 286);
 
-  // سطر: استلمنا من مركز: [المركز] (خط منقّط بأسلوب سند القبض)
-  const verb = opts.type === 'تسليم' ? 'سلّمنا مركز' : 'استلمنا من مركز';
-  drawDottedField_(ctx, rx, 334, W - 160, verb + ':', opts.center || '');
-
-  if (opts.declined) {
-    // المتعاونة لا ترغب في المكافأة: بدون مبلغ ولا أشهر ولا فصل - سطر البيان فقط ثم الاسم والتوقيع
-    drawDottedField_(ctx, rx, 376, W - 160, 'وذلك:', 'المتعاونة لا ترغب في مكافأة المقصف', { valueFont: '16.5px Tajawal, sans-serif' });
-  } else {
-    // سطر: مبلغ وقدره (كتابةً) + نقداً - رقم المبلغ نفسه بارز داخل صندوق أعلى الإطار
-    drawDottedField_(ctx, rx, 376, W - 160, 'مبلغ وقدره:',
-      amountToArabicWords(opts.amount) + ' نقداً',
-      { valueFont: '16.5px Tajawal, sans-serif' });
-
-    // سطر: وذلك (السبب) - قيمة المبيعات (استلام) أو مكافأة المتعاونة (تسليم)
-    // opts.reason: نص بيان مخصص (مثل "قيمة رسوم حفل تحفيظ الصغار") يلغي البيان الافتراضي - يُستخدم لأنواع إشعارات فرعية جديدة بدون تعديل هذي الدالة
-    const reasonLine = opts.reason
-      ? opts.reason
-      : (opts.type === 'تسليم'
-        ? 'مكافأة لمتعاونة المقصف'
-        : 'قيمة مبيعات المقصف ' + monthsPhrase(opts.months) +
-          ' للفصل الدراسي ' + (opts.term || '.......') + ' لعام ' + (opts.year || '.......'));
-    drawDottedField_(ctx, rx, 418, W - 160, 'وذلك:', reasonLine, { valueFont: '16.5px Tajawal, sans-serif' });
-  }
+  /* صندوق المبلغ بارز (مثل الإيصال المرفق) */
+  ctx.save();
+  const boxW = 170, boxH = 52, boxX = rx - boxW, boxY = 318;
+  ctx.fillStyle = '#F3ECDD';
+  ctx.strokeStyle = '#8C1A2C';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(boxX, boxY, boxW, boxH, 8); else ctx.rect(boxX, boxY, boxW, boxH);
+  ctx.fill();
+  ctx.stroke();
 
   ctx.fillStyle = '#8C1A2C';
-  // opts.centerLabel: عنوان خانة المركز (الافتراضي «المسلّمة»؛ في إشعار التسليم «المستلمة») - بدون كلمة «توقيع»
-  // الأسماء الطويلة: يصغر الخط تلقائياً، ولو بعده ما اتسع يلتف على سطرين بدل ما يتداخل مع الخانة الثانية
-  const centerCaption_ = (opts.centerLabel || 'المسلّمة') + (opts.senderName ? (': ' + opts.senderName) : '');
-  if (opts.declined) {
-    // اسم المتعاونة وتوقيعها فقط، في المنتصف (بدون خانة المسلّمة)
-    drawSigCaption_(ctx, centerCaption_, W / 2, 508, 380);
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    drawSignatureFit_(ctx, sigImg, W / 2, 514, 300, 110);
-  } else {
-    drawSigCaption_(ctx, centerCaption_, W * 0.28, 508, 380);
-    drawSigCaption_(ctx, (opts.adminLabel || 'المستلمة') + (opts.receiverName ? (': ' + opts.receiverName) : ''), W * 0.72, 508, 380);
+  ctx.font = 'bold 14px Tajawal, sans-serif';
+  ctx.fillText('المبلغ', boxX + boxW / 2, boxY - 8);
 
-    // صندوق التوقيع 300×110 (أكبر من قبل)، والصورة تنرسم داخله بنسبتها الأصلية بدون تمطيط
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    drawSignatureFit_(ctx, sigImg, W * 0.28, 514, 300, 110);
-    drawSignatureFit_(ctx, adminImg, W * 0.72, 514, 300, 110);
-  }
+  ctx.fillStyle = '#2b2321';
+  ctx.font = 'bold 30px Amiri, serif';
+  ctx.fillText(toArabicAmountStr(opts.amount), boxX + boxW / 2, boxY + 34);
+  ctx.restore();
+
+  /* اسم من تسلم منه (خط منقّط بأسلوب سند القبض) */
+  drawDottedField_(ctx, rx, 394, W - 160, 'اسم من تسلم منه:', opts.senderName || opts.center || '', { valueFont: '17px Tajawal, sans-serif' });
+
+  /* مبلغوثيق (مبلغ وثيق) */
+  drawDottedField_(ctx, rx, 440, W - 160, 'مبلغوثيق:', amountToArabicWords(opts.amount) + ' ريال', { valueFont: '17px Tajawal, sans-serif' });
+
+  /* خانتا التوقيع في الأسفل */
+  const leftCaption = 'المستلم: ' + (opts.senderName || '');
+  const rightCaption = 'المسلمة: ' + (opts.receiverName || '');
+
+  drawSigCaption_(ctx, leftCaption, W * 0.30, 530, 340);
+  drawSigCaption_(ctx, rightCaption, W * 0.70, 530, 340);
+
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  drawSignatureFit_(ctx, sigImg, W * 0.30, 542, 260, 90);
+  drawSignatureFit_(ctx, adminImg, W * 0.70, 542, 260, 90);
 
   ctx.strokeStyle = '#e8dcc8';
   ctx.lineWidth = 1;
-  if (opts.declined) {
-    ctx.beginPath(); ctx.moveTo(60, 634); ctx.lineTo(W - 60, 634); ctx.stroke();
-  } else {
-    ctx.beginPath(); ctx.moveTo(60, 634); ctx.lineTo(W * 0.28 + 150, 634); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(W * 0.72 - 150, 634); ctx.lineTo(W - 60, 634); ctx.stroke();
-  }
+  ctx.beginPath(); ctx.moveTo(60, 646); ctx.lineTo(W * 0.30 + 130, 646); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(W * 0.70 - 130, 646); ctx.lineTo(W - 60, 646); ctx.stroke();
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#8a7d76';
   ctx.font = '16px Tajawal, sans-serif';
-  ctx.fillText('تم إنشاء هذا الإشعار آلياً عبر نظام وحدة المقاصف', W / 2, H - 16);
+  ctx.fillText('تم إنشاء هذا الإيصال آلياً عبر نظام وحدة المقاصف', W / 2, H - 16);
 
   return canvas.toDataURL('image/png');
 }
@@ -2371,7 +2343,7 @@ function invoiceSummaryLines_(s) {
   return lines;
 }
 
-function invoiceSummaryHtml_(s, receiptNotices, deliveryNotices) {
+function invoiceSummaryHtml_(s) {
   const lines = invoiceSummaryLines_(s);
   let h = '<div style="margin-top:14px;padding:12px 14px;border:1px solid var(--gold,#C2AA85);border-radius:10px;background:var(--cream,#FBF8F3);">';
   lines.forEach(function (l, i) {
@@ -2380,32 +2352,6 @@ function invoiceSummaryHtml_(s, receiptNotices, deliveryNotices) {
       (last ? 'margin-top:6px;border-top:2px solid var(--gold,#C2AA85);font-weight:800;font-size:1.05rem;color:var(--maroon,#8C1A2C);' : '') +
       '"><span>' + l[0] + '</span><span dir="ltr">' + l[1].toFixed(2) + ' ريال</span></div>';
   });
-  /* احتساب المبلغ المطلوب توثيقه في إشعار الاستلام = المطلوب تسليمه − إشعارات الاستلام السابقة (بدون خصم المكافآت والرسوم) */
-  const deliverable = Number(s.deliverable || 0);
-  const receiptSum = (receiptNotices || []).filter(function (n) { return String((n && n['النوع']) || '').trim() === 'استلام'; })
-    .reduce(function (sum, n) { return sum + (Number(n['المبلغ']) || 0); }, 0);
-  const deliverySum = (deliveryNotices || []).filter(function (n) { return String((n && n['النوع']) || '').trim() === 'تسليم'; })
-    .reduce(function (sum, n) { return sum + (Number(n['المبلغ']) || 0); }, 0);
-  const amountToDocument = deliverable - receiptSum;   // المبلغ المطلوب توثيقه في إشعار الاستلام (بدون خصم المكافآت والرسوم)
-  const netRemaining = amountToDocument - deliverySum; // صافي المبلغ المتبقي للتسليم (بعد خصم المكافآت والرسوم)
-  /* توضيح رمادي يظهر فقط لو ما في إشعارات استلام سابقة */
-  if (receiptSum === 0) {
-    h += '<div style="font-size:0.8rem;color:#8a7d76;margin-top:6px;">هذا المبلغ (المطلوب تسليمه) هو نفسه المبلغ اللي يُكتب في إشعار «الاستلام»</div>';
-  }
-  /* لو تساوى إشعارات الاستلام السابقة مع المبلغ المستحق، ما يショー شيء للتوثيق */
-  if (amountToDocument <= 0) {
-    h += '<div style="font-size:0.9rem;color:#1f6b40;font-weight:800;margin-top:6px;border-top:1px solid #C2AA85;padding-top:6px;">✔ تم التسليم بالكامل — لا يوجد مبلغ متبقي.</div>';
-  } else {
-    h += '<div style="font-size:0.8rem;color:#8a7d76;margin-top:6px;">المبلغ المستحق وفق الفواتير: <b>' + deliverable.toFixed(2) + ' ريال</b></div>';
-    if (receiptSum > 0) {
-      h += '<div style="font-size:0.8rem;color:#8a7d76;margin-top:6px;">− إشعارات الاستلام السابقة: <b>' + receiptSum.toFixed(2) + ' ريال</b></div>';
-    }
-    h += '<div style="font-size:0.9rem;color:var(--maroon);font-weight:800;margin-top:6px;border-top:1px solid #C2AA85;padding-top:6px;">المبلغ المطلوب توثيقه في إشعار الاستلام: <b>' + amountToDocument.toFixed(2) + ' ريال</b></div>';
-    if (deliverySum > 0) {
-      h += '<div style="font-size:0.8rem;color:#8a7d76;margin-top:6px;">− إشعارات التسليم (مكافأة / رسوم حفل): <b>' + deliverySum.toFixed(2) + ' ريال</b></div>';
-      h += '<div style="font-size:0.9rem;color:var(--maroon);font-weight:800;margin-top:6px;">صافي المبلغ المتبقي للتسليم: <b>' + netRemaining.toFixed(2) + ' ريال</b></div>';
-    }
-  }
   if (s.proofReturns > 0) {
     h += '<div style="font-size:0.8rem;color:#8a7d76;margin-top:6px;">يوجد رجيع للإثبات فقط بقيمة ' + s.proofReturns.toFixed(2) + ' ريال (غير مخصوم من المطلوب تسليمه).</div>';
   }
@@ -3248,14 +3194,19 @@ function noticeAdminName_(n) {
   if (!noticeIsDelivery_(n)) return (n && n['اسم المستلمة']) || '';
   return noticeIsRecvFlag_(n) ? (n['اسم المسلّمة'] || '') : (n['اسم المستلمة'] || '');
 }
-function applyNoticeNameLabel_(isDelivery) {
+function applyNoticeNameLabel_(type) {
   const lb = document.getElementById('senderNameLabel');
-  if (lb) lb.textContent = isDelivery ? 'اسم المستلمة' : 'اسم المسلّمة';
+  if (lb) {
+    if (type === 'إقرار') lb.textContent = 'اسم متعاونة المقصف';
+    else if (type === 'تسليم') lb.textContent = 'اسم المستلمة';
+    else if (type === 'استلام') lb.textContent = 'اسم من تسلم منه';
+    else lb.textContent = 'اسم المسلّمة';
+  }
 }
 
 function noticeLabel_(type, reason) {
   if (type === 'إقرار') return 'إقرار عدم الرغبة في المكافأة';
-  if (type === 'استلام') return 'إشعار استلام';
+  if (type === 'استلام') return 'إيصال استلام';
   if (reason) return 'إشعار تسليم ' + String(reason).replace(/^قيمة\s*/, '');
   return 'إشعار تسليم المكافأة';
 }

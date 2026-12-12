@@ -444,7 +444,7 @@ function buildNoticeRow_(n, isPending) {
     : formatDayDateTime(n['يوم اطلاع الإدارة'], n['تاريخ اطلاع الإدارة'], n['وقت اطلاع الإدارة']);
   div.innerHTML =
     '<div>' +
-      '<div><strong>' + n['اسم المركز'] + '</strong> - ' + (String(n['النوع'] || '').trim() === 'إقرار' ? 'إقرار عدم الرغبة' : ('إشعار ' + n['النوع'])) + '</div>' +
+      '<div><strong>' + n['اسم المركز'] + '</strong> - ' + (String(n['النوع'] || '').trim() === 'إقرار' ? 'إقرار عدم الرغبة' : (String(n['النوع'] || '').trim() === 'استلام' ? 'إيصال استلام' : ('إشعار ' + n['النوع']))) + '</div>' +
       '<div class="meta">' + (String(n['لا ترغب'] || '') === 'نعم' ? '<b style="color:#8C1A2C;">المتعاونة لا ترغب في المكافأة</b>' : Number(n['المبلغ']).toFixed(2) + ' ريال') + ' · ' + timeInfo + '</div>' +
       salesInfo +
     '</div>' +
