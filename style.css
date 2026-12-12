@@ -835,3 +835,18 @@ input.as-select::placeholder { color: var(--ink); opacity: 1; }
 .roles .role-card .sub2 { font-size: .85rem; color: #6F645D; margin-top: 3px; }
 .roles .role-card .go { flex: none; width: 38px; height: 38px; border-radius: 50%; background: #F4EBDD; color: #8C1A2C; display: flex; align-items: center; justify-content: center; }
 .home-foot { text-align: center; font-size: .85rem; color: #7A6F68; padding: 4px 20px 34px; }
+
+/* ===== الصفحة الرئيسية على الشاشات الكبيرة (اللاب) ===== */
+@media (min-width: 640px) {
+  .hero-in, .roles { max-width: 560px; }
+}
+@media (min-width: 900px) {
+  .hero { padding: 28px 40px 104px; border-radius: 0 0 56px 56px; }
+  .hero-in { max-width: 960px; }
+  .hero h1 { font-size: 3.4rem; margin-top: 46px; }
+  .hero p.sub { font-size: 1.25rem; }
+  .hero-art svg { width: 460px; height: 460px; left: -120px; bottom: -210px; }
+  .roles { max-width: 960px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: -60px; padding: 0 40px 36px; }
+  .roles .role-card { min-height: 124px; padding: 20px 26px; }
+  .roles .role-card .title { font-size: 1.35rem; }
+}
