@@ -836,17 +836,23 @@ input.as-select::placeholder { color: var(--ink); opacity: 1; }
 .roles .role-card .go { flex: none; width: 38px; height: 38px; border-radius: 50%; background: #F4EBDD; color: #8C1A2C; display: flex; align-items: center; justify-content: center; }
 .home-foot { text-align: center; font-size: .85rem; color: #7A6F68; padding: 4px 20px 34px; }
 
-/* ===== الصفحة الرئيسية على الشاشات الكبيرة (اللاب) ===== */
-@media (min-width: 640px) {
+/* ===== الصفحة الرئيسية على الشاشات الكبيرة (اللاب): شريط نحيف + بطاقات تحت بعض ===== */
+.greet-d { display: none; }
+@media (min-width: 640px) and (max-width: 899px) {
   .hero-in, .roles { max-width: 560px; }
 }
 @media (min-width: 900px) {
-  .hero { padding: 28px 40px 104px; border-radius: 0 0 56px 56px; }
-  .hero-in { max-width: 960px; }
-  .hero h1 { font-size: 3.4rem; margin-top: 46px; }
-  .hero p.sub { font-size: 1.25rem; }
-  .hero-art svg { width: 460px; height: 460px; left: -120px; bottom: -210px; }
-  .roles { max-width: 960px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: -60px; padding: 0 40px 36px; }
-  .roles .role-card { min-height: 124px; padding: 20px 26px; }
-  .roles .role-card .title { font-size: 1.35rem; }
+  .hero { padding: 20px 48px; border-radius: 0 0 30px 30px; }
+  .hero-art, .hero h1, .hero p.sub { display: none; }
+  .hero-in { max-width: none; }
+  .hero-bar { position: relative; justify-content: center; }
+  .hero .brand { width: 760px; max-width: 100%; }
+  .hero-bar .contact-wrap#contactCard { position: absolute; left: 0; top: 50%; transform: translateY(-50%); }
+  .greet-d { display: block; max-width: 760px; margin: 52px auto 0; padding: 0 20px; box-sizing: border-box; }
+  .greet-d h1 { font-family: 'Tajawal', sans-serif; font-weight: 800; font-size: 3.4rem; line-height: 1.15; margin: 0; color: #8C1A2C; text-align: right; }
+  .greet-d p { margin: 8px 0 0; font-size: 1.25rem; color: #6F645D; }
+  .roles { max-width: 760px; margin: 30px auto 0; padding: 0 20px 28px; gap: 16px; }
+  .roles .role-card { min-height: 112px; padding: 0 26px; border: 1px solid #EFE6DA; box-shadow: 0 8px 24px rgba(140,26,44,.07); }
+  .roles .role-card .ic { width: 64px; height: 64px; border-radius: 50%; background: #8C1A2C; color: #fff; }
+  .roles .role-card .title { font-size: 1.4rem; }
 }
