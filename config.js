@@ -1714,13 +1714,13 @@ async function generateNoticeImage(opts) {
   ctx.textAlign = 'right';
   ctx.fillStyle = MAROON;
   ctx.font = '800 42px Tajawal, sans-serif';
-  ctx.fillText(isAckDoc_ ? 'إقرار' : ('إشعار ' + opts.type), 744, 64);
+  ctx.fillText(isAckDoc_ ? 'إقرار' : ('إشعار ' + opts.type), 744, 58);
   ctx.fillStyle = T.subColor;
   ctx.font = T.subSize + 'px Tajawal, sans-serif';
-  ctx.fillText('جمعية فرقان لتحفيظ القرآن الكريم  |  وحدة المقاصف', 744, 88);
+  ctx.fillText('جمعية فرقان لتحفيظ القرآن الكريم  |  وحدة المقاصف', 744, 96);
 
   ctx.fillStyle = MAROON;
-  ctx.fillRect(L, 104, R - L, 3);
+  ctx.fillRect(L, 108, R - L, 3);
 
   // ---------- اليوم + التاريخ ----------
   const hijri = opts.date ? toHijriNumericStr(opts.date) : '';
