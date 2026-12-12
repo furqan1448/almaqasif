@@ -29,7 +29,8 @@ h1, h2, h3, .display {
 
 /* -------- شريط علوي -------- */
 .topbar {
-  background: linear-gradient(135deg, var(--maroon), var(--maroon-dark));
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220' fill='none' stroke='%23E9DCC3' stroke-width='1.5' opacity='.22'><circle cx='110' cy='110' r='40'/><circle cx='110' cy='110' r='70'/><circle cx='110' cy='110' r='100'/></svg>") no-repeat left -70px bottom -120px / 220px 220px, linear-gradient(160deg, #9B1F33 0%, #6F1222 100%);
+  border-radius: 0 0 26px 26px;
   color: #fff;
   padding: 18px 20px;
   display: flex;
@@ -812,3 +813,25 @@ input.as-select::placeholder { color: var(--ink); opacity: 1; }
 .rs-tpl-editor { background: #fbf6ee; border: 1px dashed var(--gold-light); border-radius: 12px; padding: 10px; margin-top: 8px; }
 .rs-tpl-fields { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .rs-tpl-fields button { background: #fff; border: 1px solid var(--gold-light); color: var(--maroon); border-radius: 999px; padding: 4px 10px; font-family: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer; }
+
+/* ===== الصفحة الرئيسية: الغلاف العنابي (index.html) ===== */
+.hero { position: relative; background: linear-gradient(160deg, #9B1F33 0%, #6F1222 100%); border-radius: 0 0 40px 40px; color: #fff; padding: 22px 20px 78px; }
+.hero-art { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
+.hero-art svg { position: absolute; left: -90px; bottom: -110px; opacity: .22; }
+.hero-in { position: relative; max-width: 480px; margin: 0 auto; }
+.hero-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.hero .brand { display: flex; align-items: center; gap: 12px; font-family: 'Tajawal', sans-serif; font-size: 1.2rem; font-weight: 700; white-space: nowrap; }
+.hero .brand .logo-img { width: 48px; height: 48px; border-radius: 50%; object-fit: contain; background: #fff; padding: 3px; }
+.hero .brand .dot { width: 12px; height: 12px; border-radius: 50%; background: #C2AA85; box-shadow: 0 0 0 5px rgba(194,170,133,.35); }
+.hero h1 { font-family: 'Tajawal', sans-serif; font-weight: 800; font-size: 2.9rem; line-height: 1.15; color: #fff; margin: 38px 0 0; text-align: right; }
+.hero p.sub { margin: 10px 0 0; font-size: 1.1rem; color: #EBDDC6; }
+#contactCard .contact-btn { width: 46px; height: 46px; }
+.roles { position: relative; max-width: 480px; margin: -52px auto 0; padding: 0 20px 28px; display: flex; flex-direction: column; gap: 12px; }
+.roles .role-card { display: flex; align-items: center; gap: 16px; min-height: 100px; padding: 16px 18px; border: none; border-radius: 26px; text-align: right; background: #fff; box-shadow: 0 14px 32px rgba(80,15,28,.14); }
+.roles .role-card:hover { transform: translateY(-2px); border-color: transparent; }
+.roles .role-card .ic { flex: none; width: 62px; height: 62px; margin: 0; border-radius: 20px; background: #8C1A2C; color: #fff; }
+.roles .role-card .tx { flex: 1; min-width: 0; }
+.roles .role-card .title { font-family: 'Tajawal', sans-serif; font-size: 1.22rem; font-weight: 700; color: #2B1A1D; }
+.roles .role-card .sub2 { font-size: .85rem; color: #6F645D; margin-top: 3px; }
+.roles .role-card .go { flex: none; width: 38px; height: 38px; border-radius: 50%; background: #F4EBDD; color: #8C1A2C; display: flex; align-items: center; justify-content: center; }
+.home-foot { text-align: center; font-size: .85rem; color: #7A6F68; padding: 4px 20px 34px; }

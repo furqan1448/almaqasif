@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;500;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;500;700;800&display=swap"></noscript>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <style>
 /* أنماط التواصل هنا مباشرة داخل الصفحة عشان تشتغل حتى لو ملف style.css قديم أو محفوظ بالمتصفح */
 .topbar .brand { white-space: nowrap; }
@@ -30,8 +30,8 @@
 <script src="logo-config.js"></script>
 <script src="config.js?v=12"></script>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#FBF8F3">
-<style>html{background-color:#FBF8F3}</style>
+<meta name="theme-color" content="#9B1F33">
+<style>html{background:linear-gradient(to bottom,#9B1F33 0,#9B1F33 260px,#FBF8F3 260px)}</style>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="application-name" content="وحدة المقاصف">
@@ -41,8 +41,11 @@
 <script src="push.js?v=4" defer></script>
 </head>
 <body>
-  <div class="topbar">
-    <div class="brand"><span class="dot" id="brandDot"></span><img class="logo-img hidden" id="brandLogo" alt="شعار فرقان"> وحدة المقاصف</div>
+  <header class="hero">
+    <div class="hero-art"><svg width="300" height="300" viewBox="0 0 300 300" fill="none" stroke="#E9DCC3" stroke-width="1.5"><circle cx="150" cy="150" r="60"/><circle cx="150" cy="150" r="95"/><circle cx="150" cy="150" r="130"/><circle cx="150" cy="150" r="165"/></svg></div>
+    <div class="hero-in">
+      <div class="hero-bar">
+        <div class="brand"><span class="dot" id="brandDot"></span><img class="logo-img hidden" id="brandLogo" alt="شعار فرقان"> وحدة المقاصف</div>
     <div class="contact-wrap hidden" id="contactCard">
       <button type="button" class="contact-btn" id="contactBtn" aria-label="تواصل" title="تواصل" onclick="toggleContactPop(event)">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="13" width="4" height="6" rx="1.5"/><rect x="17" y="13" width="4" height="6" rx="1.5"/><path d="M19 19v.5a2.5 2.5 0 0 1-2.5 2.5H13"/></svg>
@@ -52,56 +55,45 @@
         <div class="contact-list" id="contactList"></div>
       </div>
     </div>
-  </div>
+      </div>
+      <h1>أهلاً بك</h1>
+      <p class="sub">اختاري نوع الدخول للمتابعة</p>
+    </div>
+  </header>
 
-  <div class="wrap" style="max-width:480px;">
-    <h1 style="text-align:center;color:var(--maroon);margin-top:10px;">أهلاً بك</h1>
-    <p style="text-align:center;color:#8a7d76;margin-top:-6px;">اختاري نوع الدخول للمتابعة</p>
-
-    <div class="role-grid">
-      <a class="role-card" href="marakez.html">
-        <div class="ic">
-          <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+  <main class="roles">
+    <a class="role-card" href="marakez.html">
+      <div class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
             <path d="M3 9.5 4.5 4h15L21 9.5"/><path d="M3 9.5a2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 5 0"/>
             <path d="M5 9.5V20h14V9.5"/><path d="M9.5 20v-6h5v6"/>
-          </svg>
-        </div>
-        <div class="title">دخول إدارة المراكز</div>
-        <div style="font-size:0.85rem;color:#8a7d76;margin-top:6px;"></div>
-      </a>
-
-      <a class="role-card" href="masoulat.html">
-        <div class="ic">
-          <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          </svg></div>
+      <div class="tx"><div class="title">دخول إدارة المراكز</div></div>
+      <span class="go"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></span>
+    </a>
+    <a class="role-card" href="masoulat.html">
+      <div class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="8" r="3.4"/><path d="M5 20c.7-3.8 3.6-6 7-6s6.3 2.2 7 6"/>
-          </svg>
-        </div>
-        <div class="title">دخول مسؤولات المقاصف</div>
-        <div style="font-size:0.85rem;color:#8a7d76;margin-top:6px;"></div>
-      </a>
-
-      <a class="role-card" href="edara.html">
-        <div class="ic">
-          <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          </svg></div>
+      <div class="tx"><div class="title">دخول مسؤولات المقاصف</div></div>
+      <span class="go"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></span>
+    </a>
+    <a class="role-card" href="edara.html">
+      <div class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
             <path d="M4 21V6.5L12 3l8 3.5V21"/><path d="M4 21h16"/><path d="M9.5 21v-5h5v5"/>
             <path d="M8.5 9h.01M12 9h.01M15.5 9h.01M8.5 13h.01M15.5 13h.01"/>
-          </svg>
-        </div>
-        <div class="title">إدارة وحدة المقاصف</div>
-        <div style="font-size:0.85rem;color:#8a7d76;margin-top:6px;"></div>
-      </a>
-
-      <a class="role-card" href="eshraf.html">
-        <div class="ic">
-          <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          </svg></div>
+      <div class="tx"><div class="title">إدارة وحدة المقاصف</div></div>
+      <span class="go"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></span>
+    </a>
+    <a class="role-card" href="eshraf.html">
+      <div class="ic"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 3 4 6.5v5c0 5 3.4 8.7 8 9.5 4.6-.8 8-4.5 8-9.5v-5z"/><path d="M9 12l2 2 4-4"/>
-          </svg>
-        </div>
-        <div class="title">إدارة التعليم النسائي</div>
-        <div style="font-size:0.85rem;color:#8a7d76;margin-top:6px;">مكتب إشراف الداخل </div>
-      </a>
-    </div>
-  </div>
+          </svg></div>
+      <div class="tx"><div class="title">إدارة التعليم النسائي</div><div class="sub2">مكتب إشراف الداخل</div></div>
+      <span class="go"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></span>
+    </a>
+  </main>
+  <div class="home-foot">جمعية فرقان لتحفيظ القرآن الكريم</div>
   <script>
     var url = (typeof FURQAN_LOGO_URL !== 'undefined') ? FURQAN_LOGO_URL : '';
     var img = document.getElementById('brandLogo');
