@@ -1717,7 +1717,7 @@ async function generateNoticeImage(opts) {
   ctx.fillText(isAckDoc_ ? 'إقرار' : ('إشعار ' + opts.type), 744, 58);
   ctx.fillStyle = T.subColor;
   ctx.font = T.subSize + 'px Tajawal, sans-serif';
-  ctx.fillText('جمعية فرقان لتحفيظ القرآن الكريم  |  وحدة المقاصف', 744, 96);
+  ctx.fillText('إدارة التعليم النسائي - مكتب إشراف الداخل  |  وحدة المقاصف', 744, 96);
 
   ctx.fillStyle = MAROON;
   ctx.fillRect(L, 108, R - L, 3);
