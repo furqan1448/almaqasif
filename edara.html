@@ -283,7 +283,7 @@ tr.am-done td { background:#eaf6ee; }
             <select id="anCenter"></select>
             <label>نوع الإشعار</label>
             <select id="anType" onchange="anTypeChanged_()">
-              <option value="استلام">إيصال استلام</option>
+              <option value="استلام">إشعار استلام</option>
               <option value="تسليم">إشعار تسليم المكافأة</option>
               <option value="تسليم|قيمة رسوم حفل تحفيظ الصغار">إشعار تسليم رسوم حفل تحفيظ الصغار</option>
             </select>
@@ -3028,7 +3028,7 @@ function buildNoticeRow_(n, isPending) {
     : formatDayDateTime(n['يوم اطلاع الإدارة'], n['تاريخ اطلاع الإدارة'], n['وقت اطلاع الإدارة']);
   div.innerHTML =
     '<div>' +
-      '<div><strong>' + n['اسم المركز'] + '</strong> - ' + (String(n['النوع'] || '').trim() === 'إقرار' ? 'إقرار عدم الرغبة' : (String(n['النوع'] || '').trim() === 'استلام' ? 'إيصال استلام' : ('إشعار ' + n['النوع']))) + '</div>' +
+      '<div><strong>' + n['اسم المركز'] + '</strong> - ' + (String(n['النوع'] || '').trim() === 'إقرار' ? 'إقرار عدم الرغبة' : ('إشعار ' + n['النوع'])) + '</div>' +
       '<div class="meta">' + (String(n['لا ترغب'] || '') === 'نعم' ? '<b style="color:#8C1A2C;">المتعاونة لا ترغب في المكافأة</b>' : Number(n['المبلغ']).toFixed(2) + ' ريال') + ' · ' + timeInfo + '</div>' +
       salesInfo +
       (!isPending && n['نوع الطلب'] ? '<div class="meta" style="color:#b8321f;font-weight:700;">⚠️ طلب ' + n['نوع الطلب'] + ' من المركز — السبب: ' + rewardEsc_(n['سبب الطلب'] || '') + '</div>' : '') +
@@ -3190,7 +3190,7 @@ function renderAwaitingNotices_(list) {
     const reason = n['بيان مخصص'] ? ' (' + String(n['بيان مخصص']).replace(/^قيمة\s*/, '') + ')' : '';
     div.innerHTML =
       '<div>' +
-        '<div><strong>' + n['اسم المركز'] + '</strong> - ' + (String(n['النوع'] || '').trim() === 'استلام' ? 'إيصال استلام' : ('إشعار ' + n['النوع'])) + reason + '</div>' +
+        '<div><strong>' + n['اسم المركز'] + '</strong> - إشعار ' + n['النوع'] + reason + '</div>' +
         '<div class="meta">' + Number(n['المبلغ']).toFixed(2) + ' ريال · ' + (noticeIsDelivery_(n) ? 'المستلمة: ' : 'المسلّمة: ') + noticeCenterName_(n) + (noticeIsDelivery_(n) && noticeAdminName_(n) ? ' · المسلّمة: ' + noticeAdminName_(n) : '') + '</div>' +
         (n['الشهر'] ? '<div class="meta">مبيعات ' + n['الشهر'] + ' · الفصل ' + n['الفصل الدراسي'] + ' · ' + n['العام'] + '</div>' : '') +
         seenStatusHtml_(n.seen) +
@@ -7799,7 +7799,11 @@ function caRenderInv_() {
     return '<tr><td>' + caEsc_(p.type) + '</td><td>' + caEsc_(v['رقم الفاتورة'] || '—') + '</td><td>' + caEsc_(v['مصدر الفاتورة'] || '—') + '</td><td>' + caEsc_(toHijriStr(v['التاريخ'])) + '</td><td>' + p.amount.toFixed(2) + '</td><td>' + p.profit.toFixed(2) + '</td><td><b>' + p.effect.toFixed(2) + '</b></td><td>' + caEsc_(v['ملاحظات'] || '') + '</td><td><input type="text" maxlength="300" value="' + caEsc_(v['ملاحظات الإدارة'] || '') + '" placeholder="اكتبي ملاحظة..." onchange="caSaveAdminNote_(' + i + ', this)" style="width:150px;min-width:110px;padding:5px 6px;font-size:0.8rem;margin:0;"></td><td><input type="checkbox" ' + (v['حالة المراجعة'] ? 'checked' : '') + ' onchange="caToggleReview_(' + i + ', this)" title="تمت المراجعة" style="width:20px;height:20px;margin:0;accent-color:#1f6b40;"></td><td>' + caActs_('inv', i) + '</td></tr>';
   }).join('') : caEmpty_(11, 'لا توجد فواتير');
   const sumBox = document.getElementById('caInvSum');
-  if (sumBox) sumBox.innerHTML = caInv_.length ? invoiceSummaryHtml_(invoiceSummary_(caInv_)) : '';
+  if (sumBox) {
+    const receiptNotices = (caNt_ || []).filter(function (n) { return String(n['النوع'] || '').trim() === 'استلام'; });
+    const deliveryNotices = (caNt_ || []).filter(function (n) { return String(n['النوع'] || '').trim() === 'تسليم'; });
+    sumBox.innerHTML = caInv_.length ? invoiceSummaryHtml_(invoiceSummary_(caInv_), receiptNotices, deliveryNotices) : '';
+  }
 }
 /* «ملاحظات الإدارة» على الفاتورة: تُحفظ عند الخروج من الخانة، ويصل المركز ومسؤولاته إشعار بها */
 function caSaveAdminNote_(i, inp) {
@@ -8350,7 +8354,7 @@ function renderRegStats_(r) {
 
   // ---- الملخص ----
   let html = '<div class="rs-kpis">' +
-    '<div class="rs-kpi"><div class="v">' + t.receive + '</div><div class="l">إيصال استلام</div></div>' +
+    '<div class="rs-kpi"><div class="v">' + t.receive + '</div><div class="l">إشعار استلام</div></div>' +
     '<div class="rs-kpi"><div class="v">' + t.reward + '</div><div class="l">إشعار تسليم المكافأة</div></div>' +
     '<div class="rs-kpi"><div class="v">' + t.fee + '</div><div class="l">إشعار تسليم رسوم حفل تحفيظ الصغار</div></div>' +
     '<div class="rs-kpi"><div class="v">' + t.invoices + '</div><div class="l">بيان الفواتير</div></div>' +
@@ -8841,7 +8845,7 @@ function rsExportRows_() {
     return {
       '#': i + 1,
       'المركز': m.center,
-      'إيصال استلام': m.receive,
+      'إشعار استلام': m.receive,
       'إشعار تسليم المكافأة': m.reward,
       'إشعار تسليم رسوم الحفل': m.fee,
       'إجمالي الإشعارات': m.noticesTotal,
@@ -8866,7 +8870,7 @@ function exportRegStatsExcel() {
 function printRegStats() {
   if (!rsData_) return;
   const rows = rsExportRows_();
-  const cols = ['المركز', 'إيصال استلام', 'إشعار تسليم المكافأة', 'إشعار تسليم رسوم الحفل', 'عدد الفواتير', 'أيام المبيعات', 'الحالة', 'اعتماد', 'تم الإرسال'];
+  const cols = ['المركز', 'إشعار استلام', 'إشعار تسليم المكافأة', 'إشعار تسليم رسوم الحفل', 'عدد الفواتير', 'أيام المبيعات', 'الحالة', 'اعتماد', 'تم الإرسال'];
   const t = rsData_.totals;
   printReport('إحصائيات التسجيل', rsEsc_(rsPeriodLabel_()) +
     ' — استلام: ' + t.receive + ' · تسليم المكافأة: ' + t.reward + ' · رسوم الحفل: ' + t.fee + ' · الفواتير: ' + t.invoices,
