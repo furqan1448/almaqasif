@@ -476,7 +476,6 @@
     '.pma *{box-sizing:border-box}',
     '.pma h1,.pma h2,.pma h3{font-family:Tajawal,system-ui,sans-serif}',
     '.pma-top{position:relative;overflow:hidden;border-radius:22px;color:#fff;padding:24px 22px 20px;background:linear-gradient(135deg,#9b2236,#6b111f);box-shadow:0 12px 30px rgba(107,17,31,.25)}',
-    '.pma-top::after{content:"";position:absolute;width:240px;height:240px;border-radius:50%;left:-80px;top:-100px;background:rgba(255,255,255,.07)}',
     '.pma-top>*{position:relative;z-index:1}',
     '.pma-top small{opacity:.85;font-weight:700;font-size:13px}',
     '.pma-top h1{margin:4px 0 14px;font-size:34px;font-weight:900;line-height:1.2;color:#fff}',

@@ -843,3 +843,23 @@ input.as-select::placeholder { color: var(--ink); opacity: 1; }
   .roles .role-card .ic { width: 64px; height: 64px; }
   .roles .role-card .title { font-size: 1.4rem; }
 }
+
+
+/* ===== توحيد التصميم الداخلي مع الواجهة الرئيسية + إزالة التمويج/الأقواس الزخرفية ===== */
+.topbar, .hero { background: linear-gradient(160deg, #9B1F33 0%, #6F1222 100%) !important; background-image: linear-gradient(160deg, #9B1F33 0%, #6F1222 100%) !important; }
+.topbar::before, .topbar::after, .hero::before, .hero::after,
+#dashScreen::before, #dashScreen::after { content: none !important; display: none !important; background: none !important; }
+.topbar { padding: 16px 20px; box-shadow: none; border-radius: 0; gap: 12px; }
+.topbar .brand { gap: 12px; font-family: 'Tajawal', sans-serif; font-size: 1.2rem; font-weight: 700; white-space: nowrap; }
+.topbar .brand .logo-img { width: 48px; height: 48px; object-fit: contain; padding: 3px; box-shadow: none; }
+.topbar .brand .dot { width: 12px; height: 12px; box-shadow: 0 0 0 5px rgba(194,170,133,.35); }
+.topbar button.logout { border-radius: 999px; padding: 8px 16px; font-size: .85rem; font-weight: 700; }
+.mqp-bell { width: 46px !important; height: 46px !important; }
+@media (min-width: 900px) { .topbar { padding: 20px 48px; } }
+
+body { background: var(--cream); }
+.icon-btn, .card, .login-card { border-radius: 26px; border: 1px solid #EFE6DA; box-shadow: 0 8px 24px rgba(140,26,44,.07); }
+.login-card { border-top: 1px solid #EFE6DA; }
+.icon-btn:hover { border-color: #E3D4BE; }
+.icon-btn .ic { background: #8C1A2C; color: #fff; }
+.card h2, .card h3, .wrap h2, .wrap h3 { font-family: 'Tajawal', sans-serif; font-weight: 800; color: #8C1A2C; }
