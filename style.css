@@ -29,7 +29,7 @@ h1, h2, h3, .display {
 
 /* -------- شريط علوي -------- */
 .topbar {
-  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220' fill='none' stroke='%23E9DCC3' stroke-width='1.5' opacity='.22'><circle cx='110' cy='110' r='40'/><circle cx='110' cy='110' r='70'/><circle cx='110' cy='110' r='100'/></svg>") no-repeat left -70px bottom -120px / 220px 220px, linear-gradient(160deg, #9B1F33 0%, #6F1222 100%);
+  background: linear-gradient(160deg, #9B1F33 0%, #6F1222 100%);
   color: #fff;
   padding: 18px 20px;
   display: flex;
