@@ -1637,7 +1637,7 @@ async function shareMeetingMinutesPdf(opts) {
 }
 
 /* -------- توليد صورة الإشعار (مشتركة بين صفحة المراكز والإدارة) --------
-   تتطلب وجود عنصر: <canvas id="noticeCanvas" width="900" height="560" style="display:none;"></canvas> */
+   تتطلب وجود عنصر: <canvas id="noticeCanvas" width="900" height="710" style="display:none;"></canvas> */
 
 function loadImage_(src) {
   return new Promise(function (resolve) {
@@ -1678,10 +1678,11 @@ async function generateNoticeImage(opts) {
   const showAmount_ = !isAckDoc_ && !opts.declined;
   const twoSigs_ = !isAckDoc_ && !opts.declined;
   const L = 64, R = W - 50;            // حدود المحتوى (يسار / يمين)
+  const T = noticeTheme_();
 
   // ---------- الخلفية + الشريط الجانبي ----------
   ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = T.bg;
   ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = MAROON;
   ctx.fillRect(0, 0, 34, H);
@@ -1689,7 +1690,7 @@ async function generateNoticeImage(opts) {
   // ---------- العلامة المائية (الشعار بشفافية خفيفة بالمنتصف) ----------
   if (logoImg) {
     ctx.save();
-    ctx.globalAlpha = 0.09;
+    ctx.globalAlpha = T.wmAlpha;
     ctx.globalCompositeOperation = 'multiply';   // تختفي الخلفية البيضاء للشعار
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
@@ -1714,8 +1715,8 @@ async function generateNoticeImage(opts) {
   ctx.fillStyle = MAROON;
   ctx.font = '800 42px Tajawal, sans-serif';
   ctx.fillText(isAckDoc_ ? 'إقرار' : ('إشعار ' + opts.type), 744, 64);
-  ctx.fillStyle = GRAY;
-  ctx.font = '14px Tajawal, sans-serif';
+  ctx.fillStyle = T.subColor;
+  ctx.font = T.subSize + 'px Tajawal, sans-serif';
   ctx.fillText('جمعية فرقان لتحفيظ القرآن الكريم  |  وحدة المقاصف', 744, 88);
 
   ctx.fillStyle = MAROON;
@@ -1796,7 +1797,7 @@ async function generateNoticeImage(opts) {
 
   // ---------- التذييل ----------
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#8a7d76';
+  ctx.fillStyle = T.footColor;
   ctx.font = '15px Tajawal, sans-serif';
   ctx.fillText(isAckDoc_ ? 'تم إنشاء هذا الإقرار آلياً عبر نظام وحدة المقاصف'
                          : 'تم إنشاء هذا الإشعار آلياً عبر نظام وحدة المقاصف', W / 2, 540);
@@ -1806,27 +1807,32 @@ async function generateNoticeImage(opts) {
 
 /* سطر بيانات بأسلوب الإشعار الجديد: التسمية (غامقة) على اليمين، القيمة (عنابي) بجانبها،
    وخط سفلي عنابي خفيف يمتد من rx إلى leftX. القيمة الطويلة يصغر خطها تلقائياً. */
+function noticeTheme_() {
+  /* ألوان وأحجام خط الإشعار (الخيار أ: قيم بالأسود الدافئ وعناوين عنابية، خط أكبر، خطوط أخف) */
+  return Object.assign({ bg: '#ffffff', labelColor: '#8B1A2E', labelSize: 21, valueColor: '#2b2321', valueSize: 22,
+    longBump: -2, valueWeight: '500', lineColor: 'rgba(139,26,46,0.35)', subColor: '#4f4944', subSize: 15,
+    wmAlpha: 0.06, footColor: '#6f6862' }, (typeof window !== 'undefined' && window.__T) || {});
+}
 function drawNoticeRow_(ctx, rx, leftX, baseY, label, value, o) {
   o = o || {};
+  const T = noticeTheme_();
   ctx.save();
   ctx.direction = 'rtl';
   ctx.textAlign = 'right';
-  ctx.fillStyle = '#2b2321';
-  ctx.font = 'bold 20px Tajawal, sans-serif';
+  ctx.fillStyle = T.labelColor;
+  ctx.font = 'bold ' + T.labelSize + 'px Tajawal, sans-serif';
   ctx.fillText(label, rx, baseY - 10);
   const labelW = ctx.measureText(label).width;
   if (value) {
-    let size = o.valueSize || 20;
+    let size = T.valueSize + (o.valueSize ? T.longBump : 0);
     const maxW = (rx - leftX) - labelW - 24;
-    ctx.font = size + 'px Tajawal, sans-serif';
-    while (ctx.measureText(value).width > maxW && size > 11) {
-      size -= 1;
-      ctx.font = size + 'px Tajawal, sans-serif';
-    }
-    ctx.fillStyle = '#8B1A2E';
+    const fnt = function (z) { return (T.valueWeight ? T.valueWeight + ' ' : '') + z + 'px Tajawal, sans-serif'; };
+    ctx.font = fnt(size);
+    while (ctx.measureText(value).width > maxW && size > 11) { size -= 1; ctx.font = fnt(size); }
+    ctx.fillStyle = T.valueColor;
     ctx.fillText(value, rx - labelW - 14, baseY - 10);
   }
-  ctx.strokeStyle = 'rgba(139,26,46,0.65)';
+  ctx.strokeStyle = T.lineColor;
   ctx.lineWidth = 1.6;
   ctx.beginPath();
   ctx.moveTo(leftX, baseY);
