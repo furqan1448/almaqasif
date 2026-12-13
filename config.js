@@ -1376,19 +1376,18 @@ function buildMeetingMinutesHTML(opts) {
   html += '<div class="mm-section-title">وكانت نقاط الاجتماع كالتالي:</div>';
   if (points.length) {
     html += '<ol class="mm-list">';
-    points.forEach(function (pt) { html += '<li>' + pt + '</li>'; });
+    points.forEach(function (pt, i) { html += '<li><span class="mm-n">' + toArabicDigits(i + 1) + '.</span><span class="mm-t">' + pt + '</span></li>'; });
     html += '</ol>';
   } else {
     html += '<div class="mm-empty">—</div>';
   }
 
-  html += '<div class="mm-section-title">المشاركات في الاجتماع:</div>';
-  if (participants.length) {
+  const cleanParticipants = participants.filter(function (pn) { return pn !== null && pn !== undefined && String(pn).trim() !== ''; });
+  if (cleanParticipants.length) {
+    html += '<div class="mm-section-title">المشاركات في الاجتماع:</div>';
     html += '<ol class="mm-list mm-participants">';
-    participants.forEach(function (pn) { html += '<li>' + pn + '</li>'; });
+    cleanParticipants.forEach(function (pn, i) { html += '<li><span class="mm-n">' + toArabicDigits(i + 1) + '.</span><span class="mm-t">' + pn + '</span></li>'; });
     html += '</ol>';
-  } else {
-    html += '<div class="mm-empty">—</div>';
   }
 
   if (links.length) {
@@ -1428,8 +1427,10 @@ const MM_DOC_CSS_ =
   '.mm-infoline{font-weight:700;font-size:calc(0.95rem * var(--z));margin:0 0 calc(16px * var(--z));}' +
   '.mm-value{color:#8C1A2C;font-weight:800;}' +
   '.mm-section-title{font-weight:800;color:#8C1A2C;font-size:calc(1rem * var(--z));margin:calc(14px * var(--z)) 0 calc(6px * var(--z));}' +
-  '.mm-list{margin:0;padding-right:calc(22px * var(--z));font-size:calc(0.92rem * var(--z));}' +
-  '.mm-list li{margin-bottom:calc(6px * var(--z));}' +
+  '.mm-list{margin:0;padding:0;list-style:none;font-size:calc(0.92rem * var(--z));}' +
+  '.mm-list li{display:flex;gap:calc(6px * var(--z));margin-bottom:calc(6px * var(--z));}' +
+  '.mm-n{flex:0 0 auto;font-weight:700;}' +
+  '.mm-t{flex:1 1 auto;}' +
   '.mm-empty{color:#8a7d76;font-size:calc(0.9rem * var(--z));}' +
   '.mm-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;}' +
   '.mm-link-btn{display:inline-block;border:1px solid #C2AA85;border-radius:8px;padding:6px 12px;font-size:calc(0.85rem * var(--z));color:#6e1523;text-decoration:none;background:#F7F1E6;}' +
