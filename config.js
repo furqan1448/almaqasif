@@ -1376,9 +1376,9 @@ function buildMeetingMinutesHTML(opts) {
 
   html += '<div class="mm-section-title">وكانت نقاط الاجتماع كالتالي:</div>';
   if (points.length) {
-    html += '<ol class="mm-list">';
-    points.forEach(function (pt, i) { html += '<li><span class="mm-n">' + toArabicDigits(i + 1) + '</span><span class="mm-t">' + pt + '</span></li>'; });
-    html += '</ol>';
+    html += '<table class="mm-list"><tbody>';
+    points.forEach(function (pt, i) { html += '<tr><td class="mm-n">' + toArabicDigits(i + 1) + '</td><td class="mm-t">' + pt + '</td></tr>'; });
+    html += '</tbody></table>';
   } else {
     html += '<div class="mm-empty">—</div>';
   }
@@ -1386,9 +1386,9 @@ function buildMeetingMinutesHTML(opts) {
   const cleanParticipants = participants.filter(function (pn) { return pn !== null && pn !== undefined && String(pn).trim() !== ''; });
   if (cleanParticipants.length) {
     html += '<div class="mm-section-title">المشاركات في الاجتماع:</div>';
-    html += '<ol class="mm-list mm-participants">';
-    cleanParticipants.forEach(function (pn, i) { html += '<li><span class="mm-n">' + toArabicDigits(i + 1) + '</span><span class="mm-t">' + pn + '</span></li>'; });
-    html += '</ol>';
+    html += '<table class="mm-list mm-participants"><tbody>';
+    cleanParticipants.forEach(function (pn, i) { html += '<tr><td class="mm-n">' + toArabicDigits(i + 1) + '</td><td class="mm-t">' + pn + '</td></tr>'; });
+    html += '</tbody></table>';
   }
 
   if (links.length) {
@@ -1428,10 +1428,10 @@ const MM_DOC_CSS_ =
   '.mm-infoline{font-weight:700;font-size:calc(0.95rem * var(--z));margin:0 0 calc(16px * var(--z));}' +
   '.mm-value{color:#8C1A2C;font-weight:800;}' +
   '.mm-section-title{font-weight:800;color:#8C1A2C;font-size:calc(1rem * var(--z));margin:calc(14px * var(--z)) 0 calc(6px * var(--z));}' +
-  '.mm-list{margin:0;padding:0;list-style:none;font-size:calc(0.92rem * var(--z));}' +
-  '.mm-list li{display:flex;align-items:baseline;gap:calc(8px * var(--z));margin:0 0 calc(8px * var(--z));padding:0;line-height:1.8;}' +
-  '.mm-n{flex:0 0 calc(22px * var(--z));text-align:center;font-weight:800;font-size:1.1em;color:#8C1A2C;line-height:1.8;}' +
-  '.mm-t{flex:1 1 auto;line-height:1.8;text-align:justify;}' +
+  '.mm-list{width:100%;border-collapse:collapse;border-spacing:0;table-layout:fixed;font-size:calc(0.92rem * var(--z));}' +
+  '.mm-list td{padding:0 0 calc(9px * var(--z)) 0;vertical-align:top;line-height:calc(26px * var(--z));}' +
+  '.mm-list td.mm-n{width:calc(26px * var(--z));text-align:right;font-weight:800;color:#8C1A2C;}' +
+  '.mm-list td.mm-t{text-align:justify;}' +
   '.mm-empty{color:#8a7d76;font-size:calc(0.9rem * var(--z));}' +
   '.mm-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;}' +
   '.mm-link-btn{display:inline-block;border:1px solid #C2AA85;border-radius:8px;padding:6px 12px;font-size:calc(0.85rem * var(--z));color:#6e1523;text-decoration:none;background:#F7F1E6;}' +
