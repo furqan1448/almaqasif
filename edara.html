@@ -6926,9 +6926,8 @@ let mmAdminData_ = {};
    حتى لا تظهر المسؤولة حاضرة وغائبة معًا بسبب فرق شكلي بين اسمها في شيت «المسؤولات» واسمها المحفوظ في «الحضور» */
 function mmNormKey_(s) {
   return String(s === undefined || s === null ? '' : s)
-    .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '')
-    .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u0640]/g, '')
-    .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+    .replace(/[أإآٱ]/g, 'ا').replace(/[ىیي]/g, 'ي').replace(/[ةۀه]/g, 'ه').replace(/[كک]/g, 'ك')
+    .replace(/[^\u0621-\u063A\u0641-\u064A\u066E-\u06D3\s]/g, '')   // نُبقي الحروف فقط: يسقط التشكيل والتطويل والرموز المخفية والأرقام
     .replace(/\s+/g, ' ').trim();
 }
 function mmDirNormKey_(d) { return mmNormKey_(d.name) + '||' + mmNormKey_(d.center); }
@@ -7049,7 +7048,7 @@ function mmSaveAttendance_(row) {
 
 /* بيانات المحضر كما يُطبع، من صف المحاضر المحفوظ */
 function mmOptsFromRow_(m) {
-  const arr = function (k) { try { return JSON.parse(m[k] || '[]'); } catch (e) { return []; } };
+  const arr = function (k) { try { const v = JSON.parse(m[k] || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
   return {
     number: m['رقم الاجتماع'] || '', day: m['يوم الاجتماع'] || '',
     hijriDate: m['تاريخ الاجتماع الهجري'] || '', method: m['طريقة الانعقاد'] || '',
@@ -7061,6 +7060,7 @@ function mmOptsFromRow_(m) {
   };
 }
 function mmDownloadFromAdmin_(row) { const m = mmAdminData_[row]; if (m) saveMeetingMinutesPdf(mmOptsFromRow_(m)); }
+function mmSafe_(fn, m) { try { return fn(m); } catch (e) { return '<div class="meta" style="color:#b00020;">تعذّر عرض جزء من المحضر: ' + mmEsc_(e && e.message || e) + '</div>'; } }
 /* نص المحضر نفسه داخل قائمة الإدارة (قسم قابل للطي) */
 function mmContentHtml_(m) {
   const o = mmOptsFromRow_(m);
@@ -7098,8 +7098,8 @@ function loadMeetingMinutesAdmin() {
         '<div>' +
           '<div>محضر رقم ' + toArabicDigits(m['رقم الاجتماع'] || '') + '</div>' +
           '<div class="meta">إلى: ' + mmTargetLabel_(m['استهداف']) + ' · ' + (m['اليوم'] || '') + ' ' + toHijriStr(m['التاريخ']) + '</div>' +
-          mmContentHtml_(m) +
-          mmAttendanceHtml_(m) +
+          mmSafe_(mmContentHtml_, m) +
+          mmSafe_(mmAttendanceHtml_, m) +
           '<div class="row-actions" style="margin-top:6px;justify-content:flex-start;gap:12px;">' +
             '<a href="#" onclick="mmDownloadFromAdmin_(' + m._row + '); return false;">📄 تحميل PDF</a>' +
             '<a href="#" onclick="mmEditAttendance_(' + m._row + '); return false;">تعديل الحضور</a>' +
@@ -7108,7 +7108,7 @@ function loadMeetingMinutesAdmin() {
         '</div>';
       box.appendChild(div);
     });
-  });
+  }).catch(function (e) { box.innerHTML = 'تعذّر تحميل المحاضر: ' + mmEsc_(e && e.message || e); });
 }
 
 function deleteMeetingMinutesRow(row) {
