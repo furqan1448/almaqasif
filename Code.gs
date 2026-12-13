@@ -1478,7 +1478,8 @@ function clearCache() {
    تفتح الموقع ما تنتظر قراءة الشيت، وأي تعديل يدوي بالشيت ينعكس خلال 10 دقائق بالكثير.
    ⚠️ شغّلي installWarmupTrigger مرة وحدة بس من قائمة الدوال (▶️ Run) ووافقي على الصلاحيات. */
 const WARM_SHEETS_ = ['المراكز', 'المسؤولات', 'المبيعات', 'الفواتير', 'الإشعارات', 'المرتجعات',
-  'الإعلانات الهامة', 'قائمة الأسعار', 'الإعدادات', 'الحضور', 'التعهد', 'المهام'];
+  'الإعلانات الهامة', 'قائمة الأسعار', 'الإعدادات', 'الحضور', 'التعهد', 'المهام',
+  'تقييم مسؤولات المقاصف', 'درجات المسؤولات', 'دخول الإشراف', 'قائمة الدخل', 'الصعوبات والمقترحات'];
 
 function warmCache() {
   WARM_SHEETS_.forEach(function (name) {
@@ -1490,13 +1491,26 @@ function warmCache() {
   });
 }
 
+/* إبقاء الخادم «صاحياً»: خادم Apps Script ينام بعد دقائق بلا طلبات، وأول طلب بعد النوم يأخذ ثانيتين وأكثر.
+   هذي الدالة (كل 5 دقائق) ترسل طلب ping خفيف لرابط الموقع نفسه فيبقى جاهزاً لأول ضغطة. لو فشلت لأي سبب ما يتأثر شي. */
+function keepAlivePing() {
+  try {
+    const url = ScriptApp.getService().getUrl();
+    if (!url) return;
+    UrlFetchApp.fetch(url, { method: 'post', contentType: 'text/plain', payload: JSON.stringify({ action: 'ping' }), muteHttpExceptions: true, followRedirects: true });
+  } catch (e) {}
+}
+
 function installWarmupTrigger() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
-    if (t.getHandlerFunction() === 'warmCache') ScriptApp.deleteTrigger(t);
+    const h = t.getHandlerFunction();
+    if (h === 'warmCache' || h === 'keepAlivePing') ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger('warmCache').timeBased().everyMinutes(10).create();
+  ScriptApp.newTrigger('keepAlivePing').timeBased().everyMinutes(5).create();
   warmCache();
-  notify_('تم تفعيل التسخين التلقائي كل 10 دقائق ✅');
+  keepAlivePing();
+  notify_('تم تفعيل التسخين التلقائي (كل 10 دقائق) وإبقاء الخادم صاحياً (كل 5 دقائق) ✅');
 }
 
 /* ------------------- الأرشفة الحقيقية (نقل فعلي بدل التوسيم بس) -------------------
