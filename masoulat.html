@@ -1844,6 +1844,18 @@ function previewNotice() { livePreview_(); }
   v.addEventListener('change', function (e) { if (e.target && e.target.type === 'file') setTimeout(livePreview_, 700); });
 })();
 
+/* ⏱ قياس مؤقت للسرعة: يظهر سطر صغير تحت رسالة نجاح الإرسال (يمكن حذفه لاحقاً) */
+function showNoticeDiag_(t0, sigDataUrl, r) {
+  try {
+    const d = window._noticeDiag_ || {};
+    const kb = Math.round(((currentNoticeDataUrl || '').length + (sigDataUrl || '').length) / 1024);
+    const msg = '⏱ تجهيز الصورة ' + ((d.img || 0) / 1000).toFixed(1) + ' ث · الإرسال والرد ' + ((performance.now() - t0) / 1000).toFixed(1) + ' ث · حجم المرسَل ' + kb + ' كيلو' + ((r && typeof r.serverMs === 'number') ? ' · داخل الخادم ' + (r.serverMs / 1000).toFixed(1) + ' ث' : '');
+    let el = document.getElementById('noticeDiag');
+    if (!el) { el = document.createElement('div'); el.id = 'noticeDiag'; el.style.cssText = 'font-size:.8rem;color:#777;margin-top:6px;'; document.getElementById('noticeSuccess').appendChild(el); }
+    el.textContent = msg;
+  } catch (e) {}
+}
+
 function sendNotice() {
   const errBox = document.getElementById('noticeError');
   const fail = function (msg) { errBox.textContent = msg; errBox.style.display = 'block'; errBox.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
@@ -1856,7 +1868,9 @@ function sendNotice() {
   const btn = document.getElementById('sendNoticeBtn');
   btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
   livePreviewSeq_++;   // نلغي أي رسم مباشر معلّق
+  const tDiag0_ = performance.now();
   generateNoticeImage(o).then(function (dataUrl) {
+    window._noticeDiag_ = { img: performance.now() - tDiag0_ };
     currentNoticeDataUrl = dataUrl;
     document.getElementById('noticePreviewImg').src = dataUrl;
     return sendNoticeNow_();
@@ -1883,6 +1897,7 @@ function sendNoticeNow_() {
   }
   btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
 
+  const tUp0_ = performance.now();
   return (signingNoticeId_ ? callApi('centerSignNotice', { id: signingNoticeId_, center: currentCenter, signature: sigDataUrl, noticeImage: currentNoticeDataUrl }) : callApi('submitNotice', {
     type: currentNoticeType,
     center: currentCenter,
@@ -1899,6 +1914,7 @@ function sendNoticeNow_() {
     btn.disabled = false; btn.textContent = 'إرسال إلى إدارة وحدة المقاصف';
     if (r.ok) {
       document.getElementById('noticeSuccess').style.display = 'block';
+      showNoticeDiag_(tUp0_, sigDataUrl, r);
       btn.classList.add('hidden');
       endSignMode_(false);
       refreshPendingBadge();
