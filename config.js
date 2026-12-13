@@ -1351,8 +1351,9 @@ async function canteenOrderPdf(o, mode, btn) {
            links:[{type,url}], headName, headSignature, headSigScale, assistantName,
            assistantSignature, assistantSigScale } */
 function buildMeetingMinutesHTML(opts) {
-  const points = opts.points || [];
-  const participants = opts.participants || [];
+  const mmClean = function (v) { return String(v === null || v === undefined ? '' : v).replace(/[\u200e\u200f\u202a-\u202e]/g, '').replace(/\s+/g, ' ').trim(); };
+  const points = (opts.points || []).map(mmClean).filter(Boolean);
+  const participants = (opts.participants || []).map(mmClean).filter(Boolean);
   const links = opts.links || [];
   const linkIcon = function (t) {
     if (t === 'فيديو') return '🎥';
@@ -1376,7 +1377,7 @@ function buildMeetingMinutesHTML(opts) {
   html += '<div class="mm-section-title">وكانت نقاط الاجتماع كالتالي:</div>';
   if (points.length) {
     html += '<ol class="mm-list">';
-    points.forEach(function (pt, i) { html += '<li><span class="mm-n">' + toArabicDigits(i + 1) + '.</span><span class="mm-t">' + pt + '</span></li>'; });
+    points.forEach(function (pt, i) { html += '<li><span class="mm-n">' + toArabicDigits(i + 1) + '</span><span class="mm-t">' + pt + '</span></li>'; });
     html += '</ol>';
   } else {
     html += '<div class="mm-empty">—</div>';
@@ -1386,7 +1387,7 @@ function buildMeetingMinutesHTML(opts) {
   if (cleanParticipants.length) {
     html += '<div class="mm-section-title">المشاركات في الاجتماع:</div>';
     html += '<ol class="mm-list mm-participants">';
-    cleanParticipants.forEach(function (pn, i) { html += '<li><span class="mm-n">' + toArabicDigits(i + 1) + '.</span><span class="mm-t">' + pn + '</span></li>'; });
+    cleanParticipants.forEach(function (pn, i) { html += '<li><span class="mm-n">' + toArabicDigits(i + 1) + '</span><span class="mm-t">' + pn + '</span></li>'; });
     html += '</ol>';
   }
 
@@ -1428,9 +1429,9 @@ const MM_DOC_CSS_ =
   '.mm-value{color:#8C1A2C;font-weight:800;}' +
   '.mm-section-title{font-weight:800;color:#8C1A2C;font-size:calc(1rem * var(--z));margin:calc(14px * var(--z)) 0 calc(6px * var(--z));}' +
   '.mm-list{margin:0;padding:0;list-style:none;font-size:calc(0.92rem * var(--z));}' +
-  '.mm-list li{display:flex;gap:calc(6px * var(--z));margin-bottom:calc(6px * var(--z));}' +
-  '.mm-n{flex:0 0 auto;font-weight:700;}' +
-  '.mm-t{flex:1 1 auto;}' +
+  '.mm-list li{display:flex;align-items:baseline;gap:calc(8px * var(--z));margin:0 0 calc(8px * var(--z));padding:0;line-height:1.8;}' +
+  '.mm-n{flex:0 0 calc(22px * var(--z));text-align:center;font-weight:800;font-size:1.1em;color:#8C1A2C;line-height:1.8;}' +
+  '.mm-t{flex:1 1 auto;line-height:1.8;text-align:justify;}' +
   '.mm-empty{color:#8a7d76;font-size:calc(0.9rem * var(--z));}' +
   '.mm-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;}' +
   '.mm-link-btn{display:inline-block;border:1px solid #C2AA85;border-radius:8px;padding:6px 12px;font-size:calc(0.85rem * var(--z));color:#6e1523;text-decoration:none;background:#F7F1E6;}' +
