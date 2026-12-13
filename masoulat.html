@@ -2027,8 +2027,8 @@ function noticeActionsHtml_(n, ro) {
   if (n['الحالة'] !== 'تم الاطلاع') {
     const isRecv = noticeIsRecvFlag_(n);
     const senderEsc = String((isRecv ? n['اسم المستلمة'] : n['اسم المسلّمة']) || '').replace(/'/g, "\\'");
-    return '<a href="#" onclick="editNotice(' + n._row + ', ' + Number(n['المبلغ']) + ', \'' + senderEsc + '\', ' + isRecv + '); return false;">تعديل</a>' +
-           '<a href="#" onclick="deleteNoticeRow(' + n._row + '); return false;">حذف</a>';
+    return '<a href="#" onclick="editNotice(' + n._row + ', ' + Number(n['المبلغ']) + ', \'' + senderEsc + '\', ' + isRecv + ', \'' + nrEsc_(n['معرف']) + '\'); return false;">تعديل</a>' +
+           '<a href="#" onclick="deleteNoticeRow(' + n._row + ', \'' + nrEsc_(n['معرف']) + '\', this); return false;">حذف</a>';
   }
   const pendingKind = String(n['نوع الطلب'] || '').trim();
   if (pendingKind) {
@@ -2078,22 +2078,29 @@ function requestNoticeChange_(id, kind) {
   };
 }
 
-function editNotice(row, currentAmount, currentSender, isRecv) {
+function editNotice(row, currentAmount, currentSender, isRecv, id) {
   const newAmountStr = prompt('تعديل المبلغ (ريال):', currentAmount);
   if (newAmountStr === null) return;
   const newAmount = parseFloat(newAmountStr);
   if (isNaN(newAmount)) { alert('قيمة غير صحيحة'); return; }
   const newSender = prompt(isRecv ? 'تعديل اسم المستلمة:' : 'تعديل اسم المسلّمة:', currentSender || '');
   if (newSender === null) return;
-  callApi('updateNotice', isRecv ? { row: row, amount: newAmount, receiverName: newSender } : { row: row, amount: newAmount, senderName: newSender }).then(function (r) {
+  callApi('updateNotice', isRecv ? { row: row, id: id, amount: newAmount, receiverName: newSender } : { row: row, id: id, amount: newAmount, senderName: newSender }).then(function (r) {
     if (r.ok) refreshNoticeViews_(); else { alert(r.error || 'تعذّر التعديل'); refreshNoticeViews_(); }
   });
 }
 
-function deleteNoticeRow(row) {
+function deleteNoticeRow(row, id, el) {
   if (!confirm('متأكدة تبين تحذفين هذا الإشعار؟ لا يمكن التراجع.')) return;
-  callApi('deleteNotice', { row: row }).then(function (r) {
-    if (r.ok) { refreshNoticeViews_(); refreshPendingBadge(); } else { alert(r.error || 'تعذّر الحذف'); refreshNoticeViews_(); }
+  // يختفي من الشاشة فوراً، وبعدها تتحدّث القائمة من السيرفر تلقائياً (بدون ما تحدّثين الصفحة)
+  const item = el && el.closest ? el.closest('.notice-item') : null;
+  if (item) item.style.display = 'none';
+  callApi('deleteNotice', { row: row, id: id }).then(function (r) {
+    if (!(r && r.ok)) { if (item) item.style.display = ''; alert((r && r.error) || 'تعذّر الحذف'); }
+    refreshNoticeViews_(); refreshPendingBadge();
+  }).catch(function () {
+    if (item) item.style.display = '';
+    alert('تعذّر الاتصال بالخادم'); refreshNoticeViews_();
   });
 }
 

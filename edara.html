@@ -3194,7 +3194,7 @@ function renderAwaitingNotices_(list) {
         '<div class="meta">' + Number(n['المبلغ']).toFixed(2) + ' ريال · ' + (noticeIsDelivery_(n) ? 'المستلمة: ' : 'المسلّمة: ') + noticeCenterName_(n) + (noticeIsDelivery_(n) && noticeAdminName_(n) ? ' · المسلّمة: ' + noticeAdminName_(n) : '') + '</div>' +
         (n['الشهر'] ? '<div class="meta">مبيعات ' + n['الشهر'] + ' · الفصل ' + n['الفصل الدراسي'] + ' · ' + n['العام'] + '</div>' : '') +
         seenStatusHtml_(n.seen) +
-        '<div class="row-actions" style="margin-top:6px;"><a href="#" onclick="deleteAwaitingNotice_(' + n._row + '); return false;">حذف</a></div>' +
+        '<div class="row-actions" style="margin-top:6px;"><a href="#" onclick="deleteAwaitingNotice_(' + n._row + ', \'' + String(n['معرف'] || '').replace(/[^\w-]/g, '') + '\'); return false;">حذف</a></div>' +
       '</div>' +
       '<span class="status-pill pending">بانتظار توقيع المركز</span>';
     box.appendChild(div);
@@ -3209,18 +3209,18 @@ function deleteCurrentNotice_() {
   const btn = document.getElementById('deleteNoticeBtn');
   const pw = aevPw_(true); if (!pw) return;
   setBtnBusy(btn, true, 'جارٍ الحذف...');
-  callApi('deleteNotice', { row: n._row, adminPw: pw }).then(function (r) {
+  callApi('deleteNotice', { row: n._row, id: n['معرف'], adminPw: pw }).then(function (r) {
     setBtnBusy(btn, false);
     if (r && r.ok) { currentNotice = null; backToList(); loadPending(); }
     else { aevAuthFailed_(r); alert((r && r.error) || 'تعذّر الحذف'); }
   }).catch(function () { setBtnBusy(btn, false); alert('تعذّر الاتصال بالخادم'); });
 }
 
-function deleteAwaitingNotice_(row) {
+function deleteAwaitingNotice_(row, id) {
   if (!confirm('هل تريدين حذف هذا الإشعار؟ لن يظهر للمركز بعد ذلك.')) return;
-  callApi('deleteNotice', { row: row, adminPw: aevPw_(false) }).then(function (r) {
-    if (r && r.ok) loadPending();
-    else alert('تعذّر الحذف');
+  callApi('deleteNotice', { row: row, id: id, adminPw: aevPw_(false) }).then(function (r) {
+    if (!(r && r.ok)) alert((r && r.error) || 'تعذّر الحذف');
+    loadPending();   // تحديث فوري للقائمة في كل الأحوال
   });
 }
 
@@ -7927,7 +7927,7 @@ function caEdit_(kind, i) {
       if (!(Number(f.amt) > 0)) return Promise.resolve({ ok: false, error: 'أدخلي مبلغًا صحيحًا' });
       const pwN = aevPw_(true);
       if (!pwN) return Promise.resolve({ ok: false, error: 'كلمة مرور الإدارة مطلوبة' });
-      return callApi('updateNotice', noticeIsRecvFlag_(v) ? { row: v._row, amount: f.amt, receiverName: f.snd, adminPw: pwN } : { row: v._row, amount: f.amt, senderName: f.snd, adminPw: pwN }).then(function (r) { aevAuthFailed_(r); return r; });
+      return callApi('updateNotice', noticeIsRecvFlag_(v) ? { row: v._row, id: v['معرف'], amount: f.amt, receiverName: f.snd, adminPw: pwN } : { row: v._row, id: v['معرف'], amount: f.amt, senderName: f.snd, adminPw: pwN }).then(function (r) { aevAuthFailed_(r); return r; });
     });
   }
 }
@@ -8070,6 +8070,7 @@ function caDel_(kind, i) {
   const m = map[kind], v = m[1][i];
   if (!v || !confirm('حذف ' + m[2] + ' نهائيًا؟ لا يمكن التراجع.')) return;
   const dp = { row: v._row };
+  if (kind === 'nt') dp.id = v['معرف'];
   if (kind === 'nt') { const pwD = aevPw_(true); if (!pwD) return; dp.adminPw = pwD; }
   callApi(m[0], dp).then(function (r) { if (r && r.ok) caLoad_(); else { aevAuthFailed_(r); alert((r && r.error) || 'تعذّر الحذف'); } });
 }

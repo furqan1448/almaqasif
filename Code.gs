@@ -3677,6 +3677,20 @@ function noticeRowStatus_(sh, row) {
   return String(sh.getRange(row, c).getValue() || '').trim();
 }
 
+/* رقم صف الإشعار الحالي: بالمعرّف (الأدق) وإلا برقم الصف القديم.
+   السبب: بعد أي حذف تنزاح الصفوف، فرقم الصف المحفوظ في صفحة مفتوحة عند شخص ثاني يصير يشير لإشعار غلط
+   (فيُحذف/يتعدّل إشعار ثاني بالغلط). المعرّف ما يتغيّر أبداً. يرجع 0 لو الإشعار ما عاد موجود. */
+function noticeRowFor_(sh, p) {
+  const id = String((p && p.id) || '').trim();
+  if (!id) return Number(p && p.row);
+  const idCol = colIndex_(sh, 'معرف');
+  const last = sh.getLastRow();
+  if (idCol < 1 || last < 2) return 0;
+  const ids = sh.getRange(2, idCol, last - 1, 1).getValues();
+  for (let i = 0; i < ids.length; i++) { if (String(ids[i][0]).trim() === id) return i + 2; }
+  return 0;
+}
+
 function clearNoticeRequest_(sh, row) {
   NOTICE_REQ_COLS_.forEach(function (h) { setNoticeCell_(sh, row, h, ''); });
 }
@@ -3685,7 +3699,7 @@ function clearNoticeRequest_(sh, row) {
    (ما تُعدَّل الصورة/التوقيع/الحالة عشان تبقى السجلات الموقّعة موثوقة) */
 function updateNotice_(p) {
   const sh = sheet_('الإشعارات');
-  const row = Number(p.row);
+  const row = noticeRowFor_(sh, p);
   const st = noticeRowStatus_(sh, row);
   if (st === null) return { ok: false, error: 'الإشعار غير موجود' };
   if (st === 'تم الاطلاع' && !isAdminPw_(p)) {
@@ -3701,7 +3715,8 @@ function updateNotice_(p) {
 
 function deleteNotice_(p) {
   const sh = sheet_('الإشعارات');
-  const row = Number(p.row);
+  const row = noticeRowFor_(sh, p);
+  if (!row && String(p.id || '').trim()) return { ok: true, already: true };   // انحذف من شخص ثاني قبل: نعتبره تم ونحدّث الشاشة
   const st = noticeRowStatus_(sh, row);
   if (st === null) return { ok: false, error: 'الإشعار غير موجود' };
   if (st === 'تم الاطلاع' && !isAdminPw_(p)) {
