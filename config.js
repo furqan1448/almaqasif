@@ -458,7 +458,8 @@ function toGregorianArabicStr(dateStr) {
   }
   if (isNaN(d.getTime())) return dateStr;
   try {
-    return spaceOutDateSlashes_(new Intl.DateTimeFormat('ar-SA', { day: 'numeric', month: 'numeric', year: 'numeric' }).format(d));
+    // مهم: لازم نحدد التقويم الميلادي صراحةً، لأن ar-SA وحدها تطلع هجري (أم القرى) افتراضياً فيتكرر التاريخ الهجري
+    return spaceOutDateSlashes_(new Intl.DateTimeFormat('ar-SA-u-ca-gregory', { day: 'numeric', month: 'numeric', year: 'numeric' }).format(d)) + ' م';
   } catch (e) {
     return dateStr;
   }
