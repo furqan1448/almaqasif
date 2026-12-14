@@ -2392,14 +2392,19 @@ function invoiceSummaryHtml_(s, receiptNotices, deliveryNotices) {
   });
   /* احتساب المبلغ المطلوب توثيقه في إشعار الاستلام = المطلوب تسليمه − إشعارات الاستلام السابقة (بدون خصم المكافآت والرسوم) */
   const deliverable = Number(s.deliverable || 0);
-  const receiptSum = (receiptNotices || []).filter(function (n) { return String((n && n['النوع']) || '').trim() === 'استلام'; })
-    .reduce(function (sum, n) { return sum + (Number(n['المبلغ']) || 0); }, 0);
+  /* لا يُحتسب إشعار الاستلام (ولا تظهر رسالة اكتمال المبلغ) إلا بعد أن تطّلع عليه الإدارة (الحالة «تم الاطلاع»)،
+     حتى لا يُظنّ أن المبلغ وصل كاملاً قبل التحقق منه */
+  const allReceipts_ = (receiptNotices || []).filter(function (n) { return String((n && n['النوع']) || '').trim() === 'استلام'; });
+  const reviewedReceipts_ = allReceipts_.filter(function (n) { return String((n && n['الحالة']) || '').trim() === 'تم الاطلاع'; });
+  const unreviewedReceipts_ = allReceipts_.filter(function (n) { return reviewedReceipts_.indexOf(n) < 0; });
+  const unreviewedSum = unreviewedReceipts_.reduce(function (sum, n) { return sum + (Number(n['المبلغ']) || 0); }, 0);
+  const receiptSum = reviewedReceipts_.reduce(function (sum, n) { return sum + (Number(n['المبلغ']) || 0); }, 0);
   const deliverySum = (deliveryNotices || []).filter(function (n) { return String((n && n['النوع']) || '').trim() === 'تسليم'; })
     .reduce(function (sum, n) { return sum + (Number(n['المبلغ']) || 0); }, 0);
   const amountToDocument = deliverable - receiptSum;   // المبلغ المطلوب توثيقه في إشعار الاستلام (بدون خصم المكافآت والرسوم)
   const netRemaining = amountToDocument - deliverySum; // صافي المبلغ المتبقي للتسليم (بعد خصم المكافآت والرسوم)
   /* توضيح رمادي يظهر فقط لو ما في إشعارات استلام سابقة */
-  if (receiptSum === 0) {
+  if (receiptSum === 0 && !unreviewedReceipts_.length) {
     h += '<div style="font-size:0.8rem;color:#8a7d76;margin-top:6px;">هذا المبلغ (المطلوب تسليمه) هو نفسه المبلغ اللي يُكتب في إشعار «الاستلام»</div>';
   }
   /* لو تساوى إشعارات الاستلام السابقة مع المبلغ المستحق، ما يショー شيء للتوثيق */
@@ -2411,6 +2416,9 @@ function invoiceSummaryHtml_(s, receiptNotices, deliveryNotices) {
       h += '<div style="font-size:0.8rem;color:#8a7d76;margin-top:6px;">− إشعارات الاستلام السابقة: <b>' + receiptSum.toFixed(2) + ' ريال</b></div>';
     }
     h += '<div style="font-size:0.9rem;color:var(--maroon);font-weight:800;margin-top:6px;border-top:1px solid #C2AA85;padding-top:6px;">المبلغ المطلوب توثيقه في إشعار الاستلام: <b>' + amountToDocument.toFixed(2) + ' ريال</b></div>';
+    if (unreviewedReceipts_.length) {
+      h += '<div style="font-size:0.8rem;color:#b8321f;font-weight:700;margin-top:6px;">⏳ يوجد إشعار استلام بانتظار اطلاع الإدارة (' + unreviewedSum.toFixed(2) + ' ريال)، ولا يُحتسب من المبلغ إلا بعد الاطلاع عليه.</div>';
+    }
     if (deliverySum > 0) {
       h += '<div style="font-size:0.8rem;color:#8a7d76;margin-top:6px;">− إشعارات التسليم (مكافأة / رسوم حفل): <b>' + deliverySum.toFixed(2) + ' ريال</b></div>';
       h += '<div style="font-size:0.9rem;color:var(--maroon);font-weight:800;margin-top:6px;">صافي المبلغ المتبقي للتسليم: <b>' + netRemaining.toFixed(2) + ' ريال</b></div>';
