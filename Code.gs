@@ -1901,7 +1901,6 @@ function dispatch_(p, T0_) {
 
     case 'getStats': return (getStats_());
     case 'getRegistrationStats': return (getRegistrationStats_(p));
-    case 'getUnitStats': return (getUnitStats_(p));
     case 'setRegistrationVerified': return (setRegistrationVerified_(p));
     case 'setRegistrationSent': return (setRegistrationSent_(p));
     case 'setAmountFollow': return (setAmountFollow_(p));
@@ -4710,67 +4709,6 @@ function centerKey_(s) {
     .replace(/(^|\s)(ال)?(صباحيه|صباحي)(?=\s|$)/g, ' #ص ')
     .replace(/(^|\s)(ال)?(مسائيه|مسائي)(?=\s|$)/g, ' #م ');
   return n.replace(/\s+/g, ' ').trim();
-}
-
-/* ------------------- إحصائيات الوحدة (لوحة الإدارة) -------------------
-   ملخص واحد: المراكز والمقاصف والمسؤولات والتسليم في الموعد والبيانات الشخصية والزيارات والمالية والمرتجعات.
-   يعتمد على الفصل الحالي، ويعيد استخدام دوال النظام نفسها ليتطابق مع «إحصائيات التسجيل» و«قائمة الدخل».
-   كل قسم محمي بـ try حتى لا يسقط الملخص كله لو تعذّر قسم واحد. */
-function getUnitStats_(p) {
-  const out = { ok: true, term: 'current' };
-  const safe = function (name, fn) { try { fn(); } catch (e) { out[name + 'Error'] = String(e && e.message || e); } };
-
-  safe('reg', function () {
-    const rs = getRegistrationStats_({ period: 'term' });
-    const list = rs.centers || [];
-    const hidden = (rs.hiddenNoCanteen || []).length;
-    let due = 0, onTime = 0, late = 0, notDue = 0, noDate = 0, noInvoices = 0, noSales = 0;
-    const todayKey = Utilities.formatDate(new Date(), 'Asia/Riyadh', 'yyyy-MM-dd');
-    list.forEach(function (m) {
-      if (!m.deliveryDate) noDate++;
-      else if (m.deliveryDate > todayKey) notDue++;
-      else {
-        due++;
-        if (m.issues.indexOf('noReceive') === -1) onTime++; else late++;
-      }
-      if (m.invoices === 0) noInvoices++;
-      if (m.salesEntries === 0) noSales++;
-    });
-    out.centersTotal = list.length + hidden;     // كل المراكز (بعد استبعاد التجريبية)
-    out.canteens = list.length;                  // مراكز فيها مقصف
-    out.noCanteen = hidden;                      // مراكز لا مقصف فيها حسب «حصر المقاصف»
-    out.deliveryDue = due; out.deliveryOnTime = onTime; out.deliveryLate = late;
-    out.deliveryNotDue = notDue; out.deliveryNoDate = noDate;
-    out.noInvoices = noInvoices; out.noSales = noSales;
-    const t = rs.totals || {};
-    out.invoices = t.invoices || 0; out.salesTotal = t.salesTotal || 0;
-    out.receiveNotices = t.receive || 0; out.receiveAmt = t.receiveAmt || 0;
-  });
-  safe('masoulat', function () {
-    out.masoulat = (getMasoulat_().masoulat || []).length;
-  });
-  safe('profiles', function () {
-    const sh = profileSheet_();
-    const rows = sh.getLastRow() >= 2 ? readSheetObjectsRaw_(PROFILE_SHEET_) : [];
-    const seen = {};
-    rows.forEach(function (r) { const n = String(r['الاسم'] || '').trim(); if (n) seen[n] = 1; });
-    out.profilesDone = Object.keys(seen).length;
-  });
-  safe('visits', function () {
-    out.visits = (getVisitStats_().visits || []).length;
-  });
-  safe('income', function () {
-    const inc = getIncomeItems_({ term: 'current' });
-    out.totalRevenue = inc.totalIncome || 0;
-    out.totalExpenses = inc.totalExpenses || 0;
-    out.netProfit = inc.netProfit || 0;
-  });
-  safe('returns', function () {
-    const rt = getReturns_({ term: 'current' });
-    out.returnsCount = (rt.returns || []).length;
-    out.returnsTotal = rt.total || 0;
-  });
-  return out;
 }
 
 function getRegistrationStats_(p) {

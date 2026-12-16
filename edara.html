@@ -161,10 +161,6 @@ tr.am-done td { background:#eaf6ee; }
           <div class="ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8 15l2.5 2.5L16 13"/></svg></div>
           <span class="label">مواعيد التسليم</span>
         </div>
-        <div class="icon-btn" onclick="showAdminTab('unitStatsTab')">
-          <div class="ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v9h9"/><path d="M7.5 16.5l2.5-3 2 2 3-4"/></svg></div>
-          <span class="label">إحصائيات الوحدة</span>
-        </div>
         <div class="icon-btn" onclick="showAdminTab('statsTab')">
           <div class="ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="12" width="4" height="8"/><rect x="10" y="7" width="4" height="13"/><rect x="16" y="3" width="4" height="17"/></svg></div>
           <span class="label">الإحصائيات</span>
@@ -737,16 +733,6 @@ tr.am-done td { background:#eaf6ee; }
         <h3 style="margin-top:0;color:var(--maroon);">ترتيب المراكز حسب الإيرادات</h3>
         <div id="chartWrap">جاري التحميل...</div>
       </div>
-    </div>
-
-    <!-- ===== تبويب: إحصائيات الوحدة ===== -->
-    <div id="unitStatsTab" class="admin-tab-panel hidden">
-      <div class="card">
-        <h3 style="margin-top:0;color:var(--maroon);">إحصائيات الوحدة</h3>
-        <p style="color:#8a7d76;font-size:0.85rem;margin-top:0;line-height:1.8;">ملخص عام لوحدة المقاصف عن الفصل الحالي.</p>
-        <button class="btn" id="usRunBtn" onclick="loadUnitStats_(true)">تحديث</button>
-      </div>
-      <div id="usResult"></div>
     </div>
 
     <!-- ===== تبويب: إحصائيات التسجيل ===== -->
@@ -1913,80 +1899,13 @@ function showDashboard() {
 }
 
 
-/* ==================== إحصائيات الوحدة ==================== */
-function usNum_(v) { return (Number(v) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
-function loadUnitStats_(force) {
-  const out = document.getElementById('usResult');
-  const btn = document.getElementById('usRunBtn');
-  if (force && typeof _apiCache_ !== 'undefined') _apiCache_.clear();
-  setBtnBusy(btn, true, 'جارِ التحميل...');
-  out.innerHTML = '<div class="card">جارِ التحميل...</div>';
-  callApi('getUnitStats', { _t: Date.now() }).then(function (r) {
-    setBtnBusy(btn, false);
-    if (!r || !r.ok) {
-      out.innerHTML = '<div class="card">تعذّر تحميل الإحصائيات<br><span style="font-size:0.8rem;color:#8a7d76;">تأكدي أنك نشرتِ إصداراً جديداً من Apps Script بعد تحديث Code.gs.</span></div>';
-      return;
-    }
-    renderUnitStats_(r);
-  }).catch(function () {
-    setBtnBusy(btn, false);
-    out.innerHTML = '<div class="card">تعذّر الاتصال بالخادم، حاولي مرة أخرى.</div>';
-  });
-}
-function renderUnitStats_(r) {
-  const has = function (k) { return r[k] !== undefined && r[k] !== null; };
-  const val = function (k, money) { return has(k) ? (money ? usNum_(r[k]) + ' <small>ريال</small>' : usNum_(r[k])) : '—'; };
-  const groups = [
-    { t: 'المراكز والمقاصف', c: [
-      ['عدد المراكز', val('centersTotal')],
-      ['عدد المقاصف', val('canteens')],
-      ['مراكز لا يوجد بها مقصف', val('noCanteen')],
-      ['عدد مسؤولات المقاصف', val('masoulat')]
-    ] },
-    { t: 'الالتزام', c: [
-      ['من التزم بالتسليم في موعده', val('deliveryOnTime')],
-      ['لم يسلّم المبلغ في موعده', val('deliveryLate')],
-      ['موعدهم لم يحل بعد', val('deliveryNotDue')],
-      ['بلا موعد تسليم محدد', val('deliveryNoDate')],
-      ['سجّلن بياناتهن الشخصية', val('profilesDone')],
-      ['عدد الزيارات', val('visits')]
-    ] },
-    { t: 'المالية', c: [
-      ['إجمالي الإيرادات', val('totalRevenue', true)],
-      ['إجمالي المصروفات', val('totalExpenses', true)],
-      ['صافي الربح', val('netProfit', true)],
-      ['إجمالي المبيعات المسجّلة', val('salesTotal', true)],
-      ['عدد الفواتير', val('invoices')]
-    ] },
-    { t: 'المرتجعات', c: [
-      ['عدد المرتجعات', val('returnsCount')],
-      ['قيمة المرتجعات', val('returnsTotal', true)]
-    ] }
-  ];
-  let html = '';
-  groups.forEach(function (g) {
-    html += '<div class="card"><h4 style="margin:0 0 10px;color:var(--maroon);">' + g.t + '</h4>' +
-      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;">';
-    g.c.forEach(function (x) {
-      html += '<div style="background:#fcf8f6;border:1px solid #eadbd2;border-radius:12px;padding:12px;text-align:center;">' +
-        '<div style="font-size:1.35rem;font-weight:700;color:var(--maroon);">' + x[1] + '</div>' +
-        '<div style="font-size:0.82rem;color:#6d5f58;margin-top:4px;line-height:1.6;">' + x[0] + '</div></div>';
-    });
-    html += '</div></div>';
-  });
-  const errs = Object.keys(r).filter(function (k) { return /Error$/.test(k); });
-  if (errs.length) html += '<div class="card" style="font-size:0.8rem;color:#b25;">تعذّر حساب بعض الأقسام (' + errs.join('، ') + ').</div>';
-  html += '<p style="font-size:0.78rem;color:#8a7d76;line-height:1.8;">«الإيرادات» = المبالغ المستلمة (إشعارات الاستلام + الإيرادات اليدوية)، و«المصروفات» من قائمة الدخل، وكلاهما للفصل الحالي. «الالتزام بالتسليم» يُحتسب لمن حلّ موعده وسجّل إشعار استلام.</p>';
-  document.getElementById('usResult').innerHTML = html;
-}
-
 /* -------- التبويبات -------- */
 /* ===== الرئيسية: بحث + أقسام + «الأخيرة» ===== */
 const ADMIN_GROUPS_ = [
   { t: 'المبيعات والمالية', l: ['قائمة الأسعار', 'المبيعات', 'الفواتير', 'قائمة الدخل', 'مبالغ المقاصف', 'المرتجعات', 'طلبات المقاصف'] },
   { t: 'الإشعارات والمتابعة', l: ['الإشعارات', 'إشعارات هامة', 'محضر اجتماع', 'متابعة التعهدات', 'متابعة اطلاع المهام', 'الحضور', 'مواعيد التسليم', 'بطاقات التحفيز'] },
   { t: 'المراكز والمسؤولات', l: ['تقييم مسؤولات المقاصف', 'البيانات الشخصية', 'تقرير الزيارة', 'إحصائية الزيارات', 'حصر المقاصف', 'المرفقات', 'الصعوبات والمقترحات', 'ملاحظات'] },
-  { t: 'الإحصائيات والإدارة', l: ['إحصائيات الوحدة', 'الإحصائيات', 'إحصائيات التسجيل', 'أرشفة الفصل السابق'] }
+  { t: 'الإحصائيات والإدارة', l: ['الإحصائيات', 'إحصائيات التسجيل', 'أرشفة الفصل السابق'] }
 ];
 function adminNorm_(s) {
   return String(s || '').replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').trim();
@@ -2072,6 +1991,7 @@ function restoreAdminTab_() {
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', restoreAdminTab_); else restoreAdminTab_();
 
 function showAdminTab(tabId) {
+  if (tabId !== 'noticesTab' && tabId !== 'centerAcctTab') ntReturnToCenter_ = false;
   try { if (tabId) sessionStorage.setItem('maqasif_admin_tab', tabId); else sessionStorage.removeItem('maqasif_admin_tab'); } catch (e) {}
   if (tabId) adminRecordRecent_(tabId); else setTimeout(renderAdminRecent_, 0);
   if (tabId !== 'invoicesTab' && tabId !== 'salesTab') { ['amBackBar','amBackBar2'].forEach(function (i) { const b = document.getElementById(i); if (b) b.style.display = 'none'; }); }
@@ -2082,7 +2002,6 @@ function showAdminTab(tabId) {
   });
   if (tabId === 'statsTab') loadStats();
   if (tabId === 'regStatsTab') loadRegStats();
-  if (tabId === 'unitStatsTab') loadUnitStats_();
   if (tabId === 'amountsTab') loadAmounts_();
   if (tabId === 'notesTab') loadAdminNotes_();
   if (tabId === 'noticesTab') loadPending();
@@ -3570,6 +3489,11 @@ async function saveEditSigned() {
 function backToList() {
   document.getElementById('detailView').classList.add('hidden');
   document.getElementById('listView').classList.remove('hidden');
+  if (ntReturnToCenter_ && caCenter_) {   // جاء من «حساب المركز»: نرجع إليه ونحدّث حالة الإشعارات
+    ntReturnToCenter_ = false;
+    caShowCenter_(caCenter_);
+    return;
+  }
   loadPending();
 }
 
@@ -7902,6 +7826,17 @@ function caShowCenter_(c) {
   caLoad_();
   window.scrollTo(0, 0);
 }
+/* فتح إشعار من «حساب المركز» مباشرة للاطلاع/التوقيع، مع الرجوع لحساب المركز بعد الانتهاء */
+var ntReturnToCenter_ = false;
+function caOpenNotice_(i) {
+  const n = caNt_[i];
+  if (!n) return;
+  ntReturnToCenter_ = true;
+  showAdminTab('noticesTab');
+  openDetail(n);
+  window.scrollTo(0, 0);
+}
+
 function caBack_() { showAdminTab('amountsTab'); }
 function caLoad_() {
   const c = caCenter_, term = document.getElementById('caTerm').value || 'current';
@@ -7913,13 +7848,13 @@ function caLoad_() {
 }
 function caEmpty_(n, t) { return '<tr><td colspan="' + n + '" style="color:#8a7d76;">' + t + '</td></tr>'; }
 function caActs_(kind, i) {
-  return '<div class="row-actions"><a href="#" onclick="caEdit_(\'' + kind + '\',' + i + '); return false;">تعديل</a> <a href="#" onclick="caDel_(\'' + kind + '\',' + i + '); return false;">حذف</a></div>';
+  return '<div class="row-actions" onclick="event.stopPropagation();"><a href="#" onclick="caEdit_(\'' + kind + '\',' + i + '); return false;">تعديل</a> <a href="#" onclick="caDel_(\'' + kind + '\',' + i + '); return false;">حذف</a></div>';
 }
 function caRenderNt_() {
   document.getElementById('caNtCount').textContent = '(' + caNt_.length + ')';
   document.getElementById('caNtBody').innerHTML = caNt_.length ? caNt_.map(function (n, i) {
     const rsn = n['بيان مخصص'] ? ' (' + caEsc_(String(n['بيان مخصص']).replace(/^قيمة\s*/, '')) + ')' : '';
-    return '<tr><td>' + caEsc_(n['النوع']) + rsn + '</td><td>' + (Number(n['المبلغ']) || 0).toFixed(2) + '</td><td>' + caEsc_(noticeIsDelivery_(n) ? ('المستلمة: ' + noticeCenterName_(n)) : n['اسم المسلّمة']) + '</td><td>' + caEsc_(toHijriStr(n['تاريخ الإرسال'])) + '</td><td>' + caEsc_(n['الحالة']) + '</td><td>' + caActs_('nt', i) + '</td></tr>';
+    return '<tr style="cursor:pointer;" title="فتح الإشعار" onclick="caOpenNotice_(' + i + ')"><td><a href="#" onclick="return false;" style="font-weight:700;">' + caEsc_(n['النوع']) + rsn + '</a></td><td>' + (Number(n['المبلغ']) || 0).toFixed(2) + '</td><td>' + caEsc_(noticeIsDelivery_(n) ? ('المستلمة: ' + noticeCenterName_(n)) : n['اسم المسلّمة']) + '</td><td>' + caEsc_(toHijriStr(n['تاريخ الإرسال'])) + '</td><td>' + caEsc_(n['الحالة']) + '</td><td>' + caActs_('nt', i) + '</td></tr>';
   }).join('') : caEmpty_(6, 'لا توجد إشعارات');
 }
 function caRenderInv_() {
