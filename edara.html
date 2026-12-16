@@ -49,6 +49,20 @@
 .grade-foot .ok { color:var(--success); }
 .grade-foot .miss { color:#b3261e; }
 .grade-foot .unsaved { color:#8a7d76; font-weight:500; font-size:0.75rem; margin-right:8px; }
+/* بطاقات قابلة للطي + خصومات متعددة */
+.grade-card { padding:0; overflow:hidden; }
+.grade-head { padding:12px 14px; cursor:pointer; user-select:none; -webkit-tap-highlight-color:transparent; }
+.grade-head:active { background:var(--cream); }
+.grade-chev { flex:none; font-size:1.05rem; color:#8a7d76; transition:transform .2s; display:inline-block; }
+.grade-card.collapsed .grade-chev { transform:rotate(90deg); }
+.grade-headmain { flex:1; min-width:0; }
+.grade-cutpill { flex:none; font-size:0.72rem; font-weight:700; border-radius:999px; padding:2px 9px; background:#fdeceb; color:#b3261e; white-space:nowrap; }
+.grade-body { border-top:1px solid var(--gold-light); padding:4px 14px 12px; }
+.grade-card.collapsed .grade-body { display:none; }
+.gi-cuts { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+.gi-cut { font-family:inherit; font-size:0.8rem; font-weight:700; border-radius:999px; padding:4px 10px; cursor:pointer; border:1.5px solid var(--pending); background:#fff4df; color:var(--pending); }
+.gi-add { font-family:inherit; font-size:0.8rem; font-weight:700; border-radius:10px; padding:6px 12px; cursor:pointer; border:1.5px solid var(--maroon); background:#fff; color:var(--maroon); margin:0; }
+.gi-err { color:#b3261e; font-size:0.78rem; margin-top:4px; }
 .am-link{color:var(--maroon);text-decoration:underline;text-underline-offset:3px;cursor:pointer;}
 .am-scroll{max-height:calc(100vh - 130px);overflow:auto;}
 table.am-table thead th{position:sticky;top:0;z-index:3;box-shadow:0 1px 0 var(--gold-light);}
@@ -5234,27 +5248,94 @@ function gradeCalc_(m) {
   return { score: Math.round(score * 100) / 100, missing: missing };
 }
 
+function gradeCutsOf_(m, it) {
+  if (!m.cuts) m.cuts = {};
+  if (!m.cuts[it.key]) {
+    const a = gradeParse_(it, m.items[it.key]);
+    const c = Math.round((it.max - a) * 100) / 100;
+    m.cuts[it.key] = c > 0 ? [c] : [];
+  }
+  return m.cuts[it.key];
+}
+
+function gradeCutsSum_(arr) {
+  return Math.round(arr.reduce(function (s, v) { return s + v; }, 0) * 100) / 100;
+}
+
 function gradeCardInner_(i) {
   const m = gradesState_.list[i];
   const c = gradeCalc_(m);
+  let totalCut = 0;
   const rows = GRADE_ITEMS_.map(function (it, k) {
     const a = gradeParse_(it, m.items[it.key]);
-    const cutVal = Math.round((it.max - a) * 100) / 100;
+    const cuts = gradeCutsOf_(m, it);
+    totalCut += gradeCutsSum_(cuts);
+    const chips = cuts.map(function (v, x) {
+      return '<button type="button" class="gi-cut" title="حذف هذا الخصم" onclick="removeGradeCut_(' + i + ',' + k + ',' + x + ')">−' + gradeNum_(v) + ' ✕</button>';
+    }).join('');
+    const err = m.err && m.err[it.key] ? '<div class="gi-err">' + gradesEsc_(m.err[it.key]) + '</div>' : '';
     return '<div class="grade-item"><div class="gi-top"><span class="gi-name">' + gradesEsc_(it.label) + '</span>' +
-      '<span class="gi-max">من ' + gradeNum_(it.max) + '</span></div>' +
+      '<span class="gi-max">' + gradeNum_(a) + ' من ' + gradeNum_(it.max) + '</span></div>' +
+      (chips ? '<div class="gi-cuts">' + chips + '</div>' : '') +
       '<div class="gi-ctl">' +
-      '<span class="gi-lbl">مقدار الخصم:</span>' +
-      '<input type="number" class="gi-val" inputmode="decimal" step="0.25" min="0" max="' + it.max + '" value="' + cutVal + '" onchange="setGradeCutValue_(' + i + ',' + k + ',this.value)">' +
-      '<span class="gi-lbl">الدرجة: <b>' + gradeNum_(a) + '</b></span></div></div>';
+      '<span class="gi-lbl">إضافة خصم:</span>' +
+      '<input type="number" class="gi-val" id="giAdd_' + i + '_' + k + '" inputmode="decimal" step="0.25" min="0" placeholder="٠" onkeydown="if(event.key===\'Enter\'){addGradeCut_(' + i + ',' + k + ');}">' +
+      '<button type="button" class="gi-add" onclick="addGradeCut_(' + i + ',' + k + ')">+ خصم</button></div>' + err + '</div>';
   }).join('');
+  totalCut = Math.round(totalCut * 100) / 100;
   const status = c.missing.length
     ? '<span class="miss">النقص: ' + c.missing.map(gradesEsc_).join('، ') + '</span>'
     : '<span class="ok">مكتمل</span>';
-  return '<div class="grade-head"><div><div class="grade-name">' + gradesEsc_(m.name) + '</div>' +
+  return '<div class="grade-head" onclick="toggleGradeCard_(' + i + ')">' +
+    '<span class="grade-chev">▾</span>' +
+    '<div class="grade-headmain"><div class="grade-name">' + gradesEsc_(m.name) + '</div>' +
     '<div class="grade-meta">' + gradesEsc_(m.center || 'بدون مركز') + '</div></div>' +
+    (totalCut > 0 ? '<span class="grade-cutpill">خصم ' + gradeNum_(totalCut) + '</span>' : '') +
     '<div class="grade-score' + (c.score < GRADE_TOTAL_ ? ' part' : '') + '">' + gradeNum_(c.score) + '<small> / ' + toArabicDigits(GRADE_TOTAL_) + '</small></div></div>' +
-    rows +
-    '<div class="grade-foot">' + status + (m.saved ? '' : '<span class="unsaved">● لم تُحفظ بعد</span>') + '</div>';
+    '<div class="grade-body">' + rows +
+    '<div class="grade-foot">' + status + (m.saved ? '' : '<span class="unsaved">● لم تُحفظ بعد</span>') + '</div></div>';
+}
+
+function gradeRefreshCard_(i) {
+  const el = document.getElementById('gradeCard_' + i);
+  if (!el) return;
+  el.classList.toggle('collapsed', !gradesState_.list[i].open);
+  el.innerHTML = gradeCardInner_(i);
+}
+
+function toggleGradeCard_(i) {
+  const m = gradesState_.list[i];
+  m.open = !m.open;
+  gradeRefreshCard_(i);
+}
+
+function setAllGradeCards_(open) {
+  gradesState_.list.forEach(function (m, i) { m.open = open; gradeRefreshCard_(i); });
+}
+
+function addGradeCut_(i, k) {
+  const m = gradesState_.list[i];
+  const it = GRADE_ITEMS_[k];
+  const inp = document.getElementById('giAdd_' + i + '_' + k);
+  const raw = inp ? inp.value : '';
+  const v = parseFloat(String(raw).replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/[٫,،]/g, '.'));
+  const cuts = gradeCutsOf_(m, it);
+  const left = Math.round((it.max - gradeCutsSum_(cuts)) * 100) / 100;
+  m.err = m.err || {};
+  if (isNaN(v) || v <= 0) { m.err[it.key] = 'اكتبي مقدار الخصم'; gradeRefreshCard_(i); return; }
+  if (v > left + 0.0001) { m.err[it.key] = 'الخصم أكبر من المتبقي (' + gradeNum_(left) + ')'; gradeRefreshCard_(i); return; }
+  m.err[it.key] = '';
+  cuts.push(Math.round(v * 100) / 100);
+  setGradeAwarded_(i, k, it.max - gradeCutsSum_(cuts));
+}
+
+function removeGradeCut_(i, k, x) {
+  const m = gradesState_.list[i];
+  const it = GRADE_ITEMS_[k];
+  const cuts = gradeCutsOf_(m, it);
+  cuts.splice(x, 1);
+  if (m.err) m.err[it.key] = '';
+  setGradeAwarded_(i, k, it.max - gradeCutsSum_(cuts));
 }
 
 function gradesSummaryHtml_() {
@@ -5282,9 +5363,13 @@ function renderGrades_() {
       '<button class="btn" id="gradesSaveBtn" onclick="saveGrades_()">حفظ الدرجات</button>' +
       '<button class="btn secondary" onclick="exportGradesExcel_()">Excel</button>' +
       '<button class="btn secondary" onclick="printGrades_()">⬇️ PDF</button>' +
+    '</div>' +
+    '<div class="grade-toolbar">' +
+      '<button class="btn secondary" onclick="setAllGradeCards_(false)">طي الكل</button>' +
+      '<button class="btn secondary" onclick="setAllGradeCards_(true)">فتح الكل</button>' +
     '</div></div>';
   list.forEach(function (m, i) {
-    html += '<div class="grade-card" id="gradeCard_' + i + '" data-search="' + gradesEsc_((m.name + ' ' + m.center).toLowerCase()) + '">' + gradeCardInner_(i) + '</div>';
+    html += '<div class="grade-card' + (m.open ? '' : ' collapsed') + '" id="gradeCard_' + i + '" data-search="' + gradesEsc_((m.name + ' ' + m.center).toLowerCase()) + '">' + gradeCardInner_(i) + '</div>';
   });
   body.innerHTML = html;
 }
@@ -5296,7 +5381,7 @@ function setGradeAwarded_(i, k, n) {
   m.items[it.key] = gradeStore_(it, n);
   m.saved = false;
   gradesState_.touched = true;
-  document.getElementById('gradeCard_' + i).innerHTML = gradeCardInner_(i);
+  gradeRefreshCard_(i);
   document.getElementById('gradesSummary').innerHTML = gradesSummaryHtml_();
 }
 
@@ -5304,6 +5389,7 @@ function setGradeCutValue_(i, k, v) {
   const it = GRADE_ITEMS_[k];
   const n = parseFloat(String(v).replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/[٫,،]/g, '.'));
   const cutVal = isNaN(n) ? 0 : Math.min(it.max, Math.max(0, n));
+  gradesState_.list[i].cuts && delete gradesState_.list[i].cuts[it.key];
   setGradeAwarded_(i, k, it.max - cutVal);
 }
 
