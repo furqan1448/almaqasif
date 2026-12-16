@@ -3047,6 +3047,7 @@ function openDetail(notice) {
   document.getElementById('receiverNameLabel').textContent = noticeIsDelivery_(notice) ? 'اسم المسلّمة' : 'اسم المستلمة';   // إشعار التسليم: الإدارة هي المسلّمة
   const isPending = notice['الحالة'] === 'بانتظار الاطلاع';
   document.getElementById('signCard').classList.toggle('hidden', !isPending);
+  document.getElementById('detailNoticeImg').style.display = isPending ? '' : 'none';   // بعد الاطلاع تظهر الصورة في بطاقة «تم الاطلاع» فقط (بلا تكرار)
   document.getElementById('alreadySignedCard').classList.toggle('hidden', isPending);
   if (!isPending) {
     document.getElementById('signedNoticeImg').src = notice['رابط صورة الإشعار الموقع'] || notice['رابط صورة الإشعار'];
