@@ -1196,7 +1196,8 @@ tr.am-done td { background:#eaf6ee; }
         <h4 style="color:var(--maroon);margin:14px 0 6px;">بنود خاصة بمديرة المركز <span id="aevDirTotal" style="font-weight:800;"></span></h4>
         <div id="aevDirBox" style="overflow-x:auto;"></div>
 
-        <h4 style="color:var(--maroon);margin:16px 0 6px;">بنود خاصة برئيسة وحدة المقاصف</h4>
+        <h4 style="color:var(--maroon);margin:16px 0 6px;">بنود خاصة برئيسة وحدة المقاصف <button type="button" class="btn outline" onclick="aevFillFull_()" style="width:auto;padding:4px 12px;margin:0 8px;font-size:0.8rem;">تعبئة الدرجات كاملة</button></h4>
+        <div style="font-size:0.8rem;color:#8a7d76;margin:0 0 6px;">تبدأ كل البنود بالدرجة الكاملة، عدّلي ما تريدين إنقاصه.</div>
         <div id="aevHeadBox" style="overflow-x:auto;"></div>
         <div style="margin-top:10px;padding:12px;border:1px solid var(--gold-light);border-radius:12px;background:var(--cream);">
           <h4 style="color:var(--maroon);margin:0 0 6px;">درجات المسؤولة (من ١٣)</h4>
@@ -2113,6 +2114,16 @@ function renderAdminEvals_() {
   });
 }
 
+/* تعبئة بنود رئيسة الوحدة بالدرجة الكاملة (عدا بند التفعيل الإلكتروني فهو مرتبط بدرجات المسؤولة) */
+function aevFillFull_() {
+  EVAL_HEAD_ITEMS.forEach(function (it, i) {
+    if (i === EVAL_HEAD_LINKED_INDEX) return;
+    const el = document.getElementById('aevHead' + i);
+    if (el && !el.readOnly) el.value = it[1];
+  });
+  aevLiveHead_();
+}
+
 function aevLiveHead_() { evalLiveTotal_(EVAL_HEAD_ITEMS, 'aevHead', 'aevHeadTotal'); }
 
 function openAdminEval_(id) {
@@ -2132,6 +2143,7 @@ function openAdminEval_(id) {
   document.getElementById('aevDirTotal').textContent = '(' + toArabicDigits(e.dirTotal) + ' / ٥٠)';
   document.getElementById('aevHeadBox').innerHTML = evalScoresTableHtml_(EVAL_HEAD_ITEMS, 'aevHead', evalHeadExpand_(d.headScores || []), false);
   document.querySelectorAll('#aevHeadBox .ev-score').forEach(function (el) { el.addEventListener('input', aevLiveHead_); });
+  if (!evalHeadDone_(d.headScores)) aevFillFull_();   // تقييم جديد: كل البنود تبدأ بالدرجة كاملة، وتنقصين ما تريدين
   aevLiveHead_();
   document.getElementById('aevShowGrade').checked = !!e.showGrade;
   aevLinkGrades_(e);
