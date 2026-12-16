@@ -4004,7 +4004,10 @@ function dlvRender_() {
       const isDone = dlvIsDone_(x.c); dcb.checked = isDone;
       tr.setAttribute('data-done', isDone ? '1' : '0'); if (isDone) tr.classList.add('dlv-done-row');
       dcb.onchange = function () { dlvToggleDone_(x.c, dcb, tr); };
-      t2.appendChild(dcb); tr.appendChild(t2);
+      t2.appendChild(dcb);
+      const tmSpan = document.createElement('span'); tmSpan.className = 'dlv-timing'; tmSpan.style.cssText = 'margin-inline-start:8px;font-size:0.8rem;';
+      tmSpan.innerHTML = isDone ? dlvTimingHtml_(x.c) : ''; t2.appendChild(tmSpan);
+      tr.appendChild(t2);
       tbd.appendChild(tr);
     });
     tbl.appendChild(tbd);
@@ -4092,7 +4095,26 @@ function dlvAckRender_() {
 }
 /* ===== «حضر وسلّمت» ===== */
 dlvState_.done = {};
-function dlvIsDone_(c) { const d = dlvState_.map[c]; return !!d && dlvState_.done[dlvKey_(c)] === d; }
+function dlvDoneEntry_(c) {
+  const d = dlvState_.map[c]; if (!d) return null;
+  const norm = function (v) { return (v && typeof v === 'object') ? { d: v.d, at: v.at || '' } : { d: v, at: '' }; };
+  const ex = dlvState_.done[dlvKey_(c)];
+  if (ex !== undefined && norm(ex).d === d) return norm(ex);
+  const lk = dlvLoose_(c);   // مطابقة مرنة لاختلاف كتابة الاسم
+  const k = Object.keys(dlvState_.done).filter(function (k) { return norm(dlvState_.done[k]).d === d && dlvLoose_(k) === lk; })[0];
+  return k ? norm(dlvState_.done[k]) : null;
+}
+function dlvIsDone_(c) { return !!dlvDoneEntry_(c); }
+function dlvTodayRiyadh_() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Riyadh' }).format(new Date()); }
+/* توقيت التسليم مقارنةً بالموعد: قبل / في الموعد / متأخر */
+function dlvTimingHtml_(c) {
+  const e = dlvDoneEntry_(c); if (!e || !e.at) return '';
+  const diff = Math.round((Date.parse(e.at + 'T00:00:00Z') - Date.parse(e.d + 'T00:00:00Z')) / 86400000);
+  const days = function (n) { return n === 1 ? 'يوم' : (n === 2 ? 'يومين' : toArabicDigits(n) + (n <= 10 ? ' أيام' : ' يومًا')); };
+  if (diff < 0) return '<span style="color:#1f6b40;font-weight:700;">قبل الموعد بـ ' + days(-diff) + '</span>';
+  if (diff === 0) return '<span style="color:#1f6b40;font-weight:700;">في الموعد</span>';
+  return '<span style="color:#b3261e;font-weight:700;">متأخرة ' + days(diff) + '</span>';
+}
 function dlvDoneStat_() {
   const el = document.getElementById('dlvDoneStat'); if (!el) return;
   const all = centersListCache.filter(function (c) { return dlvState_.map[c]; });
@@ -4102,14 +4124,17 @@ function dlvDoneStat_() {
 function dlvToggleDone_(c, cb, tr) {
   const want = cb.checked, date = dlvState_.map[c];
   cb.disabled = true;
-  const apply = function (on) {
-    if (on) dlvState_.done[dlvKey_(c)] = date; else delete dlvState_.done[dlvKey_(c)];
-    tr.setAttribute('data-done', on ? '1' : '0'); tr.classList.toggle('dlv-done-row', on); dlvDoneStat_();
+  const apply = function (on, at) {
+    if (on) dlvState_.done[dlvKey_(c)] = { d: date, at: at || dlvTodayRiyadh_() }; else delete dlvState_.done[dlvKey_(c)];
+    tr.setAttribute('data-done', on ? '1' : '0'); tr.classList.toggle('dlv-done-row', on);
+    const tm = tr.querySelector('.dlv-timing'); if (tm) tm.innerHTML = on ? dlvTimingHtml_(c) : '';
+    dlvDoneStat_();
   };
   apply(want);
   callApi('setDeliveryDone', { center: dlvKey_(c), date: date, done: want }).then(function (r) {
     cb.disabled = false;
     if (!r || !r.ok) throw new Error('x');
+    if (want && r.at) apply(true, r.at);   // نعتمد يوم التأشير الذي سجّله الخادم
   }).catch(function () {
     cb.disabled = false; cb.checked = !want; apply(!want);
     alert('تعذّر حفظ العلامة، تأكدي من نشر أحدث Code.gs وحاولي مرة أخرى.');

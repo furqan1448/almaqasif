@@ -2882,13 +2882,14 @@ function getDeliverySchedule_() {
   try { d = JSON.parse(getSettingValue_(DELIVERY_SCHED_KEY_) || '{}') || {}; } catch (e) { d = {}; }
   return { ok: true, schedule: d };
 }
-/* علامة «حضر وسلّمت» لكل مركز بجدول مواعيد التسليم: تُحفظ مع التاريخ الذي سُجّلت عليه،
+/* علامة «حضر وسلّمت» لكل مركز بجدول مواعيد التسليم: تُحفظ {d: تاريخ الموعد، at: يوم التأشير}،
    فإذا غيّرت الإدارة موعد المركز لاحقًا عادت العلامة فارغة تلقائيًا. */
 const DELIVERY_DONE_KEY_ = 'حضور مواعيد التسليم';
 function getDeliveryDoneMap_() {
   try { const m = JSON.parse(getSettingValue_(DELIVERY_DONE_KEY_) || '{}'); return (m && typeof m === 'object') ? m : {}; }
   catch (e) { return {}; }
 }
+function todayRiyadh_() { return Utilities.formatDate(new Date(), 'Asia/Riyadh', 'yyyy-MM-dd'); }
 function getDeliveryDone_() { return { ok: true, done: getDeliveryDoneMap_() }; }
 function setDeliveryDone_(p) {
   const center = dlvNorm_(p && p.center);
@@ -2899,10 +2900,10 @@ function setDeliveryDone_(p) {
   lock.waitLock(10000);
   try {
     const map = getDeliveryDoneMap_();
-    if (want && /^\d{4}-\d{2}-\d{2}$/.test(date)) map[center] = date; else delete map[center];
+    if (want && /^\d{4}-\d{2}-\d{2}$/.test(date)) map[center] = { d: date, at: todayRiyadh_() }; else delete map[center];
     setSettingValue_(DELIVERY_DONE_KEY_, JSON.stringify(map));
   } finally { lock.releaseLock(); }
-  return { ok: true };
+  return { ok: true, at: todayRiyadh_() };
 }
 /* ===== اطلاع المراكز على موعد التسليم =====
    تظهر للمديرة/المسؤولة عند الدخول بطاقة بموعد مركزها فقط، وتؤكد «تم الاطلاع». يُحفظ الإقرار مع التاريخ الذي اطّلعت عليه،
@@ -4635,6 +4636,17 @@ function setAmountFollow_(p) {
     if (p.done !== undefined) e.done = (p.done === true || p.done === 'true');
     if (!e.note && !e.done) delete map[center]; else map[center] = { note: e.note || '', done: !!e.done };
     setSettingValue_(AM_FOLLOW_KEY_, JSON.stringify(map));
+    /* «اكتمل» في مبالغ المقاصف = حضر وسلّمت في مواعيد التسليم: نزامن العلامة تلقائيًا (إن كان للمركز موعد محدد) */
+    if (p.done !== undefined) {
+      try {
+        const m = dlvMatch_(center);
+        if (m.date) {
+          const dm = getDeliveryDoneMap_();
+          if (e.done) dm[m.key] = { d: m.date, at: todayRiyadh_() }; else delete dm[m.key];
+          setSettingValue_(DELIVERY_DONE_KEY_, JSON.stringify(dm));
+        }
+      } catch (err) {}
+    }
   } finally { lock.releaseLock(); }
   return { ok: true, center: center };
 }
