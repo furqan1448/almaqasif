@@ -50,6 +50,9 @@
 .grade-foot .miss { color:#b3261e; }
 .grade-foot .unsaved { color:#8a7d76; font-weight:500; font-size:0.75rem; margin-right:8px; }
 .am-link{color:var(--maroon);text-decoration:underline;text-underline-offset:3px;cursor:pointer;}
+.am-scroll{max-height:calc(100vh - 130px);overflow:auto;}
+table.am-table thead th{position:sticky;top:0;z-index:3;box-shadow:0 1px 0 var(--gold-light);}
+.dlv-done-row td{background:#eaf6ee;}
 tr.am-done td { background:#eaf6ee; }
 </style>
 <style id="canteenSurveyStyles">
@@ -689,7 +692,11 @@ tr.am-done td { background:#eaf6ee; }
             </div>
           </div>
         </div>
-        <input type="search" id="dlvSearch" placeholder="🔍 بحث باسم المركز..." oninput="dlvFilter_()" style="margin:0 0 8px;">
+        <div class="select-row">
+          <div><input type="search" id="dlvSearch" placeholder="🔍 بحث باسم المركز..." oninput="dlvFilter_()" style="margin:0 0 8px;"></div>
+          <div><select id="dlvDoneFilter" onchange="dlvFilter_()" style="margin:0 0 8px;"><option value="all">الفرز: الكل</option><option value="yes">حضر وسلّمت ✔</option><option value="no">لم يحضر / لم تسلّم بعد</option></select></div>
+        </div>
+        <div id="dlvDoneStat" style="font-size:0.85rem;color:var(--maroon);font-weight:700;margin:0 0 8px;"></div>
         <div id="dlvDoneBox"><div style="color:#8a7d76;">لا توجد مواعيد بعد</div></div>
         <div id="dlvSummary"></div>
         <h4 style="margin:18px 0 6px;color:var(--maroon);display:flex;align-items:center;gap:10px;flex-wrap:wrap;">الاطلاع على المواعيد <span id="dlvAckCount"></span>
@@ -3929,8 +3936,10 @@ function loadDelivery_() {
       Object.keys(saved).forEach(function (k) { if (!used[k]) dlvState_.orphans[k] = saved[k]; });
       if (s.perDay) document.getElementById('dlvPerDay').value = s.perDay;
       dlvState_.sel = {};
-      dlvRender_();
-      dlvAckLoad_();
+      callApi('getDeliveryDone', { _t: Date.now() }).then(function (d) { dlvState_.done = (d && d.ok && d.done) || {}; }).catch(function () {}).then(function () {
+        dlvRender_();
+        dlvAckLoad_();
+      });
     });
   };
   if (centersListCache.length) { go(); return; }
@@ -3978,7 +3987,7 @@ function dlvRender_() {
     bar.innerHTML = '<div style="height:100%;width:' + Math.min(100, Math.round(g.length / per * 100)) + '%;background:' + (over ? '#e0a800' : '#2e8b57') + ';"></div>';
     det.appendChild(bar);
     const tbl = document.createElement('table'); tbl.className = 'log-table'; tbl.style.margin = '0';
-    tbl.innerHTML = '<thead><tr>' + (dlvEdit_ ? '<th></th>' : '') + '<th>م</th><th>المركز</th></tr></thead>';
+    tbl.innerHTML = '<thead><tr>' + (dlvEdit_ ? '<th></th>' : '') + '<th>م</th><th>المركز</th><th>حضر وسلّمت ✔</th></tr></thead>';
     const tbd = document.createElement('tbody');
     g.forEach(function (x, k) {
       const tr = document.createElement('tr'); tr.className = 'dlv-row'; tr.setAttribute('data-name', x.c);
@@ -3990,6 +3999,12 @@ function dlvRender_() {
         t00.appendChild(cb); tr.appendChild(t00);
       }
       tr.appendChild(t0); tr.appendChild(t1);
+      const t2 = document.createElement('td'); const dcb = document.createElement('input'); dcb.type = 'checkbox';
+      dcb.style.cssText = 'width:20px;height:20px;margin:0;accent-color:#1f6b40;';
+      const isDone = dlvIsDone_(x.c); dcb.checked = isDone;
+      tr.setAttribute('data-done', isDone ? '1' : '0'); if (isDone) tr.classList.add('dlv-done-row');
+      dcb.onchange = function () { dlvToggleDone_(x.c, dcb, tr); };
+      t2.appendChild(dcb); tr.appendChild(t2);
       tbd.appendChild(tr);
     });
     tbl.appendChild(tbd);
@@ -4075,14 +4090,45 @@ function dlvAckRender_() {
               : '<span style="color:#b3261e;font-weight:700;">⏳ لم تطّلع بعد</span>') + '</td></tr>';
   }).join('');
 }
+/* ===== «حضر وسلّمت» ===== */
+dlvState_.done = {};
+function dlvIsDone_(c) { const d = dlvState_.map[c]; return !!d && dlvState_.done[dlvKey_(c)] === d; }
+function dlvDoneStat_() {
+  const el = document.getElementById('dlvDoneStat'); if (!el) return;
+  const all = centersListCache.filter(function (c) { return dlvState_.map[c]; });
+  const n = all.filter(dlvIsDone_).length;
+  el.textContent = all.length ? ('حضر وسلّمت: ' + toArabicDigits(n) + ' من ' + toArabicDigits(all.length)) : '';
+}
+function dlvToggleDone_(c, cb, tr) {
+  const want = cb.checked, date = dlvState_.map[c];
+  cb.disabled = true;
+  const apply = function (on) {
+    if (on) dlvState_.done[dlvKey_(c)] = date; else delete dlvState_.done[dlvKey_(c)];
+    tr.setAttribute('data-done', on ? '1' : '0'); tr.classList.toggle('dlv-done-row', on); dlvDoneStat_();
+  };
+  apply(want);
+  callApi('setDeliveryDone', { center: dlvKey_(c), date: date, done: want }).then(function (r) {
+    cb.disabled = false;
+    if (!r || !r.ok) throw new Error('x');
+  }).catch(function () {
+    cb.disabled = false; cb.checked = !want; apply(!want);
+    alert('تعذّر حفظ العلامة، تأكدي من نشر أحدث Code.gs وحاولي مرة أخرى.');
+  });
+}
 function dlvFilter_() {
   const q = (document.getElementById('dlvSearch').value || '').trim();
+  const df = (document.getElementById('dlvDoneFilter') || {}).value || 'all';
   document.querySelectorAll('#dlvDoneBox .dlv-day').forEach(function (det) {
     let any = false;
-    det.querySelectorAll('.dlv-row').forEach(function (tr) { const m = !q || tr.getAttribute('data-name').indexOf(q) !== -1; tr.style.display = m ? '' : 'none'; if (m) any = true; });
+    det.querySelectorAll('.dlv-row').forEach(function (tr) {
+      const d = tr.getAttribute('data-done') === '1';
+      const m = (!q || tr.getAttribute('data-name').indexOf(q) !== -1) && (df === 'all' || (df === 'yes' ? d : !d));
+      tr.style.display = m ? '' : 'none'; if (m) any = true;
+    });
     det.style.display = any ? '' : 'none';
-    if (q && any) det.open = true;
+    if ((q || df !== 'all') && any) det.open = true;
   });
+  dlvDoneStat_();
   document.querySelectorAll('#dlvTbody tr').forEach(function (tr) { tr.style.display = (!q || tr.textContent.indexOf(q) !== -1) ? '' : 'none'; });
 }
 function dlvToggleAll_(on) { centersListCache.forEach(function (c) { dlvState_.sel[c] = on && !dlvState_.map[c]; }); document.querySelectorAll('.dlv-cb').forEach(function (cb) { cb.checked = on; }); }
@@ -7729,10 +7775,23 @@ const AM_COLS_ = [
   { key: 'rewardDue',  label: 'المكافأة المفترضة' }
 ];
 
+var amSort_ = '';
 function amRows_() {
   const q = rsNorm_(amQuery_);
-  return ((amData_ && amData_.centers) || []).filter(function (m) { return !q || rsNorm_(m.center).indexOf(q) !== -1; });
+  let rows = ((amData_ && amData_.centers) || []).filter(function (m) { return !q || rsNorm_(m.center).indexOf(q) !== -1; });
+  if (amSort_ === 'doneOnly') rows = rows.filter(function (m) { return m.amDone; });
+  else if (amSort_ === 'notDoneOnly') rows = rows.filter(function (m) { return !m.amDone; });
+  else if (amSort_ === 'notDoneFirst' || amSort_ === 'doneFirst') {
+    const first = amSort_ === 'doneFirst';
+    rows = rows.map(function (m, i) { return { m: m, i: i }; }).sort(function (a, b) {
+      const da = a.m.amDone ? 1 : 0, db = b.m.amDone ? 1 : 0;
+      if (da !== db) return first ? db - da : da - db;
+      return a.i - b.i;
+    }).map(function (x) { return x.m; });
+  }
+  return rows;
 }
+function onAmSort(v) { amSort_ = v || ''; onAmSearch(amQuery_); }
 
 function amCell_(v) { return v === null ? '<span class="rs-zero">—</span>' : (v ? rsMoney_(v) : '<span class="rs-zero">0</span>'); }
 
@@ -7805,7 +7864,10 @@ function renderAmounts_() {
   const stale = amData_.centers[0].receiveAmt === undefined;
   out.innerHTML = (stale ? '<div class="card" style="border:1.5px solid #b3261e;color:#b3261e;line-height:1.9;">⚠️ مبالغ «إشعار الاستلام» و«المكافأة» و«الرسوم» لا تظهر لأن الخادم لم يُحدَّث بعد. الصقي ملف <b>Code.gs</b> الجديد في Apps Script ثم انشري إصدارًا جديدًا (نشر ← إدارة عمليات النشر ← تعديل ← إصدار جديد ← نشر)، ثم اضغطي «تحديث».</div>' : '') + '<div class="card">' +
     '<div class="rs-search-wrap"><input type="search" id="amSearch" class="rs-search" placeholder="🔍 ابحثي باسم المركز..." value="' + rsEsc_(amQuery_) + '" oninput="onAmSearch(this.value)"></div>' +
-    '<div class="rs-scroll"><table class="log-table rs-table am-table" style="min-width:0;width:100%;font-size:0.78rem;"><thead><tr><th style="padding:8px 4px;">المركز</th>' +
+    '<div style="margin:8px 0;"><select id="amSortSel" onchange="onAmSort(this.value)" style="margin:0;">' +
+      [['', 'الفرز: الكل (الترتيب الأصلي)'], ['notDoneFirst', 'غير المكتمل أولًا'], ['doneFirst', 'المكتمل أولًا'], ['notDoneOnly', 'غير المكتمل فقط'], ['doneOnly', 'المكتمل فقط ✔']].map(function (o) { return '<option value="' + o[0] + '"' + (amSort_ === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
+    '</select></div>' +
+    '<div class="rs-scroll am-scroll"><table class="log-table rs-table am-table" style="min-width:0;width:100%;font-size:0.78rem;"><thead><tr><th style="padding:8px 4px;">المركز</th>' +
     AM_COLS_.map(function (c) { return '<th style="padding:8px 3px;font-size:0.74rem;">' + c.label + '</th>'; }).join('') + '<th style="padding:8px 3px;font-size:0.74rem;">ملاحظات</th><th style="padding:8px 3px;font-size:0.74rem;">اكتمل ✔</th></tr></thead><tbody id="amBody">' + body + '</tbody></table></div>' +
     '<p style="color:#8a7d76;font-size:0.76rem;margin:10px 0 0;line-height:1.8;">كل الأرقام بالريال. «بيان الفواتير» = المبلغ الإجمالي (المطلوب تسليمه = رأس المال + الأرباح − المصروفات) بعد خصم الرجيع، و«المبيعات» = مجموع سجل البيع اليومي، و«المكافأة المفترضة» = ١٠٪ من «بيان الفواتير» للفترة المختارة مقرّبة لأقرب ريال (وما تظهر للمراكز التي فيها مسؤولة مقصف). «ملاحظات» و«اكتمل» تُحفظ تلقائياً.' +
     (hidden.length ? ' أُخفي ' + hidden.length + ' مركز لا مقصف فيه حسب «حصر المقاصف».' : '') + '</p>' +

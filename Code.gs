@@ -1962,6 +1962,8 @@ function dispatch_(p, T0_) {
     case 'setPriceListManager': return (setPriceListManager_(p));
 
     case 'getDeliverySchedule': return (getDeliverySchedule_());
+    case 'getDeliveryDone': return (getDeliveryDone_());
+    case 'setDeliveryDone': return (setDeliveryDone_(p));
     case 'setDeliverySchedule': return (setDeliverySchedule_(p));
     case 'getReceiptPlan': return (getReceiptPlan_());
     case 'setReceiptPlan': return (setReceiptPlan_(p));
@@ -2879,6 +2881,28 @@ function getDeliverySchedule_() {
   let d = {};
   try { d = JSON.parse(getSettingValue_(DELIVERY_SCHED_KEY_) || '{}') || {}; } catch (e) { d = {}; }
   return { ok: true, schedule: d };
+}
+/* علامة «حضر وسلّمت» لكل مركز بجدول مواعيد التسليم: تُحفظ مع التاريخ الذي سُجّلت عليه،
+   فإذا غيّرت الإدارة موعد المركز لاحقًا عادت العلامة فارغة تلقائيًا. */
+const DELIVERY_DONE_KEY_ = 'حضور مواعيد التسليم';
+function getDeliveryDoneMap_() {
+  try { const m = JSON.parse(getSettingValue_(DELIVERY_DONE_KEY_) || '{}'); return (m && typeof m === 'object') ? m : {}; }
+  catch (e) { return {}; }
+}
+function getDeliveryDone_() { return { ok: true, done: getDeliveryDoneMap_() }; }
+function setDeliveryDone_(p) {
+  const center = dlvNorm_(p && p.center);
+  if (!center) return { ok: false, error: 'اسم المركز مطلوب' };
+  const date = String((p && p.date) || '').trim();
+  const want = (p.done === true || p.done === 'true');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const map = getDeliveryDoneMap_();
+    if (want && /^\d{4}-\d{2}-\d{2}$/.test(date)) map[center] = date; else delete map[center];
+    setSettingValue_(DELIVERY_DONE_KEY_, JSON.stringify(map));
+  } finally { lock.releaseLock(); }
+  return { ok: true };
 }
 /* ===== اطلاع المراكز على موعد التسليم =====
    تظهر للمديرة/المسؤولة عند الدخول بطاقة بموعد مركزها فقط، وتؤكد «تم الاطلاع». يُحفظ الإقرار مع التاريخ الذي اطّلعت عليه،
