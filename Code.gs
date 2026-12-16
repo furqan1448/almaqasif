@@ -1901,6 +1901,7 @@ function dispatch_(p, T0_) {
 
     case 'getStats': return (getStats_());
     case 'getRegistrationStats': return (getRegistrationStats_(p));
+    case 'getUnitStats': return (getUnitStats_(p));
     case 'setRegistrationVerified': return (setRegistrationVerified_(p));
     case 'setRegistrationSent': return (setRegistrationSent_(p));
     case 'setAmountFollow': return (setAmountFollow_(p));
@@ -3596,6 +3597,25 @@ function centerSignNotice_(p) {
 /* ------------------- الصعوبات والمقترحات ------------------- */
 
 function recordDifficulty_(p) {
+  /* منع التكرار: لو وصل الطلب نفسه مرتين (ضغط مزدوج أو إعادة إرسال تلقائية عند ضعف الشبكة)
+     نحفظه مرة واحدة فقط، سواء بمعرّف الطلب القادم من الصفحة أو بتطابق المحتوى خلال دقيقتين. */
+  const dupLock = LockService.getScriptLock();
+  dupLock.waitLock(15000);
+  try {
+    const cc = CacheService.getScriptCache();
+    const k1 = p.rid ? 'diffrid_' + String(p.rid).slice(0, 60) : '';
+    const k2 = 'diffsame_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5,
+      [p.center, p.from, p.type, p.text].map(function (x) { return String(x || '').trim(); }).join('|'))).slice(0, 40);
+    if ((k1 && cc.get(k1)) || cc.get(k2)) return { ok: true, duplicate: true };
+    if (k1) cc.put(k1, '1', 21600);
+    cc.put(k2, '1', 120);
+    return recordDifficultyCore_(p);
+  } finally {
+    dupLock.releaseLock();
+  }
+}
+
+function recordDifficultyCore_(p) {
   const sh = sheet_('الصعوبات والمقترحات');
   const id = Utilities.getUuid();
   const now = nowParts_();
@@ -4692,6 +4712,67 @@ function centerKey_(s) {
   return n.replace(/\s+/g, ' ').trim();
 }
 
+/* ------------------- إحصائيات الوحدة (لوحة الإدارة) -------------------
+   ملخص واحد: المراكز والمقاصف والمسؤولات والتسليم في الموعد والبيانات الشخصية والزيارات والمالية والمرتجعات.
+   يعتمد على الفصل الحالي، ويعيد استخدام دوال النظام نفسها ليتطابق مع «إحصائيات التسجيل» و«قائمة الدخل».
+   كل قسم محمي بـ try حتى لا يسقط الملخص كله لو تعذّر قسم واحد. */
+function getUnitStats_(p) {
+  const out = { ok: true, term: 'current' };
+  const safe = function (name, fn) { try { fn(); } catch (e) { out[name + 'Error'] = String(e && e.message || e); } };
+
+  safe('reg', function () {
+    const rs = getRegistrationStats_({ period: 'term' });
+    const list = rs.centers || [];
+    const hidden = (rs.hiddenNoCanteen || []).length;
+    let due = 0, onTime = 0, late = 0, notDue = 0, noDate = 0, noInvoices = 0, noSales = 0;
+    const todayKey = Utilities.formatDate(new Date(), 'Asia/Riyadh', 'yyyy-MM-dd');
+    list.forEach(function (m) {
+      if (!m.deliveryDate) noDate++;
+      else if (m.deliveryDate > todayKey) notDue++;
+      else {
+        due++;
+        if (m.issues.indexOf('noReceive') === -1) onTime++; else late++;
+      }
+      if (m.invoices === 0) noInvoices++;
+      if (m.salesEntries === 0) noSales++;
+    });
+    out.centersTotal = list.length + hidden;     // كل المراكز (بعد استبعاد التجريبية)
+    out.canteens = list.length;                  // مراكز فيها مقصف
+    out.noCanteen = hidden;                      // مراكز لا مقصف فيها حسب «حصر المقاصف»
+    out.deliveryDue = due; out.deliveryOnTime = onTime; out.deliveryLate = late;
+    out.deliveryNotDue = notDue; out.deliveryNoDate = noDate;
+    out.noInvoices = noInvoices; out.noSales = noSales;
+    const t = rs.totals || {};
+    out.invoices = t.invoices || 0; out.salesTotal = t.salesTotal || 0;
+    out.receiveNotices = t.receive || 0; out.receiveAmt = t.receiveAmt || 0;
+  });
+  safe('masoulat', function () {
+    out.masoulat = (getMasoulat_().masoulat || []).length;
+  });
+  safe('profiles', function () {
+    const sh = profileSheet_();
+    const rows = sh.getLastRow() >= 2 ? readSheetObjectsRaw_(PROFILE_SHEET_) : [];
+    const seen = {};
+    rows.forEach(function (r) { const n = String(r['الاسم'] || '').trim(); if (n) seen[n] = 1; });
+    out.profilesDone = Object.keys(seen).length;
+  });
+  safe('visits', function () {
+    out.visits = (getVisitStats_().visits || []).length;
+  });
+  safe('income', function () {
+    const inc = getIncomeItems_({ term: 'current' });
+    out.totalRevenue = inc.totalIncome || 0;
+    out.totalExpenses = inc.totalExpenses || 0;
+    out.netProfit = inc.netProfit || 0;
+  });
+  safe('returns', function () {
+    const rt = getReturns_({ term: 'current' });
+    out.returnsCount = (rt.returns || []).length;
+    out.returnsTotal = rt.total || 0;
+  });
+  return out;
+}
+
 function getRegistrationStats_(p) {
   p = p || {};
   const period = String(p.period || 'term');
@@ -4821,7 +4902,7 @@ function getRegistrationStats_(p) {
     if (m.salesEntries > 0 && m.invoices === 0) issues.push('salesNoInvoices');
     if (m.invoices > 0 && m.salesEntries === 0) issues.push('invoicesNoSales');
     if (m.salesEntries === 0 && m.invoices === 0) issues.push('nothing');
-    // حلّ موعد التسليم المحدد للمركز ولا يوجد إشعار استلام → «ناقص إشعار الاستلام»
+    // حلّ موعد التسليم المحدد للمركز ولا يوجد إشعار استلام → «لم يتم تسليم المبلغ في موعده»
     let dlvDate = '';
     try { dlvDate = String(dlvDateOf_(c) || ''); } catch (e) { dlvDate = ''; }
     if (!useDates && dlvDate && dlvDate <= todayKey && m.receive === 0) issues.push('noReceive');

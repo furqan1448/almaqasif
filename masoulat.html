@@ -2550,9 +2550,16 @@ function submitDifficulty() {
   const type = document.querySelector('input[name="diffType"]:checked').value;
   const text = document.getElementById('diffText').value.trim();
   if (!text) { alert('اكتبي النص'); return; }
+  if (window._diffSending_) return;                 // منع الضغط المتكرر أثناء الإرسال
+  window._diffSending_ = true;
+  const btn = document.querySelector('button[onclick="submitDifficulty()"]');
+  setBtnBusy(btn, true, 'جارِ الإرسال...');
+  if (!window._diffRid_) window._diffRid_ = 'd' + Date.now() + Math.random().toString(36).slice(2, 8);
   const fromLabel = currentName + (currentCenter ? (' - ' + currentCenter) : '');
-  callApi('recordDifficulty', { center: currentCenter, from: fromLabel, type: type, text: text }).then(function (r) {
+  callApi('recordDifficulty', { center: currentCenter, from: fromLabel, type: type, text: text, rid: window._diffRid_ }).then(function (r) {
+    window._diffSending_ = false; setBtnBusy(btn, false);
     if (r.ok) {
+      window._diffRid_ = '';
       document.getElementById('diffText').value = '';
       const s = document.getElementById('diffSuccess');
       s.style.display = 'block';
@@ -2561,6 +2568,9 @@ function submitDifficulty() {
     } else {
       alert('صار خطأ أثناء الإرسال، حاولي مرة ثانية');
     }
+  }).catch(function () {
+    window._diffSending_ = false; setBtnBusy(btn, false);
+    alert('تعذّر الاتصال بالخادم، حاولي مرة ثانية');
   });
 }
 
