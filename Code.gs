@@ -2880,7 +2880,9 @@ const DELIVERY_SCHED_KEY_ = 'جدول مواعيد التسليم';
 function getDeliverySchedule_() {
   let d = {};
   try { d = JSON.parse(getSettingValue_(DELIVERY_SCHED_KEY_) || '{}') || {}; } catch (e) { d = {}; }
-  return { ok: true, schedule: d };
+  let done = {};
+  try { done = getDeliveryDoneMap_(); } catch (e) { done = {}; }
+  return { ok: true, schedule: d, done: done };   // علامات «حضر وسلّمت» تأتي مع الجدول في طلب واحد (أسرع)
 }
 /* علامة «حضر وسلّمت» لكل مركز بجدول مواعيد التسليم: تُحفظ {d: تاريخ الموعد، at: يوم التأشير}،
    فإذا غيّرت الإدارة موعد المركز لاحقًا عادت العلامة فارغة تلقائيًا. */
@@ -2896,14 +2898,15 @@ function setDeliveryDone_(p) {
   if (!center) return { ok: false, error: 'اسم المركز مطلوب' };
   const date = String((p && p.date) || '').trim();
   const want = (p.done === true || p.done === 'true');
+  const atDate = /^\d{4}-\d{2}-\d{2}$/.test(String(p.at || '')) ? String(p.at) : todayRiyadh_();   // يوم التسليم الفعلي (الافتراضي: اليوم)
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
     const map = getDeliveryDoneMap_();
-    if (want && /^\d{4}-\d{2}-\d{2}$/.test(date)) map[center] = { d: date, at: todayRiyadh_() }; else delete map[center];
+    if (want && /^\d{4}-\d{2}-\d{2}$/.test(date)) map[center] = { d: date, at: atDate }; else delete map[center];
     setSettingValue_(DELIVERY_DONE_KEY_, JSON.stringify(map));
   } finally { lock.releaseLock(); }
-  return { ok: true, at: todayRiyadh_() };
+  return { ok: true, at: atDate };
 }
 /* ===== اطلاع المراكز على موعد التسليم =====
    تظهر للمديرة/المسؤولة عند الدخول بطاقة بموعد مركزها فقط، وتؤكد «تم الاطلاع». يُحفظ الإقرار مع التاريخ الذي اطّلعت عليه،

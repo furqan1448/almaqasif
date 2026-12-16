@@ -3918,32 +3918,33 @@ function dlvLoose_(s) {
     .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/^(مركز|معهد|مدرسة|دار)\s+/, '').replace(/\s+/g, ' ').trim();
 }
 function loadDelivery_() {
-  const go = function () {
-    callApi('getDeliverySchedule', { _t: Date.now() }).then(function (r) {
-      const s = (r && r.schedule) || {};
-      /* مطابقة الأسماء بعد توحيد المسافات (اختلاف مسافة واحدة كان يُظهر المركز كأنه بلا موعد) */
-      const saved = {};
-      Object.keys(s.map || {}).forEach(function (k) { saved[dlvKey_(k)] = s.map[k]; });
-      dlvState_.map = {}; const used = {};
-      centersListCache.forEach(function (c) {
-        const k = dlvKey_(c);
-        if (saved[k]) { dlvState_.map[c] = saved[k]; used[k] = true; return; }
-        /* مطابقة مرنة (ة/ه، الهمزات، كلمة «مركز») حتى لا يظهر المركز بلا موعد بسبب اختلاف كتابة الاسم */
-        const lk = dlvLoose_(c);
-        Object.keys(saved).forEach(function (sk) { if (!dlvState_.map[c] && !used[sk] && dlvLoose_(sk) === lk) { dlvState_.map[c] = saved[sk]; used[sk] = true; } });
-      });
-      dlvState_.orphans = {};
-      Object.keys(saved).forEach(function (k) { if (!used[k]) dlvState_.orphans[k] = saved[k]; });
-      if (s.perDay) document.getElementById('dlvPerDay').value = s.perDay;
-      dlvState_.sel = {};
-      callApi('getDeliveryDone', { _t: Date.now() }).then(function (d) { dlvState_.done = (d && d.ok && d.done) || {}; }).catch(function () {}).then(function () {
-        dlvRender_();
-        dlvAckLoad_();
-      });
+  /* كل الطلبات تنطلق معًا (تُجمَّع بطلب واحد للخادم) بدل انتظار بعضها: المراكز + الجدول والعلامات + اطلاع المراكز */
+  const pCenters = centersListCache.length ? Promise.resolve() : callApi('getCenters').then(function (r) { centersListCache = r.centers || []; });
+  const pSched = callApi('getDeliverySchedule', { _t: Date.now() });
+  dlvAckLoad_();
+  Promise.all([pCenters, pSched]).then(function (res) {
+    const r = res[1];
+    const s = (r && r.schedule) || {};
+    /* مطابقة الأسماء بعد توحيد المسافات (اختلاف مسافة واحدة كان يُظهر المركز كأنه بلا موعد) */
+    const saved = {};
+    Object.keys(s.map || {}).forEach(function (k) { saved[dlvKey_(k)] = s.map[k]; });
+    dlvState_.map = {}; const used = {};
+    centersListCache.forEach(function (c) {
+      const k = dlvKey_(c);
+      if (saved[k]) { dlvState_.map[c] = saved[k]; used[k] = true; return; }
+      /* مطابقة مرنة (ة/ه، الهمزات، كلمة «مركز») حتى لا يظهر المركز بلا موعد بسبب اختلاف كتابة الاسم */
+      const lk = dlvLoose_(c);
+      Object.keys(saved).forEach(function (sk) { if (!dlvState_.map[c] && !used[sk] && dlvLoose_(sk) === lk) { dlvState_.map[c] = saved[sk]; used[sk] = true; } });
     });
-  };
-  if (centersListCache.length) { go(); return; }
-  callApi('getCenters').then(function (r) { centersListCache = r.centers || []; go(); });
+    dlvState_.orphans = {};
+    Object.keys(saved).forEach(function (k) { if (!used[k]) dlvState_.orphans[k] = saved[k]; });
+    if (s.perDay) document.getElementById('dlvPerDay').value = s.perDay;
+    dlvState_.sel = {};
+    if (r && r.done) { dlvState_.done = r.done; dlvRender_(); }
+    else {   // خادم قديم لا يرسل العلامات مع الجدول
+      callApi('getDeliveryDone', { _t: Date.now() }).then(function (d) { dlvState_.done = (d && d.ok && d.done) || {}; }).catch(function () {}).then(dlvRender_);
+    }
+  });
 }
 function dlvRender_() {
   const tb = document.getElementById('dlvTbody'), box = document.getElementById('dlvDoneBox');
@@ -4005,7 +4006,12 @@ function dlvRender_() {
       tr.setAttribute('data-done', isDone ? '1' : '0'); if (isDone) tr.classList.add('dlv-done-row');
       dcb.onchange = function () { dlvToggleDone_(x.c, dcb, tr); };
       t2.appendChild(dcb);
-      const tmSpan = document.createElement('span'); tmSpan.className = 'dlv-timing'; tmSpan.style.cssText = 'margin-inline-start:8px;font-size:0.8rem;';
+      const atIn = document.createElement('input'); atIn.type = 'date'; atIn.className = 'dlv-at'; atIn.title = 'تاريخ التسليم الفعلي';
+      atIn.style.cssText = 'width:140px;margin:0 8px;padding:3px 6px;font-size:0.78rem;display:' + (isDone ? 'inline-block' : 'none') + ';';
+      const ent0 = dlvDoneEntry_(x.c); atIn.value = (ent0 && ent0.at) || '';
+      atIn.onchange = function () { dlvSetAt_(x.c, atIn, tr); };
+      t2.appendChild(atIn);
+      const tmSpan = document.createElement('span'); tmSpan.className = 'dlv-timing'; tmSpan.style.cssText = 'font-size:0.8rem;';
       tmSpan.innerHTML = isDone ? dlvTimingHtml_(x.c) : ''; t2.appendChild(tmSpan);
       tr.appendChild(t2);
       tbd.appendChild(tr);
@@ -4121,6 +4127,21 @@ function dlvDoneStat_() {
   const n = all.filter(dlvIsDone_).length;
   el.textContent = all.length ? ('حضر وسلّمت: ' + toArabicDigits(n) + ' من ' + toArabicDigits(all.length)) : '';
 }
+/* تعديل تاريخ التسليم الفعلي لمركز موضوع عليه ✔ (تُحسب «قبل الموعد/في الموعد/متأخرة» منه) */
+function dlvSetAt_(c, input, tr) {
+  const v = input.value, date = dlvState_.map[c];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || !date) return;
+  const old = dlvState_.done[dlvKey_(c)];
+  dlvState_.done[dlvKey_(c)] = { d: date, at: v };
+  const tm = tr.querySelector('.dlv-timing'); if (tm) tm.innerHTML = dlvTimingHtml_(c);
+  callApi('setDeliveryDone', { center: dlvKey_(c), date: date, done: true, at: v }).then(function (r) {
+    if (!r || !r.ok) throw new Error('x');
+  }).catch(function () {
+    if (old) dlvState_.done[dlvKey_(c)] = old;
+    input.value = (old && old.at) || ''; if (tm) tm.innerHTML = dlvTimingHtml_(c);
+    alert('تعذّر حفظ التاريخ، حاولي مرة أخرى.');
+  });
+}
 function dlvToggleDone_(c, cb, tr) {
   const want = cb.checked, date = dlvState_.map[c];
   cb.disabled = true;
@@ -4128,6 +4149,7 @@ function dlvToggleDone_(c, cb, tr) {
     if (on) dlvState_.done[dlvKey_(c)] = { d: date, at: at || dlvTodayRiyadh_() }; else delete dlvState_.done[dlvKey_(c)];
     tr.setAttribute('data-done', on ? '1' : '0'); tr.classList.toggle('dlv-done-row', on);
     const tm = tr.querySelector('.dlv-timing'); if (tm) tm.innerHTML = on ? dlvTimingHtml_(c) : '';
+    const ai = tr.querySelector('.dlv-at'); if (ai) { ai.style.display = on ? 'inline-block' : 'none'; ai.value = on ? (dlvState_.done[dlvKey_(c)].at || '') : ''; }
     dlvDoneStat_();
   };
   apply(want);
