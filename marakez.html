@@ -2059,6 +2059,12 @@ function noticeActionsHtml_(n, ro) {
     return '<a href="#" onclick="editNotice(' + n._row + ', ' + Number(n['المبلغ']) + ', \'' + senderEsc + '\', ' + isRecv + ', \'' + nrEsc_(n['معرف']) + '\'); return false;">تعديل</a>' +
            '<a href="#" onclick="deleteNoticeRow(' + n._row + ', \'' + nrEsc_(n['معرف']) + '\', this); return false;">حذف</a>';
   }
+  if (String(n['سماح بالتعديل'] || '').trim() === 'نعم') {
+    const isRecvG = noticeIsRecvFlag_(n);
+    const senderEscG = String((isRecvG ? n['اسم المستلمة'] : n['اسم المسلّمة']) || '').replace(/'/g, "\\'");
+    return '<span class="meta" style="display:block;color:#2e7d32;font-weight:700;">✅ سمحت الإدارة بتعديل هذا الإشعار</span>' +
+           '<a href="#" onclick="editNotice(' + n._row + ', ' + Number(n['المبلغ']) + ', \'' + senderEscG + '\', ' + isRecvG + ', \'' + nrEsc_(n['معرف']) + '\'); return false;">تعديل</a>';
+  }
   const pendingKind = String(n['نوع الطلب'] || '').trim();
   if (pendingKind) {
     return '<span class="meta" style="display:block;color:#b8321f;font-weight:700;">⏳ طلب ' + nrEsc_(pendingKind) + ' بانتظار الإدارة' +

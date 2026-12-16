@@ -49,7 +49,7 @@ function setup() {
       'رابط توقيع الإدارة', 'رابط صورة الإشعار الموقع',
       'يوم اطلاع الإدارة', 'تاريخ اطلاع الإدارة', 'وقت اطلاع الإدارة',
       'اسم المستلمة', 'بيانات توقيع المركز', 'فصل الأرشفة', 'سجّل بواسطة', 'دور المركز',
-      'نوع الطلب', 'سبب الطلب', 'تفاصيل الطلب', 'تاريخ الطلب'],
+      'نوع الطلب', 'سبب الطلب', 'تفاصيل الطلب', 'تاريخ الطلب', 'سماح بالتعديل'],
     'المرفقات': ['معرف', 'العنوان', 'النوع', 'الرابط', 'اسم الملف', 'من', 'المالك', 'اليوم', 'التاريخ', 'الوقت'],
     'مرفقات الإشراف': ['معرف', 'العنوان', 'النوع', 'الرابط', 'اسم الملف', 'من', 'اليوم', 'التاريخ', 'الوقت'],
     'الإعلانات الهامة': ['معرف', 'النص', 'استهداف', 'من', 'اليوم', 'التاريخ', 'الوقت', 'منبثق'],
@@ -1897,6 +1897,8 @@ function dispatch_(p, T0_) {
     case 'deleteNotice': return (deleteNotice_(p));
     case 'requestNoticeChange': return (requestNoticeChange_(p));
     case 'dismissNoticeRequest': return (dismissNoticeRequest_(p));
+    case 'allowNoticeEdit': return (allowNoticeEdit_(p));
+    case 'revokeNoticeEdit': return (revokeNoticeEdit_(p));
     case 'exportNoticesToSheet': return (exportNoticesToSheet_(p));
 
     case 'getStats': return (getStats_());
@@ -3749,13 +3751,65 @@ function updateNotice_(p) {
   const row = noticeRowFor_(sh, p);
   const st = noticeRowStatus_(sh, row);
   if (st === null) return { ok: false, error: 'الإشعار غير موجود' };
-  if (st === 'تم الاطلاع' && !isAdminPw_(p)) {
+  const isAdmin = isAdminPw_(p);
+  /* «السماح بالتعديل»: الإدارة تسمح للمركز بتعديل إشعار تم الاطلاع عليه مرة واحدة (allowNoticeEdit_) */
+  const granted = st === 'تم الاطلاع' && !isAdmin && noticeEditGranted_(sh, row);
+  if (st === 'تم الاطلاع' && !isAdmin && !granted) {
     return { ok: false, locked: true, error: 'تم الاطلاع على هذا الإشعار من الإدارة، ولا يمكن تعديله مباشرة. أرسلي طلب تعديل مع السبب.' };
   }
   if (p.amount !== undefined && p.amount !== '') sh.getRange(row, colIndex_(sh, 'المبلغ')).setValue(Number(p.amount));
   if (p.senderName !== undefined) sh.getRange(row, colIndex_(sh, 'اسم المسلّمة')).setValue(p.senderName);
   if (p.receiverName !== undefined) setNoticeCell_(sh, row, 'اسم المستلمة', p.receiverName);   // إشعار تسليم: اسم المستلمة (المركز)
-  if (st === 'تم الاطلاع') clearNoticeRequest_(sh, row);   // الإدارة نفّذت التعديل → يُغلق الطلب
+  if (st === 'تم الاطلاع' && isAdmin) { clearNoticeRequest_(sh, row); setNoticeCell_(sh, row, 'سماح بالتعديل', ''); }   // الإدارة نفّذت التعديل → يُغلق الطلب
+  if (granted) {
+    /* عدّل المركز بعد السماح: يُسحب السماح، ويعود الإشعار «بانتظار الاطلاع» لتطّلع عليه الإدارة وتوقّعه من جديد
+       (يُمسح الإشعار الموقّع القديم لأنه بالمبلغ/الاسم القديم) */
+    setNoticeCell_(sh, row, 'سماح بالتعديل', '');
+    ['رابط صورة الإشعار الموقع', 'رابط توقيع الإدارة', 'يوم اطلاع الإدارة', 'تاريخ اطلاع الإدارة', 'وقت اطلاع الإدارة'].forEach(function (h) { setNoticeCell_(sh, row, h, ''); });
+    setNoticeCell_(sh, row, 'الحالة', 'بانتظار الاطلاع');
+    invalidateCache_('الإشعارات');
+    try {
+      const t = sheetToObjects_('الإشعارات').find(function (r) { return r._row === row; });
+      if (t) pushNotify_(['admin'], 'تم تعديل إشعار ' + t['النوع'] + ' بعد السماح',
+        centerDisplay_(String(t['اسم المركز']).trim()) + ' — ' + Number(t['المبلغ']).toFixed(2) + ' ريال — بانتظار اطلاعكِ من جديد', 'notice');
+    } catch (e) {}
+    return { ok: true };
+  }
+  invalidateCache_('الإشعارات');
+  return { ok: true };
+}
+
+/* هل سمحت الإدارة للمركز بتعديل هذا الإشعار؟ */
+function noticeEditGranted_(sh, row) {
+  const c = colIndex_(sh, 'سماح بالتعديل');
+  if (c < 1) return false;
+  return String(sh.getRange(row, c).getValue() || '').trim() === 'نعم';
+}
+
+/* الإدارة تسمح للمركز بتعديل إشعار تم الاطلاع عليه (يُغلق طلب التعديل ويصل المركز تنبيه) */
+function allowNoticeEdit_(p) {
+  if (!isAdminPw_(p)) return { ok: false, auth: true, error: 'كلمة مرور الإدارة غير صحيحة' };
+  const sh = sheet_('الإشعارات');
+  const target = sheetToObjects_('الإشعارات').find(function (r) { return r['معرف'] === p.id; });
+  if (!target) return { ok: false, error: 'الإشعار غير موجود' };
+  if (target['الحالة'] !== 'تم الاطلاع') return { ok: false, error: 'الإشعار غير موقّع من الإدارة، والمركز يعدّله مباشرة' };
+  ensureNoticeCol_(sh, 'سماح بالتعديل');
+  setNoticeCell_(sh, target._row, 'سماح بالتعديل', 'نعم');
+  clearNoticeRequest_(sh, target._row);
+  invalidateCache_('الإشعارات');
+  const c = dlvNorm_(String(target['اسم المركز']).trim());
+  pushNotify_(['c:' + c, 'cm:' + c], 'تم السماح بتعديل الإشعار',
+    'سمحت الإدارة لكِ بتعديل إشعار ' + target['النوع'] + ' بمبلغ ' + Number(target['المبلغ']).toFixed(2) + ' ريال. عدّليه من «إشعاراتي».', 'notice');
+  return { ok: true };
+}
+
+/* الإدارة تلغي السماح بالتعديل قبل أن يعدّل المركز */
+function revokeNoticeEdit_(p) {
+  if (!isAdminPw_(p)) return { ok: false, auth: true, error: 'كلمة مرور الإدارة غير صحيحة' };
+  const sh = sheet_('الإشعارات');
+  const target = sheetToObjects_('الإشعارات').find(function (r) { return r['معرف'] === p.id; });
+  if (!target) return { ok: false, error: 'الإشعار غير موجود' };
+  setNoticeCell_(sh, target._row, 'سماح بالتعديل', '');
   invalidateCache_('الإشعارات');
   return { ok: true };
 }
@@ -3789,6 +3843,7 @@ function requestNoticeChange_(p) {
   if (!target) return { ok: false, error: 'الإشعار غير موجود' };
   if (String(target['اسم المركز']).trim() !== center) return { ok: false, error: 'هذا الإشعار لا يخص مركزك' };
   if (target['الحالة'] !== 'تم الاطلاع') return { ok: false, error: 'يمكنك التعديل أو الحذف مباشرة لأن الإدارة لم تطّلع على الإشعار بعد' };
+  if (String(target['سماح بالتعديل'] || '').trim() === 'نعم') return { ok: false, error: 'الإدارة سمحت لك بتعديل هذا الإشعار، عدّليه مباشرة من إشعاراتي' };
   if (String(target['نوع الطلب'] || '').trim()) return { ok: false, error: 'يوجد طلب ' + target['نوع الطلب'] + ' سابق لهذا الإشعار بانتظار الإدارة' };
 
   NOTICE_REQ_COLS_.forEach(function (h) { ensureNoticeCol_(sh, h); });

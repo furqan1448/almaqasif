@@ -349,7 +349,9 @@ tr.am-done td { background:#eaf6ee; }
           <div id="noticeReqCard" class="hidden" style="margin:0 0 12px;border:2px solid #b8321f;border-radius:12px;background:#fff5f3;padding:12px 14px;line-height:1.9;">
             <div id="noticeReqTitle" style="font-weight:800;color:#b8321f;"></div>
             <div id="noticeReqBody" style="font-size:.95rem;"></div>
-            <div style="font-size:.85rem;color:#8a7d76;margin:4px 0 8px;">لتنفيذ الطلب استخدمي «تعديل الإشعار» أو «حذف الإشعار» (يُغلق الطلب تلقائيًا)، أو أغلقيه بدون تنفيذ.</div>
+            <div id="noticeReqHint" style="font-size:.85rem;color:#8a7d76;margin:4px 0 8px;">لتنفيذ الطلب استخدمي «تعديل الإشعار» أو «حذف الإشعار» (يُغلق الطلب تلقائيًا)، أو أغلقيه بدون تنفيذ.</div>
+            <button class="btn" id="noticeReqAllowBtn" onclick="allowNoticeEdit_()" style="margin-bottom:8px;">✅ السماح للمركز بالتعديل</button>
+            <button class="btn outline" id="noticeReqRevokeBtn" onclick="revokeNoticeEdit_()" style="margin-bottom:8px;">إلغاء السماح بالتعديل</button>
             <button class="btn outline" id="noticeReqDismissBtn" onclick="dismissNoticeRequest_()">إغلاق الطلب بدون تنفيذ</button>
           </div>
           <img id="detailNoticeImg" class="notice-preview">
@@ -3067,6 +3069,7 @@ function buildNoticeRow_(n, isPending) {
       '<div class="meta">' + (String(n['لا ترغب'] || '') === 'نعم' ? '<b style="color:#8C1A2C;">المتعاونة لا ترغب في المكافأة</b>' : Number(n['المبلغ']).toFixed(2) + ' ريال') + ' · ' + timeInfo + '</div>' +
       salesInfo +
       (!isPending && n['نوع الطلب'] ? '<div class="meta" style="color:#b8321f;font-weight:700;">⚠️ طلب ' + n['نوع الطلب'] + ' من المركز — السبب: ' + rewardEsc_(n['سبب الطلب'] || '') + '</div>' : '') +
+      (!isPending && !n['نوع الطلب'] && String(n['سماح بالتعديل'] || '').trim() === 'نعم' ? '<div class="meta" style="color:#2e7d32;font-weight:700;">✅ سُمح للمركز بالتعديل — بانتظار تعديله</div>' : '') +
     '</div>' +
     '<span class="status-pill ' + (isPending ? 'pending' : 'done') + '">' + (isPending ? 'بانتظار الاطلاع' : 'تم الاطلاع') + '</span>';
   return div;
@@ -3107,13 +3110,63 @@ function renderNoticeRequestCard_(n) {
   const card = document.getElementById('noticeReqCard');
   if (!card) return;
   const kind = String((n && n['نوع الطلب']) || '').trim();
-  card.classList.toggle('hidden', !kind);
-  if (!kind) return;
+  const granted = String((n && n['سماح بالتعديل']) || '').trim() === 'نعم' && !kind;
+  card.classList.toggle('hidden', !kind && !granted);
+  const allowBtn = document.getElementById('noticeReqAllowBtn');
+  const revokeBtn = document.getElementById('noticeReqRevokeBtn');
+  const dismissBtn = document.getElementById('noticeReqDismissBtn');
+  if (allowBtn) allowBtn.classList.toggle('hidden', kind !== 'تعديل');
+  if (revokeBtn) revokeBtn.classList.toggle('hidden', !granted);
+  if (dismissBtn) dismissBtn.classList.toggle('hidden', !kind);
+  if (granted) {
+    card.style.borderColor = '#2e7d32'; card.style.background = '#f1f8f2';
+    document.getElementById('noticeReqTitle').textContent = '✅ تم السماح لـ ' + (n['اسم المركز'] || 'المركز') + ' بتعديل هذا الإشعار';
+    document.getElementById('noticeReqTitle').style.color = '#2e7d32';
+    document.getElementById('noticeReqBody').innerHTML = '';
+    document.getElementById('noticeReqHint').textContent = 'بانتظار تعديل المركز؛ وبعد التعديل يعود الإشعار إلى «بانتظار الاطلاع» لتوقّعيه من جديد.';
+    return;
+  }
+  card.style.borderColor = '#b8321f'; card.style.background = '#fff5f3';
+  document.getElementById('noticeReqTitle').style.color = '#b8321f';
+  document.getElementById('noticeReqHint').textContent = kind === 'تعديل'
+    ? 'للتعديل بنفسكِ استخدمي «تعديل الإشعار» (يُغلق الطلب تلقائيًا)، أو اسمحي للمركز بتعديله، أو أغلقي الطلب بدون تنفيذ.'
+    : 'لتنفيذ الطلب استخدمي «حذف الإشعار» (يُغلق الطلب تلقائيًا)، أو أغلقيه بدون تنفيذ.';
   document.getElementById('noticeReqTitle').textContent = '⚠️ طلب ' + kind + ' من ' + (n['اسم المركز'] || 'المركز');
   document.getElementById('noticeReqBody').innerHTML =
     '<div><strong>السبب:</strong> ' + rewardEsc_(n['سبب الطلب'] || '') + '</div>' +
     (n['تفاصيل الطلب'] ? '<div><strong>المطلوب:</strong> ' + rewardEsc_(n['تفاصيل الطلب']) + '</div>' : '') +
     (n['تاريخ الطلب'] ? '<div class="meta">' + rewardEsc_(n['تاريخ الطلب']) + '</div>' : '');
+}
+
+function allowNoticeEdit_() {
+  const n = currentNotice;
+  if (!n || !n['معرف']) return;
+  const pw = aevPw_(true); if (!pw) return;
+  const btn = document.getElementById('noticeReqAllowBtn');
+  setBtnBusy(btn, true, 'جارٍ السماح...');
+  callApi('allowNoticeEdit', { id: n['معرف'], adminPw: pw }).then(function (r) {
+    setBtnBusy(btn, false);
+    if (r && r.ok) {
+      ['نوع الطلب', 'سبب الطلب', 'تفاصيل الطلب', 'تاريخ الطلب'].forEach(function (k) { n[k] = ''; });
+      n['سماح بالتعديل'] = 'نعم';
+      renderNoticeRequestCard_(n);
+      alert('تم السماح للمركز بتعديل الإشعار ✅');
+    } else { aevAuthFailed_(r); alert((r && r.error) || 'تعذّر السماح بالتعديل'); }
+  }).catch(function () { setBtnBusy(btn, false); alert('تعذّر الاتصال بالخادم'); });
+}
+
+function revokeNoticeEdit_() {
+  const n = currentNotice;
+  if (!n || !n['معرف']) return;
+  if (!confirm('إلغاء السماح للمركز بتعديل هذا الإشعار؟')) return;
+  const pw = aevPw_(true); if (!pw) return;
+  const btn = document.getElementById('noticeReqRevokeBtn');
+  setBtnBusy(btn, true, 'جارٍ الإلغاء...');
+  callApi('revokeNoticeEdit', { id: n['معرف'], adminPw: pw }).then(function (r) {
+    setBtnBusy(btn, false);
+    if (r && r.ok) { n['سماح بالتعديل'] = ''; renderNoticeRequestCard_(n); }
+    else { aevAuthFailed_(r); alert((r && r.error) || 'تعذّر إلغاء السماح'); }
+  }).catch(function () { setBtnBusy(btn, false); alert('تعذّر الاتصال بالخادم'); });
 }
 
 function dismissNoticeRequest_() {
