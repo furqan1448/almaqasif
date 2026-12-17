@@ -1838,6 +1838,7 @@ function dispatch_(p, T0_) {
   const action = p.action;
   switch (action) {
     case 'createAdminNotice': return (createAdminNotice_(p));
+    case 'updateAwaitingNotice': return (updateAwaitingNotice_(p));
     case 'centerSignNotice': return (centerSignNotice_(p));
     case 'getCenters': return (getCenters_());
     case 'loginCenter': return (loginCenter_(p));
@@ -3836,6 +3837,42 @@ function deleteNotice_(p) {
   }
   sh.deleteRow(row);
   invalidateCache_('الإشعارات');
+  return { ok: true };
+}
+
+/* تعديل إشعار أنشأته الإدارة وما زال «بانتظار توقيع المركز» (قبل توقيع المركز عليه) */
+function updateAwaitingNotice_(p) {
+  const sh = sheet_('الإشعارات');
+  const row = noticeRowFor_(sh, p);
+  if (!row) return { ok: false, error: 'الإشعار غير موجود' };
+  if (noticeRowStatus_(sh, row) !== NOTICE_AWAIT_CENTER_) return { ok: false, error: 'لا يمكن تعديله: وقّع المركز عليه أو حُذف.' };
+  const target = sheetToObjects_('الإشعارات').find(function (r) { return r._row === row; });
+  const isDlv = String(target['النوع']).trim() === 'تسليم';
+  const amount = Number(p.amount);
+  const personName = String(p.senderName || '').trim();
+  const adminPerson = String(p.adminName || '').trim();
+  if (!personName) return { ok: false, error: isDlv ? 'اسم المستلمة مطلوب' : 'اسم المسلّمة مطلوب' };
+  if (!adminPerson) return { ok: false, error: isDlv ? 'اسم المسلّمة (الإدارة) مطلوب' : 'اسم المستلمة (الإدارة) مطلوب' };
+  if (!(amount > 0)) return { ok: false, error: 'المبلغ مطلوب' };
+  if (!p.month || !p.term || !p.year) return { ok: false, error: 'الشهر والفصل الدراسي والعام مطلوبة' };
+  if (isDlv) {
+    setNoticeCell_(sh, row, 'اسم المسلّمة', adminPerson);
+    setNoticeCell_(sh, row, 'اسم المستلمة', personName);
+    setNoticeCell_(sh, row, 'دور المركز', 'مستلمة');
+  } else {
+    setNoticeCell_(sh, row, 'اسم المسلّمة', personName);
+    setNoticeCell_(sh, row, 'اسم المستلمة', adminPerson);
+    if (/^data:image\//.test(String(p.adminSignature || ''))) {
+      ensureNoticeCol_(sh, 'توقيع المستلمة المسبق');
+      setNoticeCell_(sh, row, 'توقيع المستلمة المسبق', p.adminSignature);
+    }
+  }
+  setNoticeCell_(sh, row, 'المبلغ', amount);
+  setNoticeCell_(sh, row, 'الشهر', p.month);
+  setNoticeCell_(sh, row, 'الفصل الدراسي', p.term);
+  setNoticeCell_(sh, row, 'العام', p.year);
+  invalidateCache_('الإشعارات');
+  pushNotify_(['c:' + dlvNorm_(target['اسم المركز']), 'cm:' + dlvNorm_(target['اسم المركز'])], 'تعديل إشعار ' + target['النوع'], 'عدّلت الإدارة الإشعار (المبلغ: ' + amount.toFixed(2) + ' ريال) — افتحي نظام المقاصف للتوقيع.', 'sign');
   return { ok: true };
 }
 

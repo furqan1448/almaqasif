@@ -3266,10 +3266,23 @@ function createAdminNotice_() {
   if (type === 'استلام') {
     adminSig = getSignatureDataUrl('anSigPad');
     if (sigLooksBlank_('anSigPad', adminSig)) adminSig = '';
-    if (!adminSig) return fail('وقّعي في خانة توقيع المستلمة (الإدارة)');
+    if (!adminSig && !editingAwaitingId_) return fail('وقّعي في خانة توقيع المستلمة (الإدارة)');
   }
   if (!(Number(amount) > 0)) return fail('أدخلي المبلغ');
   if (!months.length || !term || !year) return fail('اختاري شهرًا واحدًا أو أكثر، والفصل الدراسي، والعام');
+  if (editingAwaitingId_) {
+    const eb = document.getElementById('anCreateBtn');
+    setBtnBusy(eb, true, 'جارٍ الحفظ...');
+    callApi('updateAwaitingNotice', { id: editingAwaitingId_, senderName: sender, adminName: adminName, adminSignature: adminSig || undefined, amount: amount, month: months.join('، '), term: term, year: year }).then(function (r) {
+      setBtnBusy(eb, false);
+      if (!r || !r.ok) return fail((r && r.error) || 'تعذّر حفظ التعديل');
+      endEditAwaiting_(true);
+      ok.textContent = 'تم حفظ التعديل ✅'; ok.style.display = 'block';
+      loadPending();
+    }).catch(function () { setBtnBusy(eb, false); fail('تعذّر الاتصال بالخادم'); });
+    return;
+  }
+  ok.textContent = 'تم إنشاء الإشعار، وهو الآن بانتظار توقيع المركز ✅';
   if (!confirm('سيُرسَل هذا الإشعار إلى مركز «' + center + '» ليوقّع عليه. هل تريدين المتابعة؟')) return;
   const btn = document.getElementById('anCreateBtn');
   setBtnBusy(btn, true, 'جارٍ الإنشاء...');
@@ -3361,7 +3374,7 @@ function renderAwaitingNotices_(list) {
         '<div class="meta">' + Number(n['المبلغ']).toFixed(2) + ' ريال · ' + (noticeIsDelivery_(n) ? 'المستلمة: ' : 'المسلّمة: ') + noticeCenterName_(n) + (noticeAdminName_(n) ? ' · ' + (noticeIsDelivery_(n) ? 'المسلّمة: ' : 'المستلمة: ') + noticeAdminName_(n) : '') + '</div>' +
         (n['الشهر'] ? '<div class="meta">مبيعات ' + n['الشهر'] + ' · الفصل ' + n['الفصل الدراسي'] + ' · ' + n['العام'] + '</div>' : '') +
         seenStatusHtml_(n.seen) +
-        '<div class="row-actions" style="margin-top:6px;"><a href="#" onclick="deleteAwaitingNotice_(' + n._row + ', \'' + String(n['معرف'] || '').replace(/[^\w-]/g, '') + '\'); return false;">حذف</a></div>' +
+        '<div class="row-actions" style="margin-top:6px;"><a href="#" onclick="editAwaitingNotice_(' + idx + '); return false;">تعديل</a><a href="#" onclick="deleteAwaitingNotice_(' + n._row + ', \'' + String(n['معرف'] || '').replace(/[^\w-]/g, '') + '\'); return false;">حذف</a></div>' +
       '</div>' +
       '<span class="status-pill pending">بانتظار توقيع المركز</span>';
     box.appendChild(div);
@@ -3381,6 +3394,56 @@ function deleteCurrentNotice_() {
     if (r && r.ok) { currentNotice = null; backToList(); loadPending(); }
     else { aevAuthFailed_(r); alert((r && r.error) || 'تعذّر الحذف'); }
   }).catch(function () { setBtnBusy(btn, false); alert('تعذّر الاتصال بالخادم'); });
+}
+
+/* تعديل إشعار بانتظار توقيع المركز: يُحمَّل في نموذج الإنشاء ويُحفظ عليه */
+var editingAwaitingId_ = '';
+function editAwaitingNotice_(idx) {
+  const n = awaitingShown_[idx];
+  if (!n) return;
+  const f = document.getElementById('anForm');
+  if (f.classList.contains('hidden')) toggleAdminNoticeForm_();
+  const isDlv = noticeIsDelivery_(n);
+  const reason = String(n['بيان مخصص'] || '');
+  const typeSel = document.getElementById('anType');
+  typeSel.value = isDlv ? (reason ? 'تسليم|' + reason : 'تسليم') : 'استلام';
+  anTypeChanged_();
+  const c = document.getElementById('anCenter');
+  if (!Array.from(c.options).some(function (o) { return o.value === n['اسم المركز']; })) { const o = document.createElement('option'); o.value = o.textContent = n['اسم المركز']; c.appendChild(o); }
+  c.value = n['اسم المركز'];
+  const sn = document.getElementById('anSender'); sn.value = noticeCenterName_(n); sn.dataset.auto = '';
+  document.getElementById('anAdminName').value = noticeAdminName_(n) || '';
+  document.getElementById('anAmount').value = n['المبلغ'];
+  const months = String(n['الشهر'] || '').split('،').map(function (m) { return m.trim(); }).filter(Boolean);
+  renderMonthChips('anMonthChips');
+  document.querySelectorAll('#anMonthChips .month-chip').forEach(function (ch) { ch.classList.toggle('selected', months.indexOf(ch.textContent) !== -1); });
+  const ensure = function (id, v) { const sel = document.getElementById(id); if (!sel || !v) return; if (!Array.from(sel.options).some(function (o) { return o.value === v; })) { const o = document.createElement('option'); o.value = o.textContent = v; sel.appendChild(o); } sel.value = v; };
+  ensure('anTerm', n['الفصل الدراسي']); ensure('anYear', n['العام']);
+  c.disabled = true; typeSel.disabled = true;
+  editingAwaitingId_ = n['معرف'];
+  document.getElementById('anCreateBtn').textContent = 'حفظ التعديل';
+  let cancel = document.getElementById('anCancelEdit');
+  if (!cancel) {
+    cancel = document.createElement('button'); cancel.type = 'button'; cancel.id = 'anCancelEdit'; cancel.className = 'btn secondary';
+    cancel.textContent = 'إلغاء التعديل'; cancel.onclick = function () { endEditAwaiting_(true); };
+    document.getElementById('anCreateBtn').insertAdjacentElement('afterend', cancel);
+  }
+  cancel.style.display = '';
+  document.getElementById('anSigWrap').querySelector('label').textContent = isDlv ? '' : 'توقيع المستلمة (الإدارة) — اتركيه فارغًا للإبقاء على التوقيع الحالي';
+  f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function endEditAwaiting_(reset) {
+  editingAwaitingId_ = '';
+  document.getElementById('anCenter').disabled = false; document.getElementById('anType').disabled = false;
+  document.getElementById('anCreateBtn').textContent = 'إنشاء الإشعار وإرساله للمركز للتوقيع';
+  const cancel = document.getElementById('anCancelEdit'); if (cancel) cancel.style.display = 'none';
+  const l = document.getElementById('anSigWrap').querySelector('label'); if (l) l.textContent = 'توقيع المستلمة (الإدارة)';
+  if (reset) {
+    document.getElementById('anCenter').value = ''; document.getElementById('anType').selectedIndex = 0; anTypeChanged_();
+    ['anAdminName', 'anSender', 'anAmount'].forEach(function (i) { document.getElementById(i).value = ''; });
+    document.getElementById('anTerm').selectedIndex = 0; document.getElementById('anYear').selectedIndex = 0;
+    renderMonthChips('anMonthChips'); clearSignatureWidget('anSigPad');
+  }
 }
 
 function deleteAwaitingNotice_(row, id) {
