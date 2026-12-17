@@ -3848,7 +3848,9 @@ function updateAwaitingNotice_(p) {
     if (!row) return { ok: false, error: 'الإشعار غير موجود' };
     if (noticeRowStatus_(sh, row) !== NOTICE_AWAIT_CENTER_) return { ok: false, error: 'لا يمكن تعديله: وقّع المركز عليه أو حُذف.' };
     const cell = function (h) { const c = colIndex_(sh, h); return c > 0 ? String(sh.getRange(row, c).getValue() || '').trim() : ''; };
-    const put = function (h, v) { ensureNoticeCol_(sh, h); setNoticeCell_(sh, row, h, v); };   // الإشعارات القديمة قد تفتقد بعض الأعمدة
+    // الأعمدة الأساسية (المبلغ، الشهر…) لا تُنشأ أبدًا من هنا حتى لا يتكرر عمود بنفس الاسم؛ الاختيارية فقط تُنشأ إن غابت
+    const OPTIONAL_ = { 'اسم المستلمة': 1, 'دور المركز': 1, 'توقيع المستلمة المسبق': 1 };
+    const put = function (h, v) { if (OPTIONAL_[h]) ensureNoticeCol_(sh, h); setNoticeCell_(sh, row, h, v); };
     const type = cell('النوع');
     const centerName = cell('اسم المركز');
     const isDlv = type === 'تسليم';
