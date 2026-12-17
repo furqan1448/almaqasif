@@ -5838,29 +5838,33 @@ function filteredIncomeReceipts_() {
 }
 
 function incomeNoticesSummary_() {
-  const sum = function (k) { return currentIncomeReceipts.filter(function (n) { return n.kind === k; }).reduce(function (s, n) { return s + (Number(n.amount) || 0); }, 0); };
+  const sum = function (k) { return currentIncomeReceipts.filter(function (n) { return n.kind === k && !n.pending; }).reduce(function (s, n) { return s + (Number(n.amount) || 0); }, 0); };
   const revenue = sum('receive'), reward = sum('reward'), fee = sum('fee');
   return { revenue: revenue, reward: reward, fee: fee, expenses: reward + fee, net: revenue - reward - fee };
 }
 
 function renderIncomeReceipts_() {
   const list = filteredIncomeReceipts_();
-  const total = list.reduce(function (s, n) { return s + (Number(n.amount) || 0); }, 0);
+  const counted = list.filter(function (n) { return !n.pending; });
+  const pendingList = list.filter(function (n) { return n.pending; });
+  const total = counted.reduce(function (s, n) { return s + (Number(n.amount) || 0); }, 0);
+  const pendingSum = pendingList.reduce(function (s, n) { return s + (Number(n.amount) || 0); }, 0);
   const tbody = document.getElementById('incomeReceiptsTbody');
-  document.getElementById('incomeReceiptsCount').textContent = list.length;
+  document.getElementById('incomeReceiptsCount').textContent = counted.length + (pendingList.length ? ' (و ' + pendingList.length + ' بانتظار الاطلاع — ' + pendingSum.toFixed(2) + ' ريال غير محتسبة)' : '');
   document.getElementById('incomeReceiptsTotal2').textContent = total.toFixed(2);
   if (!list.length) { tbody.innerHTML = '<tr><td colspan="7">لا توجد إشعارات</td></tr>'; return; }
   tbody.innerHTML = '';
   list.forEach(function (n) {
     const tr = document.createElement('tr');
     const img = n.image ? '<a href="' + n.image + '" target="_blank">عرض</a>' : '—';
-    tr.innerHTML = '<td>' + (n.kindLabel || '') + '</td><td>' + (n.center || '') + '</td><td>' + (n.senderName || '') + '</td><td>' + Number(n.amount).toFixed(2) + '</td><td>' + (n.day || '') + '</td><td>' + toHijriStr(n.date) + '</td><td>' + img + '</td>';
+    if (n.pending) tr.style.cssText = 'color:#8a7d76;background:#f6f1ea;';
+    tr.innerHTML = '<td>' + (n.kindLabel || '') + (n.pending ? '<br><small>⏳ بانتظار الاطلاع — غير محتسب</small>' : '') + '</td><td>' + (n.center || '') + '</td><td>' + (n.senderName || '') + '</td><td>' + Number(n.amount).toFixed(2) + '</td><td>' + (n.day || '') + '</td><td>' + toHijriStr(n.date) + '</td><td>' + img + '</td>';
     tbody.appendChild(tr);
   });
 }
 
 function incomeReceiptsRows_() {
-  return filteredIncomeReceipts_().map(function (n) {
+  return filteredIncomeReceipts_().filter(function (n) { return !n.pending; }).map(function (n) {
     return { 'النوع': n.kindLabel || '', 'المركز': n.center || '', 'المسلّمة': n.senderName || '', 'المبلغ': Number(n.amount), 'اليوم': n.day || '', 'التاريخ': toHijriStr(n.date), 'الحالة': n.status || '' };
   });
 }

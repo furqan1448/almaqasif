@@ -2201,7 +2201,17 @@ function buildNoticesTotalsBar_(list, adminView) {
   ['استلام', 'تسليم'].forEach(function (k) {
     if (t[k].n) parts.push('<span>إجمالي ' + k + ' (' + t[k].n + '): <b>' + t[k].sum.toFixed(2) + ' ريال</b></span>');
   });
-  if (unreviewed_.length) parts.push('<span style="color:#8a7d76;">⏳ ' + unreviewed_.length + ' إشعار وقّع عليه المركز وبانتظار اطلاعكِ — لا يُحتسب في الإجمالي حتى الاطلاع</span>');
+  if (unreviewed_.length) {
+    const pu_ = { 'استلام': { sum: 0, n: 0 }, 'تسليم': { sum: 0, n: 0 } };
+    unreviewed_.forEach(function (n) {
+      const k = n['النوع'] === 'تسليم' ? 'تسليم' : 'استلام';
+      pu_[k].sum += Number(n['المبلغ']) || 0;
+      pu_[k].n += 1;
+    });
+    const vals_ = [];
+    ['استلام', 'تسليم'].forEach(function (k) { if (pu_[k].n) vals_.push(k + ': <b>' + pu_[k].sum.toFixed(2) + ' ريال</b>'); });
+    parts.push('<span style="color:#8a7d76;">⏳ ' + unreviewed_.length + ' إشعار وقّع عليه المركز وبانتظار اطلاعكِ (' + vals_.join(' | ') + ') — لا يُحتسب في الإجمالي حتى الاطلاع</span>');
+  }
   const bar = document.createElement('div');
   bar.className = 'notices-total-bar';
   bar.style.cssText = 'display:flex;gap:18px;flex-wrap:wrap;background:#f6efe2;border:1px solid #C2AA85;border-radius:10px;padding:10px 14px;margin:10px 0;color:#6e1523;font-size:0.92rem;';

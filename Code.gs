@@ -4641,10 +4641,11 @@ function getIncomeItems_(p) {
         center: centerDisplay_(r['اسم المركز']), senderName: r['اسم المسلّمة'] || '',
         amount: Number(r['المبلغ']) || 0, day: r['يوم الإرسال'] || '', date: r['تاريخ الإرسال'] || '',
         month: r['الشهر'] || '', status: r['الحالة'] || '',
+        pending: String(r['الحالة'] || '').trim() === 'بانتظار الاطلاع',   // بانتظار اطلاع الإدارة: لا تُحتسب قيمته
         image: r['رابط صورة الإشعار الموقع'] || r['رابط صورة الإشعار'] || ''
       };
     });
-  function sumKind_(k) { return receipts.filter(function (r) { return r.kind === k; }).reduce(function (s, r) { return s + r.amount; }, 0); }
+  function sumKind_(k) { return receipts.filter(function (r) { return r.kind === k && !r.pending; }).reduce(function (s, r) { return s + r.amount; }, 0); }   // لا تُحتسب الإشعارات «بانتظار الاطلاع»
   const totalReceipts = sumKind_('receive');
   const totalRewardNotices = sumKind_('reward');   // مكافأة المتعاونة = إشعارات تسليم المكافأة
   const totalFeeNotices = sumKind_('fee');         // رسوم حفل تحفيظ الصغار (إشعار تسليم)
