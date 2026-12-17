@@ -973,7 +973,7 @@ tr.am-done td { background:#eaf6ee; }
       <div class="card">
         <h3 style="margin-top:0;color:var(--maroon);">أرشفة الفصل السابق</h3>
         <p style="color:#8a7d76;font-size:0.9rem;margin-top:0;">
-          هذا الإجراء يرحّل كل بيانات المبيعات والمرتجعات والفواتير والإشعارات "الحالية" (اللي لسا ما انسمّت باسم فصل، من كل المراكز) وينسبها لاسم الفصل المنتهي اللي تحددينه تحت. البيانات نفسها ما تُحذف ولا تتغيّر، بس تصير موسومة بالفصل.
+          عند الأرشفة يُنسخ ملف النظام كاملاً إلى ملف Google Sheet مستقل باسم الفصل المنتهي، ثم يُفرَّغ ملف النظام من بيانات الفصل (المبيعات، المرتجعات، الفواتير، الإشعارات، قائمة الدخل، الحضور، طلبات المقاصف، الصعوبات والمقترحات) ليبدأ الفصل الجديد فارغاً. تبقى المراكز والمسؤولات والإعدادات وقائمة الأسعار وبطاقات التحفيز كما هي. يمكن الاطلاع على الفصول المؤرشفة من الموقع باختيار الفصل في قوائم «الفصل الدراسي».
         </p>
         <label>الفصل الدراسي الذي انتهى</label>
         <select id="termNumberSelect">
@@ -985,6 +985,24 @@ tr.am-done td { background:#eaf6ee; }
         <label>السنة الهجرية</label>
         <input type="text" id="termYearInput" placeholder="مثال: ١٤٤٨">
         <button class="btn gold" id="termArchiveBtn" onclick="submitTermArchive()" style="margin-top:12px;">تأكيد الأرشفة</button>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0;color:var(--maroon);">البحث في الأرشيف</h3>
+        <label>كلمة البحث (اسم مركز، رقم فاتورة، مبلغ، ملاحظة...)</label>
+        <input type="text" id="archiveSearchQ" onkeydown="if(event.key==='Enter')searchArchive()">
+        <label>القسم</label>
+        <select id="archiveSearchType">
+          <option value="">الكل</option><option>المبيعات</option><option>المرتجعات</option>
+          <option>الفواتير</option><option>الإشعارات</option><option>قائمة الدخل</option>
+        </select>
+        <label>الفصل الدراسي</label>
+        <select id="archiveSearchTerm"><option value="">كل الفصول</option></select>
+        <button class="btn gold" id="archiveSearchBtn" onclick="searchArchive()" style="margin-top:12px;">بحث</button>
+        <div id="archiveSearchResults" style="margin-top:12px;overflow-x:auto;"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0;color:var(--maroon);">ملفات الأرشيف</h3>
+        <div id="archiveFilesList" style="color:#8a7d76;">جارٍ التحميل...</div>
       </div>
     </div>
 
@@ -1718,7 +1736,7 @@ tr.am-done td { background:#eaf6ee; }
 
 <script>window.PDF_LIBS_ENABLED = true; /* مكتبات الـPDF تتحمّل بالخلفية - انظر config.js */</script>
 <script src="logo-config.js"></script>
-<script src="config.js?v=14"></script>
+<script src="config.js?v=16"></script>
 <script src="shell.js?v=11" defer></script>
 <script src="price-menu.js"></script>
 <script src="receipt-plan.js"></script>
@@ -2039,6 +2057,7 @@ function showAdminTab(tabId) {
   document.querySelectorAll('.admin-tab-panel').forEach(function (el) {
     el.classList.toggle('hidden', el.id !== tabId);
   });
+  if (tabId === 'termTab' && typeof loadArchiveFilesList === 'function') loadArchiveFilesList();
   if (tabId === 'statsTab') loadStats();
   if (tabId === 'regStatsTab') loadRegStats();
   if (tabId === 'amountsTab') loadAmounts_();

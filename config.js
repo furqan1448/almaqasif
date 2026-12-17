@@ -669,38 +669,116 @@ function populateTermFilter_(selectId) {
    مشتركة بين مراكز/مسؤولات/إدارة. تتطلب وجود عنصرين بنفس الصفحة:
    <select id="termNumberSelect"> و <input id="termYearInput">
    وزر بـ id="termArchiveBtn" onclick="submitTermArchive()" */
+function _adminPwForArchive_() {
+  try { return sessionStorage.getItem('maqasif_admin_pw') || ''; } catch (e) { return ''; }
+}
+
+function loadArchiveFilesList() {
+  const box = document.getElementById('archiveFilesList');
+  if (!box) return;
+  const pw = _adminPwForArchive_();
+  if (!pw) { box.textContent = 'سجّلي الدخول إلى الإدارة لعرض الملفات.'; return; }
+  box.textContent = 'جارٍ التحميل...';
+  callApi('getArchiveFiles', { adminPw: pw, _t: Date.now() }).then(function (r) {
+    if (!r || !r.ok) { box.textContent = (r && r.error) || 'تعذّر تحميل القائمة'; return; }
+    const files = r.files || [];
+    fillArchiveSearchTerms_(files);
+    if (!files.length) { box.textContent = 'لا توجد ملفات أرشيف مستقلة بعد.'; return; }
+    box.innerHTML = '';
+    files.slice().reverse().forEach(function (f) {
+      const row = document.createElement('div');
+      row.style.cssText = 'padding:8px 0;border-bottom:1px solid #eee;';
+      const a = document.createElement('a');
+      a.href = f.url; a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = f.term;
+      a.style.cssText = 'font-weight:700;color:var(--maroon);';
+      const d = document.createElement('span');
+      d.textContent = f.date ? '  —  ' + f.date : '';
+      row.appendChild(a); row.appendChild(d);
+      box.appendChild(row);
+    });
+  }).catch(function () { box.textContent = 'تعذّر الاتصال بالخادم'; });
+}
+
+function _archiveEsc_(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]; }); }
+
+function fillArchiveSearchTerms_(files) {
+  const sel = document.getElementById('archiveSearchTerm');
+  if (!sel) return;
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">كل الفصول</option>';
+  (files || []).forEach(function (f) {
+    const o = document.createElement('option'); o.value = f.term; o.textContent = f.term; sel.appendChild(o);
+  });
+  sel.value = cur;
+}
+
+function searchArchive() {
+  const box = document.getElementById('archiveSearchResults');
+  const q = (document.getElementById('archiveSearchQ').value || '').trim();
+  const pw = _adminPwForArchive_();
+  if (!pw) { alert('سجّلي الدخول إلى الإدارة أولاً'); return; }
+  if (q.length < 2) { alert('اكتبي كلمة البحث'); return; }
+  const btn = document.getElementById('archiveSearchBtn');
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
+  box.textContent = 'جارٍ البحث...';
+  callApi('searchArchive', {
+    adminPw: pw, q: q, type: document.getElementById('archiveSearchType').value,
+    term: document.getElementById('archiveSearchTerm').value, _t: Date.now()
+  }).then(function (r) {
+    btn.disabled = false; btn.textContent = 'بحث';
+    if (!r || !r.ok) { box.textContent = (r && r.error) || 'تعذّر البحث'; return; }
+    const list = r.results || [];
+    if (!list.length) { box.textContent = 'لا توجد نتائج مطابقة.'; return; }
+    const groups = {};
+    list.forEach(function (x) { (groups[x.type] = groups[x.type] || []).push(x); });
+    let html = '<div style="margin-bottom:8px;font-weight:700;">عدد النتائج: ' + list.length + (r.truncated ? ' (تم عرض أول ٣٠٠ نتيجة فقط؛ ضيّقي البحث)' : '') + '</div>';
+    Object.keys(groups).forEach(function (type) {
+      const items = groups[type];
+      const cols = [];
+      items.forEach(function (x) { Object.keys(x.row).forEach(function (k) { if (cols.indexOf(k) === -1) cols.push(k); }); });
+      html += '<h4 style="color:var(--maroon);margin:14px 0 6px;">' + _archiveEsc_(type) + ' (' + items.length + ')</h4>' +
+        '<table class="log-table"><thead><tr><th>الفصل</th>' + cols.map(function (c) { return '<th>' + _archiveEsc_(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        items.map(function (x) {
+          return '<tr><td>' + _archiveEsc_(x.term) + '</td>' + cols.map(function (c) { return '<td>' + _archiveEsc_(x.row[c] === undefined ? '' : x.row[c]) + '</td>'; }).join('') + '</tr>';
+        }).join('') + '</tbody></table>';
+    });
+    box.innerHTML = html;
+  }).catch(function () { btn.disabled = false; btn.textContent = 'بحث'; box.textContent = 'تعذّر الاتصال بالخادم'; });
+}
+
 function submitTermArchive() {
   const num = document.getElementById('termNumberSelect').value;
   const year = document.getElementById('termYearInput').value.trim();
   if (!num) { alert('اختاري رقم الفصل الدراسي'); return; }
   if (!year) { alert('اكتبي السنة الهجرية'); return; }
+  const pw = _adminPwForArchive_();
+  if (!pw) { alert('سجّلي الدخول إلى الإدارة أولاً'); return; }
   const label = 'الفصل الدراسي ' + num + ' ' + year + 'هـ';
   const sure = confirm(
-    'بيتم ترحيل كل بيانات المبيعات والمرتجعات والفواتير والإشعارات "الحالية" (اللي ما انحطت لها تسمية فصل من قبل) وتسميتها بـ:\n\n"' + label + '"\n\n' +
-    'البيانات نفسها تضل محفوظة بالكامل بالشيت، بس تصير موسومة باسم هذا الفصل بدل ما تكون "حالية". أي بيانات جديدة بعدها تُعتبر تلقائياً بداية فصل جديد.\n\n' +
-    'متأكدة إنك تبين تسوين هذا الآن؟'
+    'سيتم نسخ ملف النظام كاملاً إلى ملف مستقل باسم:\n\n"' + label + '"\n\n' +
+    'ثم تفريغ ملف النظام من بيانات هذا الفصل (المبيعات، المرتجعات، الفواتير، الإشعارات، قائمة الدخل، الحضور، طلبات المقاصف، الصعوبات والمقترحات) ليبدأ الفصل الجديد فارغاً. تبقى المراكز والمسؤولات والإعدادات كما هي.\n\n' +
+    'هل أنتِ متأكدة من إجراء الأرشفة الآن؟'
   );
   if (!sure) return;
   const btn = document.getElementById('termArchiveBtn');
   btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
-  callApi('archiveCurrentTerm', { termLabel: label }).then(function (r) {
+  callApi('archiveCurrentTerm', { termLabel: label, adminPw: pw }).then(function (r) {
     btn.disabled = false; btn.textContent = 'تأكيد الأرشفة';
-    if (r.ok) {
+    if (r && r.ok) {
       const c = r.counts || {};
-      alert(
-        'تم بنجاح ✅\n\nعدد الصفوف اللي انوسمت بـ "' + label + '":\n' +
-        '- المبيعات: ' + (c['المبيعات'] || 0) + '\n' +
-        '- المرتجعات: ' + (c['المرتجعات'] || 0) + '\n' +
-        '- الفواتير: ' + (c['الفواتير'] || 0) + '\n' +
-        '- الإشعارات: ' + (c['الإشعارات'] || 0)
-      );
+      const lines = Object.keys(c).map(function (k) { return '- ' + k + ': ' + c[k]; }).join('\n');
+      alert('تمت الأرشفة بنجاح ✅\n\nملف الأرشيف: ' + (r.fileName || label) + '\n\nعدد الصفوف المنقولة:\n' + lines);
       document.getElementById('termNumberSelect').value = '';
       document.getElementById('termYearInput').value = '';
       document.querySelectorAll('.term-filter-select').forEach(function (s) { delete s.dataset.filled; });
-      if (typeof showView === 'function') showView('homeView');
+      loadArchiveFilesList();
     } else {
-      alert('صار خطأ: ' + (r.error || 'غير معروف'));
+      alert('تعذّرت الأرشفة: ' + ((r && r.error) || 'خطأ غير معروف'));
     }
+  }).catch(function () {
+    btn.disabled = false; btn.textContent = 'تأكيد الأرشفة';
+    alert('تعذّر الاتصال بالخادم؛ تحققي من «ملفات الأرشيف» قبل إعادة المحاولة حتى لا تتكرر الأرشفة.');
   });
 }
 
