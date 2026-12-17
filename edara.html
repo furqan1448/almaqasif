@@ -1914,6 +1914,10 @@ function doLogin() {
     sessionStorage.setItem('maqasif_admin', 'yes');
     try { sessionStorage.setItem('maqasif_admin_pw', pass); } catch (e) {}
     showDashboard();
+  }).catch(function () {
+    btn.disabled = false;
+    errBox.textContent = 'تعذّر الاتصال بالخادم. تحققي من رابط النشر في config.js ومن أن الوصول «أي شخص».';
+    errBox.style.display = 'block';
   });
 }
 
