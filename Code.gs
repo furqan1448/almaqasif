@@ -1258,6 +1258,11 @@ function debugDayColumn_() {
 }
 
 function sheet_(name) {
+  // اسم افتراضي لشيت داخل ملف أرشيف فصل مستقل: «أرشيف_<الشيت>_@<معرّف الملف>» (للقراءة فقط)
+  const m = /^أرشيف_(.+?)_@(.+)$/.exec(String(name || ''));
+  if (m) {
+    try { return SpreadsheetApp.openById(m[2]).getSheetByName(m[1]); } catch (e) { return null; }
+  }
   return SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
 }
 
@@ -1300,8 +1305,7 @@ function invalidateCache_(name) {
 const SKIP_READ_COLS_ = { 'الإشعارات': ['بيانات توقيع المركز', 'توقيع المستلمة المسبق'] };
 
 function skipColsFor_(name) {
-  const n = String(name || '');
-  const base = n.indexOf(ARCHIVE_PREFIX) === 0 ? n.slice(ARCHIVE_PREFIX.length) : n;
+  const base = archiveBaseName_(name);
   return SKIP_READ_COLS_[base] || null;
 }
 
@@ -1317,8 +1321,7 @@ const FLAG_READ_COLS_ = {
 const HEAVY_FLAG_ = 'HAS';
 
 function flagColsFor_(name) {
-  const n = String(name || '');
-  const base = n.indexOf(ARCHIVE_PREFIX) === 0 ? n.slice(ARCHIVE_PREFIX.length) : n;
+  const base = archiveBaseName_(name);
   return FLAG_READ_COLS_[base] || null;
 }
 
@@ -1488,7 +1491,8 @@ function clearCache() {
    'المرفقات', 'مرفقات الإشراف', 'الإعلانات الهامة', 'محاضر الاجتماعات', 'قائمة الأسعار', 'الإعدادات',
    'دخول الإشراف', 'الصعوبات والمقترحات', 'قائمة الدخل', 'بطاقات التحفيز', 'متابعة بطاقات التحفيز', 'درجات المسؤولات',
    ARCHIVE_PREFIX + 'المبيعات', ARCHIVE_PREFIX + 'المرتجعات', ARCHIVE_PREFIX + 'الفواتير', ARCHIVE_PREFIX + 'الإشعارات', ARCHIVE_PREFIX + 'قائمة الدخل'
-  ].forEach(function (n) { invalidateCache_(n); });
+  ].concat(['المبيعات', 'المرتجعات', 'الفواتير', 'الإشعارات', 'قائمة الدخل'].reduce(function (a, n) { return a.concat(archiveTermTabNames_(n)); }, [])
+  ).forEach(function (n) { invalidateCache_(n); });
   notify_('تم تفريغ الذاكرة المؤقتة. جربي الدخول بالموقع الحين.');
 }
 
@@ -1540,9 +1544,123 @@ function installWarmupTrigger() {
    الحيّ يحتوي بيانات الفصل الحالي بس وصغير دايماً. */
 const ARCHIVE_PREFIX = 'أرشيف_';
 
-function getOrCreateArchiveSheet_(name) {
+/* ===== أرشيف كل فصل بشيت مستقل =====
+   الأرشفة الجديدة تنقل بيانات كل فصل لشيت خاص به اسمه: «أرشيف_<اسم الشيت>_<اسم الفصل>»
+   مثال: «أرشيف_المبيعات_الفصل الدراسي الأول ١٤٤٨هـ». شيت «أرشيف_<اسم الشيت>» القديم (بدون اسم فصل)
+   يبقى كما هو ويُقرأ مع الجديد، فلا تضيع أي بيانات سابقة. */
+function archiveBaseName_(name) {
+  const n = String(name || '');
+  if (n.indexOf(ARCHIVE_PREFIX) !== 0) return n;
+  const rest = n.slice(ARCHIVE_PREFIX.length);
+  const i = rest.indexOf('_');
+  return i === -1 ? rest : rest.slice(0, i);
+}
+
+function archiveTermTabName_(name, term) {
+  const safe = String(term || '').replace(/[\[\]\*\?:\/\\]/g, ' ').replace(/\s+/g, ' ').trim();
+  return (ARCHIVE_PREFIX + name + '_' + safe).slice(0, 100);
+}
+
+/* أسماء كل شيتات الفصول المؤرشفة للشيت (بدون الشيت القديم الموحّد) */
+function archiveTermTabNames_(name) {
+  const pre = ARCHIVE_PREFIX + name + '_';
+  return SpreadsheetApp.getActiveSpreadsheet().getSheets().map(function (s) { return s.getName(); })
+    .filter(function (n) { return n.indexOf(pre) === 0; });
+}
+
+/* كل شيتات الأرشيف للشيت: القديم الموحّد (إن وُجد) + شيتات الفصول */
+function allArchiveNames_(name) {
+  const files = getArchiveFiles_().map(function (f) { return ARCHIVE_PREFIX + name + '_@' + f.id; });
+  return [ARCHIVE_PREFIX + name].concat(archiveTermTabNames_(name), files);
+}
+
+/* ===== ملفات أرشيف الفصول (ملف Google Sheet مستقل لكل فصل) =====
+   عند الأرشفة يُنسخ ملف النظام كاملاً لملف جديد باسم الفصل، ثم يُفرَّغ ملف النظام من بيانات الفصل.
+   قائمة هذه الملفات محفوظة بشيت «الإعدادات» تحت المفتاح «ملفات الأرشيف» (JSON). */
+const ARCHIVE_FILES_KEY_ = 'ملفات الأرشيف';
+let ARCHIVE_FILES_MEMO_ = null;
+
+function getArchiveFiles_() {
+  if (ARCHIVE_FILES_MEMO_) return ARCHIVE_FILES_MEMO_;
+  let list = [];
+  try {
+    const v = getSettingValue_(ARCHIVE_FILES_KEY_);
+    const arr = v ? JSON.parse(v) : [];
+    if (Array.isArray(arr)) list = arr.filter(function (f) { return f && f.id && f.term; });
+  } catch (e) { list = []; }
+  ARCHIVE_FILES_MEMO_ = list;
+  return list;
+}
+
+/* بحث نصي بكل الأرشيف (ملفات الفصول المستقلة + شيتات الأرشيف القديمة) - للإدارة فقط */
+const ARCHIVE_SEARCH_TYPES_ = [
+  { name: 'المبيعات', col: 'الفصل الدراسي' }, { name: 'المرتجعات', col: 'الفصل الدراسي' },
+  { name: 'الفواتير', col: 'الفصل الدراسي' }, { name: 'الإشعارات', col: 'فصل الأرشفة' },
+  { name: 'قائمة الدخل', col: 'الفصل الدراسي' }
+];
+
+function arSearchNorm_(v) {
+  return String(v == null ? '' : v).toLowerCase()
+    .replace(/[\u064B-\u065F\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+    .replace(/[٠-٩]/g, function (d) { return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); }).replace(/\s+/g, ' ').trim();
+}
+
+function searchArchive_(p) {
+  const a = loginAdmin_({ password: p && p.adminPw });
+  if (!a.ok) return { ok: false, auth: true, error: a.error };
+  const q = arSearchNorm_(p && p.q);
+  if (q.length < 2) return { ok: false, error: 'اكتبي كلمتين أو حرفين على الأقل للبحث' };
+  const onlyType = String((p && p.type) || '').trim();
+  const onlyTerm = String((p && p.term) || '').trim();
+  const LIMIT = 300;
+  const results = [];
+  let truncated = false;
+  const files = getArchiveFiles_();
+  for (let i = 0; i < ARCHIVE_SEARCH_TYPES_.length && !truncated; i++) {
+    const t = ARCHIVE_SEARCH_TYPES_[i];
+    if (onlyType && onlyType !== t.name) continue;
+    const sources = [];
+    files.forEach(function (f) { sources.push({ sheet: ARCHIVE_PREFIX + t.name + '_@' + f.id, term: String(f.term) }); });
+    archiveTermTabNames_(t.name).forEach(function (n) { sources.push({ sheet: n, term: '' }); });
+    sources.push({ sheet: ARCHIVE_PREFIX + t.name, term: '' });
+    for (let s = 0; s < sources.length && !truncated; s++) {
+      let rows = [];
+      try { rows = sheetToObjects_(sources[s].sheet); } catch (e) { rows = []; }
+      for (let r = 0; r < rows.length; r++) {
+        const row = rows[r];
+        const term = sources[s].term || String(row[t.col] || '').trim();
+        if (onlyTerm && term !== onlyTerm) continue;
+        let hit = false;
+        for (const k in row) {
+          if (k.charAt(0) === '_' || row[k] === HEAVY_FLAG_) continue;
+          if (arSearchNorm_(row[k]).indexOf(q) !== -1) { hit = true; break; }
+        }
+        if (!hit) continue;
+        const clean = {};
+        for (const k in row) { if (k.charAt(0) !== '_' && row[k] !== HEAVY_FLAG_ && row[k] !== '') clean[k] = row[k]; }
+        results.push({ type: t.name, term: term, row: clean });
+        if (results.length >= LIMIT) { truncated = true; break; }
+      }
+    }
+  }
+  return { ok: true, results: results, truncated: truncated };
+}
+
+function getArchiveFilesList_(p) {
+  const a = loginAdmin_({ password: p && p.adminPw });
+  if (!a.ok) return { ok: false, auth: true, error: a.error };
+  return { ok: true, files: getArchiveFiles_() };
+}
+
+/* الشيتات التي تُفرَّغ من ملف النظام عند الأرشفة (تبقى الترويسة فقط). تبقى كما هي:
+   المراكز والمسؤولات والإعدادات وقائمة الأسعار وأرقام المديرات ودخول الإشراف وبطاقات التحفيز
+   والتعهد والمهام وغيرها من إعدادات النظام. عدّلي هذه القائمة إن أردتِ تفريغ شيت آخر أو إبقاء شيت. */
+const ARCHIVE_CLEAR_SHEETS_ = ['المبيعات', 'المرتجعات', 'الفواتير', 'الإشعارات', 'قائمة الدخل',
+  'الحضور', 'حضور المديرات', 'طلبات المقاصف', 'الصعوبات والمقترحات'];
+
+function getOrCreateArchiveSheet_(name, term) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const archiveName = ARCHIVE_PREFIX + name;
+  const archiveName = term ? archiveTermTabName_(name, term) : (ARCHIVE_PREFIX + name);
   let sh = ss.getSheetByName(archiveName);
   if (!sh) {
     sh = ss.insertSheet(archiveName);
@@ -1551,6 +1669,7 @@ function getOrCreateArchiveSheet_(name) {
       const headers = live.getRange(1, 1, 1, live.getLastColumn()).getValues()[0];
       sh.getRange(1, 1, 1, headers.length).setValues([headers]);
     }
+    try { sh.setRightToLeft(true); sh.setTabColor('#8a7d76'); } catch (e) {}
   }
   return sh;
 }
@@ -1609,9 +1728,21 @@ function getRowsForTerm_(name, term, archiveCol, cacheSeconds) {
     return sheetToObjects_(name, cacheSeconds).filter(function (r) { return String(r[col] || '').trim() === ''; });
   }
   if (t === 'all') {
-    return sheetToObjects_(name, cacheSeconds).concat(sheetToObjects_(archiveName, cacheSeconds));
+    let all = sheetToObjects_(name, cacheSeconds);
+    allArchiveNames_(name).forEach(function (n) { all = all.concat(sheetToObjects_(n, cacheSeconds)); });
+    return all;
   }
-  return sheetToObjects_(archiveName, cacheSeconds).filter(function (r) { return String(r[col] || '').trim() === t; });
+  // الشيت القديم الموحّد (مفلتر بالفصل) + شيت الفصل المستقل إن وُجد
+  let out = sheetToObjects_(archiveName, cacheSeconds).filter(function (r) { return String(r[col] || '').trim() === t; });
+  const tabName = archiveTermTabName_(name, t);
+  if (SpreadsheetApp.getActiveSpreadsheet().getSheetByName(tabName)) {
+    out = out.concat(sheetToObjects_(tabName, cacheSeconds).filter(function (r) { return String(r[col] || '').trim() === t; }));
+  }
+  // ملف أرشيف مستقل لهذا الفصل: كل صفوفه تخص الفصل (عمود الفصل فيه فاضي لأنها كانت «حالية» وقت النسخ)
+  getArchiveFiles_().forEach(function (f) {
+    if (String(f.term).trim() === t) out = out.concat(sheetToObjects_(ARCHIVE_PREFIX + name + '_@' + f.id, cacheSeconds));
+  });
+  return out;
 }
 
 /* دالة ترحيل تُشغَّل يدوياً مرة وحدة بس (من قائمة الدوال أعلى محرر Apps Script):
@@ -1930,6 +2061,8 @@ function dispatch_(p, T0_) {
 
     case 'archiveCurrentTerm': return (archiveCurrentTerm_(p));
     case 'getTermsList': return (getTermsList_());
+    case 'getArchiveFiles': return (getArchiveFilesList_(p));
+    case 'searchArchive': return (searchArchive_(p));
 
     case 'getAdminNotes': return (getAdminNotes_(p));
     case 'saveAdminNote': return (saveAdminNote_(p));
@@ -2516,9 +2649,12 @@ function getTermsList_() {
   function collect(name, colName) {
     // بعد الأرشفة الحقيقية، الفصول المنتهية تُقرأ من شيت الأرشيف (الشيت الحيّ
     // يحتوي الفصل الحالي بس، وما فيه أصلاً قيم فصل غير فاضية لنجمعها)
-    sheetToObjects_(ARCHIVE_PREFIX + name).forEach(function (r) {
-      const t = String(r[colName] || '').trim();
-      if (t && !seen[t]) { seen[t] = true; terms.push(t); }
+    allArchiveNames_(name).forEach(function (n) {
+      if (n.indexOf('_@') !== -1) return;   // ملفات الأرشيف المستقلة: فصولها تُضاف من قائمة الملفات
+      sheetToObjects_(n).forEach(function (r) {
+        const t = String(r[colName] || '').trim();
+        if (t && !seen[t]) { seen[t] = true; terms.push(t); }
+      });
     });
   }
   collect('المبيعات', 'الفصل الدراسي');
@@ -2526,6 +2662,10 @@ function getTermsList_() {
   collect('الفواتير', 'الفصل الدراسي');
   collect('الإشعارات', 'فصل الأرشفة');
   collect('قائمة الدخل', 'الفصل الدراسي');
+  getArchiveFiles_().forEach(function (f) {
+    const t = String(f.term || '').trim();
+    if (t && !seen[t]) { seen[t] = true; terms.push(t); }
+  });
   return { ok: true, terms: terms };
 }
 
@@ -4118,7 +4258,7 @@ function updateSignedNotice_(p) {
 function getNoticeCenterSignature_(p) {
   const id = String(p && p.id || '').trim();
   if (!id) return { ok: false, error: 'معرف الإشعار مطلوب' };
-  const names = ['الإشعارات', ARCHIVE_PREFIX + 'الإشعارات'];
+  const names = ['الإشعارات'].concat(allArchiveNames_('الإشعارات'));
   for (let i = 0; i < names.length; i++) {
     const rows = sheetToObjects_(names[i]);
     const target = rows.find(function (r) { return r['معرف'] === id; });
@@ -4236,41 +4376,68 @@ function debugInfo_() {
    وبس الصفوف "الحالية" (بدون تسمية) هي اللي تاخذ اسم الفصل المنتهي. بعدها أي بيانات
    جديدة تنسجل بدون فصل (يعني تعتبر فصل "حالي") لين يجي وقت الترحيل التالي. */
 function archiveCurrentTerm_(p) {
+  const auth = loginAdmin_({ password: p && p.adminPw });
+  if (!auth.ok) return { ok: false, auth: true, error: auth.error };
   const termLabel = String(p.termLabel || '').trim();
   if (!termLabel) return { ok: false, error: 'اسم الفصل الدراسي مطلوب' };
+  if (getArchiveFiles_().some(function (f) { return String(f.term).trim() === termLabel; })) {
+    return { ok: false, error: 'هذا الفصل مؤرشف مسبقاً في ملف مستقل: ' + termLabel };
+  }
 
-  // لكل شيت اسم عمود الأرشفة الخاص فيه - "الإشعارات" لها عمود منفصل "فصل الأرشفة"
-  // لأن عمود "الفصل الدراسي" فيها محجوز لغرض ثاني (فصل رسوم حفل تحفيظ الصغار)
-  const sheetsToArchive = [
-    { name: 'المبيعات', col: 'الفصل الدراسي' },
-    { name: 'المرتجعات', col: 'الفصل الدراسي' },
-    { name: 'الفواتير', col: 'الفصل الدراسي' },
-    { name: 'الإشعارات', col: 'فصل الأرشفة' },
-    { name: 'قائمة الدخل', col: 'الفصل الدراسي' }
-  ];
-  const counts = {};
+  const lock = LockService.getScriptLock();
+  try { lock.waitLock(30000); } catch (e) { return { ok: false, error: BUSY_MSG_ }; }
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    SpreadsheetApp.flush();
 
-  sheetsToArchive.forEach(function (entry) {
-    const sh = sheet_(entry.name);
-    if (!sh || sh.getLastRow() < 2) { counts[entry.name] = 0; return; }
-    const col = colIndex_(sh, entry.col);
-    if (col === -1) { counts[entry.name] = 0; return; }
+    // 1) نسخ ملف النظام كاملاً لملف مستقل باسم الفصل (بجانب الملف الأصلي في Drive)
+    const src = DriveApp.getFileById(ss.getId());
+    const copyName = 'أرشيف ' + termLabel + ' — ' + ss.getName();
+    const parents = src.getParents();
+    const copy = parents.hasNext() ? src.makeCopy(copyName, parents.next()) : src.makeCopy(copyName);
 
-    // ننقل الصفوف "الحالية" (عمود الأرشفة فاضي) فعلياً لشيت الأرشيف بعد ما نكتب
-    // عليها اسم الفصل - فيرجع الشيت الحيّ صغيراً (بيانات الفصل الجديد بس) بدل
-    // ما يتراكم فيه كل الفصول للأبد.
-    const archiveSh = getOrCreateArchiveSheet_(entry.name);
-    const n = archiveRowsMatching_(sh, archiveSh, col, function (v) { return String(v).trim() === ''; }, termLabel);
-    counts[entry.name] = n;
-    invalidateCache_(entry.name);
-    invalidateCache_(ARCHIVE_PREFIX + entry.name);
-  });
+    // 2) التحقق من أن النسخة تحمل كل الصفوف قبل أي تفريغ
+    const copySs = SpreadsheetApp.openById(copy.getId());
+    const counts = {};
+    const toClear = [];
+    for (let i = 0; i < ARCHIVE_CLEAR_SHEETS_.length; i++) {
+      const name = ARCHIVE_CLEAR_SHEETS_[i];
+      const sh = ss.getSheetByName(name);
+      if (!sh) continue;
+      const rows = Math.max(0, sh.getLastRow() - 1);
+      const csh = copySs.getSheetByName(name);
+      const crows = csh ? Math.max(0, csh.getLastRow() - 1) : -1;
+      if (crows < rows) {
+        try { copy.setTrashed(true); } catch (e) {}
+        return { ok: false, error: 'تعذّر التحقق من اكتمال نسخة الأرشيف لشيت «' + name + '»، فلم يتم تفريغ شيء. أعيدي المحاولة.' };
+      }
+      counts[name] = rows;
+      toClear.push(sh);
+    }
 
-  // اعتماد اكتمال التسجيل خاص بالفصل الحالي - يتفرّغ مع بداية الفصل الجديد
-  clearRegistrationVerified_();
-  try { setSettingValue_(REG_SENT_KEY_, '{}'); } catch (e) {}
+    // 3) تسجيل ملف الأرشيف بشيت «الإعدادات» (قبل التفريغ، لتبقى البيانات قابلة للقراءة من الموقع)
+    const list = getArchiveFiles_().slice();
+    list.push({ term: termLabel, id: copy.getId(), url: copy.getUrl(), name: copyName, date: Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd') });
+    setSettingValue_(ARCHIVE_FILES_KEY_, JSON.stringify(list));
+    ARCHIVE_FILES_MEMO_ = null;
 
-  return { ok: true, counts: counts };
+    // 4) تفريغ بيانات الفصل من ملف النظام (تبقى الترويسة والإعدادات)
+    toClear.forEach(function (sh) {
+      const lastRow = sh.getLastRow();
+      if (lastRow >= 2) sh.getRange(2, 1, lastRow - 1, Math.max(1, sh.getLastColumn())).clearContent();
+      invalidateCache_(sh.getName());
+    });
+
+    // اعتماد اكتمال التسجيل خاص بالفصل الحالي - يتفرّغ مع بداية الفصل الجديد
+    clearRegistrationVerified_();
+    try { setSettingValue_(REG_SENT_KEY_, '{}'); } catch (e) {}
+
+    return { ok: true, counts: counts, fileUrl: copy.getUrl(), fileName: copyName };
+  } catch (err) {
+    return { ok: false, error: 'تعذّرت الأرشفة: ' + err.message };
+  } finally {
+    try { lock.releaseLock(); } catch (e) {}
+  }
 }
 
 
@@ -4761,7 +4928,9 @@ function minToTime_(min) {
 }
 
 function allRowsIncludingArchive_(name) {
-  return sheetToObjects_(name).concat(sheetToObjects_(ARCHIVE_PREFIX + name));
+  let all = sheetToObjects_(name);
+  allArchiveNames_(name).forEach(function (n) { all = all.concat(sheetToObjects_(n)); });
+  return all;
 }
 
 /* ------------------- إحصائيات التسجيل (لوحة الإدارة) -------------------
