@@ -4971,7 +4971,8 @@ function getRegistrationStats_(p) {
     const m = S(r['اسم المركز']); if (!m) return;
     const kind = noticeKind_(r);
     m[kind]++;
-    m[kind + 'Amt'] += Number(r['المبلغ']) || 0;       // مبلغ الإشعار (استلام / مكافأة / رسوم حفل)
+    // مبلغ الإشعار (استلام / مكافأة / رسوم حفل): يُحتسب «تم الاطلاع» و«بانتظار توقيع المركز» (أنشأتها الإدارة)، ولا يُحتسب «بانتظار الاطلاع»
+    if (['تم الاطلاع', NOTICE_AWAIT_CENTER_].indexOf(String(r['الحالة'] || '').trim()) !== -1) m[kind + 'Amt'] += Number(r['المبلغ']) || 0;
     if (String(r['الحالة'] || '').trim() === 'بانتظار الاطلاع') m.pending++;
   });
   invoices.forEach(function (r) {

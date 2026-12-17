@@ -1,5 +1,5 @@
 // ⚠️ حطي هنا رابط الـ Web app اللي طلعلك من Google Apps Script بعد الـ Deploy
-const API_URL ="https://script.google.com/macros/s/AKfycbx3DVjW8bEj5Qhm4HK7FV93B1fcsuROiZV1JnZ4itr_J1kIUlnHxPS0bcSpc_cUh09k7w/exec";
+const API_URL ="https://script.google.com/macros/s/AKfycbzybfZ9Gkf-p2lSmf8x5HbkYEr-shpMs01UZIPVZiSTkGSu8dT28oJCX5T1WM5fXmn8MQ/exec";
 
 // 📘 رابط دليل معايير تقييم مسؤولة المقصف (رابط Google Drive). الصقيه بين علامتي التنصيص.
 // يظهر زر «دليل معايير التقييم» داخل أيقونة «تقييم مسؤولة المقصف» بصفحة المراكز. لو تركتيه فاضي ما يظهر الزر.
@@ -2175,15 +2175,24 @@ function getSignatureDataUrl(id) {
 
 /* -------- شريط إجمالي مبالغ الإشعارات (استلام / تسليم) --------
    list: مصفوفة إشعارات (كل إشعار فيه 'النوع' و 'المبلغ') - يرجّع عنصر HTML جاهز أو null لو القائمة فاضية */
-function buildNoticesTotalsBar_(list) {
+function noticeCountsInTotals_(n) {
+  const st = String((n && n['الحالة']) || '').trim();
+  return st === 'تم الاطلاع' || st === 'بانتظار توقيع المركز';
+}
+/* adminView: صفحات الإدارة والإشراف فقط — لا تُجمع «بانتظار الاطلاع». صفحات المراكز والمسؤولات تبقى كما كانت (تُحتسب كل الإشعارات) */
+function buildNoticesTotalsBar_(list, adminView) {
   list = (list || []).filter(function (n) {
     /* «بانتظار توقيع المركز» تُحتسب مبالغها ضمن إجمالي الاستلام/التسليم */
     return String(n['النوع'] || '').trim() !== 'إقرار' &&
       String(n['لا ترغب'] || '').trim() !== 'نعم';   /* الإقرارات القديمة المحفوظة كإشعار تسليم لا تُحتسب مبالغ */
   });
   if (!list.length) return null;
+  /* تُحتسب في الإجماليات: «تم الاطلاع»، و«بانتظار توقيع المركز» (الإدارة هي من أنشأتها فمبلغها مضمون).
+     أما «بانتظار الاطلاع» (وقّع عليها المركز ولم تطّلع عليها الإدارة بعد) فلا تُجمع وتظهر كملاحظة فقط */
+  const reviewed_ = adminView ? list.filter(function (n) { return noticeCountsInTotals_(n); }) : list.slice();
+  const unreviewed_ = list.filter(function (n) { return reviewed_.indexOf(n) < 0; });
   const t = { 'استلام': { sum: 0, n: 0 }, 'تسليم': { sum: 0, n: 0 } };
-  list.forEach(function (n) {
+  reviewed_.forEach(function (n) {
     const k = n['النوع'] === 'تسليم' ? 'تسليم' : 'استلام';
     t[k].sum += Number(n['المبلغ']) || 0;
     t[k].n += 1;
@@ -2192,6 +2201,7 @@ function buildNoticesTotalsBar_(list) {
   ['استلام', 'تسليم'].forEach(function (k) {
     if (t[k].n) parts.push('<span>إجمالي ' + k + ' (' + t[k].n + '): <b>' + t[k].sum.toFixed(2) + ' ريال</b></span>');
   });
+  if (unreviewed_.length) parts.push('<span style="color:#8a7d76;">⏳ ' + unreviewed_.length + ' إشعار وقّع عليه المركز وبانتظار اطلاعكِ — لا يُحتسب في الإجمالي حتى الاطلاع</span>');
   const bar = document.createElement('div');
   bar.className = 'notices-total-bar';
   bar.style.cssText = 'display:flex;gap:18px;flex-wrap:wrap;background:#f6efe2;border:1px solid #C2AA85;border-radius:10px;padding:10px 14px;margin:10px 0;color:#6e1523;font-size:0.92rem;';
@@ -2244,7 +2254,8 @@ async function exportAdminNoticesExcel() {
   }
   const sums = { 'استلام': 0, 'تسليم': 0 };
   let grand = 0;
-  rows.forEach(function (r) { if (sums[r['النوع']] !== undefined) sums[r['النوع']] += r['المبلغ']; grand += r['المبلغ']; });
+  rows.forEach(function (r) { if (r['الحالة'] === 'بانتظار الاطلاع') return;   /* «بانتظار الاطلاع» لا يُحتسب قبل الاطلاع */
+    if (sums[r['النوع']] !== undefined) sums[r['النوع']] += r['المبلغ']; grand += r['المبلغ']; });
   const out = rows.slice();
   out.push(blankRow('', ''));
   const present = Object.keys(sums).filter(function (k) { return rows.some(function (r) { return r['النوع'] === k; }); });
@@ -2393,13 +2404,13 @@ function invoiceSummaryHtml_(s, receiptNotices, deliveryNotices) {
   });
   /* احتساب المبلغ المطلوب توثيقه في إشعار الاستلام = المطلوب تسليمه − إشعارات الاستلام السابقة (بدون خصم المكافآت والرسوم) */
   const deliverable = Number(s.deliverable || 0);
-  /* لا يُحتسب إشعار الاستلام (ولا تظهر رسالة اكتمال المبلغ) إلا بعد أن تطّلع عليه الإدارة (الحالة «تم الاطلاع»)،
-     حتى لا يُظنّ أن المبلغ وصل كاملاً قبل التحقق منه */
+  /* إشعار الاستلام يُخصم من المطلوب تسليمه بمجرد أن توقّعه المديرة وتُرسله (بانتظار الاطلاع أو تم الاطلاع)،
+     بغض النظر عن اطلاع الإدارة، لأنها سلّمت المبلغ فعلاً ولتعرف الصافي المتبقي. يبقى إشعار الإدارة «بانتظار توقيع المركز» خارج الخصم */
   const allReceipts_ = (receiptNotices || []).filter(function (n) { return String((n && n['النوع']) || '').trim() === 'استلام'; });
-  const reviewedReceipts_ = allReceipts_.filter(function (n) { return String((n && n['الحالة']) || '').trim() === 'تم الاطلاع'; });
-  const unreviewedReceipts_ = allReceipts_.filter(function (n) { return reviewedReceipts_.indexOf(n) < 0; });
+  const countedReceipts_ = allReceipts_.filter(function (n) { const st = String((n && n['الحالة']) || '').trim(); return st === 'تم الاطلاع' || st === 'بانتظار الاطلاع'; });
+  const unreviewedReceipts_ = countedReceipts_.filter(function (n) { return String((n && n['الحالة']) || '').trim() === 'بانتظار الاطلاع'; });
   const unreviewedSum = unreviewedReceipts_.reduce(function (sum, n) { return sum + (Number(n['المبلغ']) || 0); }, 0);
-  const receiptSum = reviewedReceipts_.reduce(function (sum, n) { return sum + (Number(n['المبلغ']) || 0); }, 0);
+  const receiptSum = countedReceipts_.reduce(function (sum, n) { return sum + (Number(n['المبلغ']) || 0); }, 0);
   const deliverySum = (deliveryNotices || []).filter(function (n) { return String((n && n['النوع']) || '').trim() === 'تسليم'; })
     .reduce(function (sum, n) { return sum + (Number(n['المبلغ']) || 0); }, 0);
   const amountToDocument = deliverable - receiptSum;   // المبلغ المطلوب توثيقه في إشعار الاستلام (بدون خصم المكافآت والرسوم)
@@ -2418,7 +2429,7 @@ function invoiceSummaryHtml_(s, receiptNotices, deliveryNotices) {
     }
     h += '<div style="font-size:0.9rem;color:var(--maroon);font-weight:800;margin-top:6px;border-top:1px solid #C2AA85;padding-top:6px;">المبلغ المطلوب توثيقه في إشعار الاستلام: <b>' + amountToDocument.toFixed(2) + ' ريال</b></div>';
     if (unreviewedReceipts_.length) {
-      h += '<div style="font-size:0.8rem;color:#b8321f;font-weight:700;margin-top:6px;">⏳ يوجد إشعار استلام بانتظار اطلاع الإدارة (' + unreviewedSum.toFixed(2) + ' ريال)، ولا يُحتسب من المبلغ إلا بعد الاطلاع عليه.</div>';
+      h += '<div style="font-size:0.8rem;color:#b8321f;font-weight:700;margin-top:6px;">⏳ من إشعارات الاستلام السابقة ما هو بانتظار اطلاع الإدارة (' + unreviewedSum.toFixed(2) + ' ريال) وهو محسوب في الخصم.</div>';
     }
     if (deliverySum > 0) {
       h += '<div style="font-size:0.8rem;color:#8a7d76;margin-top:6px;">− إشعارات التسليم (مكافأة / رسوم حفل): <b>' + deliverySum.toFixed(2) + ' ريال</b></div>';
