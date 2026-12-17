@@ -1076,17 +1076,12 @@ tr.am-done td { background:#eaf6ee; }
           <tbody id="incomeTbody"><tr><td colspan="7">جاري التحميل...</td></tr></tbody>
         </table>
         <div class="card" style="background:var(--cream);box-shadow:none;margin-top:14px;">
-          <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>إجمالي الإيرادات (المبالغ المستلمة)</span><strong id="incomeTotalRevenue">0</strong></div>
-          <div style="display:flex;justify-content:space-between;padding:0 14px 2px 0;font-size:0.85rem;color:#8a7d76;"><span>منها إشعارات الاستلام</span><span id="incomeTotalReceipts">0</span></div>
-          <div style="display:flex;justify-content:space-between;padding:0 14px 4px 0;font-size:0.85rem;color:#8a7d76;"><span>منها مبالغ مستلمة أخرى</span><span id="incomeManualRevenue">0</span></div>
-          <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>(+) أرباح أخرى</span><strong id="incomeTotalOtherProfit">0</strong></div>
-          <div style="display:flex;justify-content:space-between;padding:0 14px 4px 0;font-size:0.85rem;color:#8a7d76;"><span>منها مشتريات من بيان الفواتير</span><span id="incomeInvPurchases">0</span></div>
-          <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>(−) المصروفات</span><strong id="incomeTotalExpenses">0</strong></div>
-          <div style="display:flex;justify-content:space-between;padding:0 14px 4px 0;font-size:0.85rem;color:#8a7d76;"><span>منها مصروفات من بيان الفواتير</span><span id="incomeInvExpenses">0</span></div>
-          <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>(−) مكافأة المتعاونة (إشعارات التسليم)</span><strong id="incomeTotalHelperReward">0</strong></div>
-          <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>(−) رسوم حفل تحفيظ الصغار</span><strong id="incomeTotalFee">0</strong></div>
-          <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>(−) إجمالي المسدَّد لشركة أعمال الإخلاص</span><strong id="incomeTotalCompanyPaid">0</strong></div>
-          <div style="display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid var(--gold-light);margin-top:4px;"><span>الربح</span><strong id="incomeNetProfit" style="color:var(--maroon);">0</strong></div>
+          <label style="margin-top:0;">طريقة احتساب الربح</label>
+          <select id="incomeProfitMode" onchange="renderIncomeSummary_()">
+            <option value="invoices">الربح المتوقع بناءً على الفواتير</option>
+            <option value="received">الربح بناءً على المبالغ المستلمة</option>
+          </select>
+          <div id="incomeSummaryBox" style="margin-top:8px;"></div>
         </div>
         <div class="export-row">
           <button class="btn outline" onclick="exportIncomeItems()">⬇️ Excel</button>
@@ -5664,6 +5659,45 @@ function cancelEditIncomeItem() {
   document.getElementById('incomeCancelEditBtn').classList.add('hidden');
 }
 
+var incomeSummaryData_ = null;
+function renderIncomeSummary_() {
+  const r = incomeSummaryData_;
+  const box = document.getElementById('incomeSummaryBox');
+  if (!r || !box) return;
+  const sel = document.getElementById('incomeProfitMode');
+  const mode = sel.value;
+  try { localStorage.setItem('mq_income_mode', mode); } catch (e) {}
+  const f = function (v) { return (Number(v) || 0).toFixed(2); };
+  const line = function (label, v, strong) {
+    return '<div style="display:flex;justify-content:space-between;padding:4px 0;"><span>' + label + '</span>' + (strong === false ? '<span>' : '<strong>') + f(v) + (strong === false ? '</span>' : '</strong>') + '</div>';
+  };
+  const sub = function (label, v) {
+    return '<div style="display:flex;justify-content:space-between;padding:0 14px 4px 0;font-size:0.85rem;color:#8a7d76;"><span>' + label + '</span><span>' + f(v) + '</span></div>';
+  };
+  let h = '';
+  if (mode === 'invoices') {
+    h += line('رأس المال (+)', r.invoiceCapital);
+    h += line('الأرباح (+)', r.invoiceProfit);
+    h += line('أرباح المشتريات (+)', r.invoicePurchasesProfit);
+    if (Number(r.manualOtherProfit)) h += line('أرباح أخرى مسجّلة يدويًا (+)', r.manualOtherProfit);
+  } else {
+    h += line('إجمالي المبالغ المستلمة (+)', r.totalIncome);
+    h += sub('منها إشعارات الاستلام', r.totalReceipts);
+    h += sub('منها مبالغ مستلمة أخرى', r.manualIncome);
+    if (Number(r.manualOtherProfit)) h += line('أرباح أخرى مسجّلة يدويًا (+)', r.manualOtherProfit);
+  }
+  h += line('(−) المصروفات', r.totalExpenses);
+  h += sub('منها مصروفات من بيان الفواتير', r.invoiceExpenses);
+  h += line('(−) مكافأة المتعاونة (إشعارات التسليم)', r.totalHelperReward);
+  h += line('(−) رسوم حفل تحفيظ الصغار', r.totalFeeNotices);
+  h += line('(−) إجمالي المسدَّد لشركة أعمال الإخلاص', r.totalCompanyPaid);
+  h += '<div style="display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid var(--gold-light);margin-top:4px;"><span>' +
+    (mode === 'invoices' ? 'الربح المتوقع (بناءً على الفواتير)' : 'الربح (بناءً على المبالغ المستلمة)') +
+    '</span><strong style="color:var(--maroon);">' + f(mode === 'invoices' ? r.netProfitInvoices : r.netProfitReceived) + '</strong></div>';
+  box.innerHTML = h;
+}
+(function () { try { const m = localStorage.getItem('mq_income_mode'); const s = document.getElementById('incomeProfitMode'); if (m && s) s.value = m; } catch (e) {} })();
+
 function loadIncomeItems() {
   const tbody = document.getElementById('incomeTbody');
   tbody.innerHTML = '<tr><td colspan="7">جاري التحميل...</td></tr>';
@@ -5671,17 +5705,8 @@ function loadIncomeItems() {
   const term = document.getElementById('incomeTermFilter').value;
   callApi('getIncomeItems', { term: term }).then(function (r) {
     currentIncomeItems = r.items || [];
-    document.getElementById('incomeTotalRevenue').textContent = (r.totalIncome || 0).toFixed(2);
-    document.getElementById('incomeTotalExpenses').textContent = (r.totalExpenses || 0).toFixed(2);
-    document.getElementById('incomeNetProfit').textContent = (r.netProfit || 0).toFixed(2);
-    document.getElementById('incomeTotalReceipts').textContent = (r.totalReceipts || 0).toFixed(2);
-    document.getElementById('incomeManualRevenue').textContent = (r.manualIncome || 0).toFixed(2);
-    document.getElementById('incomeTotalOtherProfit').textContent = (r.totalOtherProfit || 0).toFixed(2);
-    document.getElementById('incomeInvPurchases').textContent = (r.invoicePurchasesProfit || 0).toFixed(2);
-    document.getElementById('incomeInvExpenses').textContent = (r.invoiceExpenses || 0).toFixed(2);
-    document.getElementById('incomeTotalHelperReward').textContent = (r.totalHelperReward || 0).toFixed(2);
-    document.getElementById('incomeTotalFee').textContent = (r.totalFeeNotices || 0).toFixed(2);
-    document.getElementById('incomeTotalCompanyPaid').textContent = (r.totalCompanyPaid || 0).toFixed(2);
+    incomeSummaryData_ = r;
+    renderIncomeSummary_();
     currentIncomeReceipts = r.receipts || [];
     renderIncomeReceipts_();
     if (!currentIncomeItems.length) { tbody.innerHTML = '<tr><td colspan="7">لا توجد بنود بعد</td></tr>'; return; }

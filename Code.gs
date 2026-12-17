@@ -4523,13 +4523,19 @@ function getIncomeItems_(p) {
   //   قيد «مصروفات» ← يُخصم من الربح (المبلغ الإجمالي)  |  قيد «مشتريات» ← يُضاف إلى «أرباح أخرى» (ربح المشتريات)
   //   قيد «فاتورة» العادي لا يدخل هنا. المراكز التجريبية (المستبعدة من الإحصائيات) لا تُحتسب.
   const isExcludedCenter_ = statsExcludedMatcher_();
-  let invoiceExpenses = 0, invoicePurchasesProfit = 0;
+  let invoiceExpenses = 0, invoicePurchasesProfit = 0, invoiceCapital = 0, invoiceProfit = 0;
   const invoiceItems = [];
   getRowsForTerm_('الفواتير', p && p.term, 'الفصل الدراسي').forEach(function (r) {
     const center = String(r['اسم المركز'] || '').trim();
     if (center && isExcludedCenter_(center)) return;
     const type = entryTypeOf_(r);
-    if (type === 'فاتورة') return;
+    if (type === 'فاتورة') {
+      // للربح المتوقع بناءً على الفواتير: رأس المال والأرباح (بعد خصم الرجيع) — لا تظهر كبنود في الجدول
+      const rt_ = invoiceReturnOf_(r);
+      invoiceCapital += (Number(r['المبلغ الإجمالي']) || 0) - rt_.cap;
+      invoiceProfit += (Number(r['الربح']) || 0) - rt_.profit;
+      return;
+    }
     const isExp = type === 'مصروفات';
     const amt = Number(isExp ? r['المبلغ الإجمالي'] : r['الربح']) || 0;
     if (!amt) return;
@@ -4576,13 +4582,21 @@ function getIncomeItems_(p) {
   // الربح = الإيرادات + أرباح أخرى − المصروفات − مكافأة المتعاونة − رسوم حفل تحفيظ الصغار − تسديدات شركة أعمال الإخلاص
   const manualIncome = totalIncome;
   totalIncome = manualIncome + totalReceipts;
+  const manualOtherProfit = totalOtherProfit - invoicePurchasesProfit;   // أرباح مسجّلة يدويًا (بند «ربح»)
+  const deductions_ = totalHelperReward + totalFeeNotices + totalCompanyPaid;
+  // (١) الربح المتوقع بناءً على الفواتير = رأس المال + الأرباح + أرباح المشتريات + أرباح يدوية − المصروفات − المكافأة − رسوم الحفل − المسدَّد للشركة
+  const netProfitInvoices = invoiceCapital + invoiceProfit + totalOtherProfit - totalExpenses - deductions_;
+  // (٢) الربح بناءً على المبالغ المستلمة = إجمالي المبالغ المستلمة + أرباح يدوية − المصروفات − المكافأة − رسوم الحفل − المسدَّد للشركة
+  const netProfitReceived = totalIncome + manualOtherProfit - totalExpenses - deductions_;
   return {
     ok: true, items: rows, totalIncome: totalIncome, manualIncome: manualIncome,
     totalOtherProfit: totalOtherProfit, totalExpenses: totalExpenses, totalHelperReward: totalHelperReward,
     invoiceExpenses: invoiceExpenses, invoicePurchasesProfit: invoicePurchasesProfit,
     totalCompanyPaid: totalCompanyPaid, totalFeeNotices: totalFeeNotices,
-    netProfit: totalIncome + totalOtherProfit - totalExpenses - totalHelperReward - totalFeeNotices - totalCompanyPaid,
-    receipts: receipts, totalReceipts: totalReceipts
+    netProfit: netProfitReceived,
+    receipts: receipts, totalReceipts: totalReceipts,
+    invoiceCapital: invoiceCapital, invoiceProfit: invoiceProfit, manualOtherProfit: manualOtherProfit,
+    netProfitInvoices: netProfitInvoices, netProfitReceived: netProfitReceived
   };
 }
 
