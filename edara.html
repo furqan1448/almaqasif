@@ -3305,6 +3305,40 @@ function seenStatusHtml_(seen) {
   }).join('');
 }
 
+var awaitingShown_ = [];
+/* عرض الإشعار الذي ينتظر توقيع المركز (يُرسم من بياناته، وفيه توقيع المستلمة إن وُجد) */
+function previewAwaitingNotice_(idx) {
+  const n = awaitingShown_[idx];
+  if (!n) return;
+  const ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto;';
+  ov.innerHTML = '<div style="color:#fff;font-weight:700;">جارٍ تجهيز الإشعار...</div>';
+  ov.onclick = function () { ov.remove(); };
+  document.body.appendChild(ov);
+  const isDlv = noticeIsDelivery_(n);
+  const sigP = isDlv ? Promise.resolve('') : callApi('getNoticePreSignature', { id: n['معرف'] }).then(function (r) { return (r && r.ok && r.dataUrl) || ''; }).catch(function () { return ''; });
+  sigP.then(function (adminSig) {
+    return generateNoticeImage({
+      type: n['النوع'], center: n['اسم المركز'], amount: n['المبلغ'],
+      sigDataUrl: '', adminSigDataUrl: adminSig,
+      adminLabel: isDlv ? 'المسلّمة' : 'المستلمة',
+      centerLabel: isDlv ? 'المستلمة' : undefined,
+      senderName: noticeCenterName_(n), receiverName: noticeAdminName_(n),
+      day: n['يوم الإرسال'], date: n['تاريخ الإرسال'],
+      months: String(n['الشهر'] || '').split(/،\s*/).filter(Boolean), term: n['الفصل الدراسي'], year: n['العام'],
+      reason: n['بيان مخصص'] || ''
+    });
+  }).then(function (url) {
+    ov.innerHTML = '';
+    const im = document.createElement('img'); im.src = url; im.alt = 'الإشعار';
+    im.style.cssText = 'max-width:100%;max-height:92vh;background:#fff;border-radius:8px;';
+    ov.appendChild(im);
+    const note = document.createElement('div');
+    note.style.cssText = 'position:fixed;bottom:12px;left:0;right:0;text-align:center;color:#fff;font-size:0.85rem;';
+    note.textContent = 'بانتظار توقيع المركز — اضغطي في أي مكان للإغلاق';
+    ov.appendChild(note);
+  }).catch(function () { ov.remove(); alert('تعذّر عرض الإشعار'); });
+}
 function renderAwaitingNotices_(list) {
   const card = document.getElementById('awaitingCard');
   const box = document.getElementById('awaitingList');
@@ -3313,9 +3347,13 @@ function renderAwaitingNotices_(list) {
   box.innerHTML = '';
   const awaitTotals = buildNoticesTotalsBar_(list);   /* مبالغها تُحتسب ضمن إجمالي الاستلام/التسليم */
   if (awaitTotals) box.appendChild(awaitTotals);
-  list.forEach(function (n) {
+  awaitingShown_ = list;
+  list.forEach(function (n, idx) {
     const div = document.createElement('div');
     div.className = 'notice-item';
+    div.style.cursor = 'pointer';
+    div.title = 'عرض الإشعار';
+    div.onclick = function (e) { if (e.target && e.target.closest && e.target.closest('a')) return; previewAwaitingNotice_(idx); };
     const reason = n['بيان مخصص'] ? ' (' + String(n['بيان مخصص']).replace(/^قيمة\s*/, '') + ')' : '';
     div.innerHTML =
       '<div>' +
