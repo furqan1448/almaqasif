@@ -3371,7 +3371,7 @@ function renderAwaitingNotices_(list) {
     div.innerHTML =
       '<div>' +
         '<div><strong>' + n['اسم المركز'] + '</strong> - إشعار ' + n['النوع'] + reason + '</div>' +
-        '<div class="meta">' + Number(n['المبلغ']).toFixed(2) + ' ريال · ' + (noticeIsDelivery_(n) ? 'المستلمة: ' : 'المسلّمة: ') + noticeCenterName_(n) + (noticeAdminName_(n) ? ' · ' + (noticeIsDelivery_(n) ? 'المسلّمة: ' : 'المستلمة: ') + noticeAdminName_(n) : '') + '</div>' +
+        '<div class="meta">' + (Number(n['المبلغ']) > 0 ? Number(n['المبلغ']).toFixed(2) + ' ريال' : '⚠️ المبلغ غير مسجّل — اضغطي تعديل وأدخليه') + ' · ' + (noticeIsDelivery_(n) ? 'المستلمة: ' : 'المسلّمة: ') + noticeCenterName_(n) + (noticeAdminName_(n) ? ' · ' + (noticeIsDelivery_(n) ? 'المسلّمة: ' : 'المستلمة: ') + noticeAdminName_(n) : '') + '</div>' +
         (n['الشهر'] ? '<div class="meta">مبيعات ' + n['الشهر'] + ' · الفصل ' + n['الفصل الدراسي'] + ' · ' + n['العام'] + '</div>' : '') +
         seenStatusHtml_(n.seen) +
         '<div class="row-actions" style="margin-top:6px;"><a href="#" onclick="editAwaitingNotice_(' + idx + '); return false;">تعديل</a><a href="#" onclick="deleteAwaitingNotice_(' + n._row + ', \'' + String(n['معرف'] || '').replace(/[^\w-]/g, '') + '\'); return false;">حذف</a></div>' +

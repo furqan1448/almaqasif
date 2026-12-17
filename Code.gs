@@ -3582,7 +3582,10 @@ function createAdminNotice_(p) {
   appendRowByHeaders_(sh, {
     'معرف': id, 'النوع': type, 'اسم المركز': center,
     'يوم الإرسال': now.day, 'تاريخ الإرسال': now.date, 'وقت الإرسال': now.time,
-    'اسم المسلّمة': isDlv ? adminPerson : personName, 'اسم المستلمة': isDlv ? personName : adminPerson,   // استلام: المركز هي المسلّمة والإدارة هي المستلمة 'دور المركز': isDlv ? 'مستلمة' : '', 'المبلغ': amount,
+    'اسم المسلّمة': isDlv ? adminPerson : personName,
+    // استلام: المركز هي المسلّمة والإدارة هي المستلمة
+    'اسم المستلمة': isDlv ? personName : adminPerson,
+    'دور المركز': isDlv ? 'مستلمة' : '', 'المبلغ': amount,
     'الشهر': p.month, 'الفصل الدراسي': p.term, 'العام': p.year,
     'بيان مخصص': p.reason || '',
     'الحالة': NOTICE_AWAIT_CENTER_, 'سجّل بواسطة': 'الإدارة',
