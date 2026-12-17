@@ -1399,6 +1399,24 @@ function readSheetObjectsRaw_(name) {
   return rows;
 }
 
+/* يحوّل مبلغًا مكتوبًا كنص في الشيت إلى رقم: يقبل الأرقام العربية ١٢٣ والفاصلة 1,200 وكلمة «ريال».
+   لو ما قدر يفهمه يرجّعه كما هو. */
+function parseAmountText_(v) {
+  const t = String(v == null ? '' : v).trim();
+  if (!t) return v;
+  const latin = t.replace(/[٠-٩]/g, function (d) { return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); })
+    .replace(/[۰-۹]/g, function (d) { return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)); })
+    .replace(/[٬,،\s]/g, '').replace(/٫/g, '.').replace(/ريال|ر\.س|SAR/gi, '');
+  const n = Number(latin);
+  return (latin !== '' && isFinite(n)) ? n : v;
+}
+
+/* يمسح كاش كل الشيتات فورًا. شغّليها يدويًا من محرر Apps Script بعد أي تعديل يدوي على الشيت
+   (التعديل اليدوي ما يمسح الكاش وحده، فيبقى الموقع يعرض القيم القديمة حتى 15 دقيقة). */
+function clearAllCachesNow() {
+  SpreadsheetApp.getActiveSpreadsheet().getSheets().forEach(function (sh) { invalidateCache_(sh.getName()); });
+}
+
 /* نفس القراءة أعلاه لكن بدون الأعمدة الثقيلة: نقرأ الأعمدة الباقية على مقاطع متصلة (غالباً مقطعين)،
    فما ننقل بيانات التواقيع من قوقل شيتس أصلاً */
 function readSheetObjectsSkipping_(sh, skip) {
@@ -1425,6 +1443,7 @@ function readSheetObjectsSkipping_(sh, skip) {
       for (let c = seg[0]; c <= seg[1]; c++) {
         let val = blocks[b][i][c - seg[0]];
         if (val instanceof Date) val = formatSheetDate_(val);
+        if (headers[c] === 'المبلغ' && typeof val === 'string') val = parseAmountText_(val);   // مبلغ مكتوب كنص (أرقام عربية، فاصلة، «ريال») يُقرأ كرقم بدل ما يصير 0.00
         obj[headers[c]] = val;
       }
     }
