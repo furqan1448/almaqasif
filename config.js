@@ -1,5 +1,5 @@
 // ⚠️ حطي هنا رابط الـ Web app اللي طلعلك من Google Apps Script بعد الـ Deploy
-const API_URL ="https://script.google.com/macros/s/AKfycbx1tHya2TbM_CCwf054E1qO3X7wsc1ggywDYGP976SyvCvBJ3ubUkSGOA0ICNJz_dK6Sw/exec";
+const API_URL ="https://script.google.com/macros/s/AKfycbxwbXlsRPTsRNMik88wTpbk4aVcTO-9Hb12azrfx74cjnIXAAy1NX_WnjYSQFGTKlhUzw/exec";
 
 // 📘 رابط دليل معايير تقييم مسؤولة المقصف (رابط Google Drive). الصقيه بين علامتي التنصيص.
 // يظهر زر «دليل معايير التقييم» داخل أيقونة «تقييم مسؤولة المقصف» بصفحة المراكز. لو تركتيه فاضي ما يظهر الزر.
