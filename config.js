@@ -1,5 +1,5 @@
 // ⚠️ حطي هنا رابط الـ Web app اللي طلعلك من Google Apps Script بعد الـ Deploy
-const API_URL ="https://script.google.com/macros/s/AKfycbxwbXlsRPTsRNMik88wTpbk4aVcTO-9Hb12azrfx74cjnIXAAy1NX_WnjYSQFGTKlhUzw/exec";
+const API_URL ="https://script.google.com/macros/s/AKfycbzybfZ9Gkf-p2lSmf8x5HbkYEr-shpMs01UZIPVZiSTkGSu8dT28oJCX5T1WM5fXmn8MQ/exec";
 
 // 📘 رابط دليل معايير تقييم مسؤولة المقصف (رابط Google Drive). الصقيه بين علامتي التنصيص.
 // يظهر زر «دليل معايير التقييم» داخل أيقونة «تقييم مسؤولة المقصف» بصفحة المراكز. لو تركتيه فاضي ما يظهر الزر.
@@ -3252,6 +3252,7 @@ function printMasoulaEvalsList(list) {
 const NOTICE_AWAIT_CENTER_ = 'بانتظار توقيع المركز';
 let signingNoticeId_ = '';
 let signingAdminSig_ = '';    // إشعار استلام أنشأته الإدارة: توقيع المستلمة (الإدارة) المحفوظ مسبقًا
+let signingNoticeDate_ = '';   // تاريخ الإشعار الذي حدّدته الإدارة (يُرسم في صورة الإشعار بدل تاريخ اليوم)
 let signingAdminName_ = '';   // إشعار تسليم أنشأته الإدارة: اسم المسلّمة (الإدارة) لعرضه في صورة المركز
 let formNoticesCache_ = [];
 
@@ -3298,6 +3299,7 @@ function startSignById_(id) {
 
 function startSignAdminNotice_(n) {
   signingNoticeId_ = n['معرف'];
+  signingNoticeDate_ = /^\d{4}-\d{2}-\d{2}/.test(String(n['تاريخ الإرسال'] || '')) ? String(n['تاريخ الإرسال']).slice(0, 10) : '';
   signingAdminName_ = noticeAdminName_(n) || '';
   signingAdminSig_ = '';
   if (!noticeIsDelivery_(n) && String(n['النوع'] || '').trim() === 'استلام') {
@@ -3355,6 +3357,7 @@ function startSignAdminNotice_(n) {
 function endSignMode_(clearFields) {
   const was = !!signingNoticeId_;
   signingNoticeId_ = '';
+  signingNoticeDate_ = '';
   signingAdminName_ = '';
   signingAdminSig_ = '';
   ['senderName', 'noticeAmount', 'noticeTerm', 'noticeYear'].forEach(function (id) {

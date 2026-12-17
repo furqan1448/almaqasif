@@ -1788,7 +1788,7 @@ function noticeImageOpts_() {
   const year = document.getElementById('noticeYear').value;
   let sigDataUrl = getSignatureDataUrl('sigPad');
   if (sigLooksBlank_('sigPad', sigDataUrl)) sigDataUrl = '';
-  const today = todayStr();
+  const today = (signingNoticeId_ && signingNoticeDate_) ? signingNoticeDate_ : todayStr();
   if (isAckMode_()) {
     return {
       type: 'إقرار', ack: true, center: currentCenter, amount: 0, sigDataUrl: sigDataUrl,

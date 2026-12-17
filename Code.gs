@@ -3624,8 +3624,11 @@ function centerSignNotice_(p) {
   }
   setNoticeCell_(sh, row, 'رابط صورة الإشعار', imageUrl);
   setNoticeCell_(sh, row, 'بيانات توقيع المركز', p.signature);
-  setNoticeCell_(sh, row, 'يوم الإرسال', now.day);
-  setNoticeCell_(sh, row, 'تاريخ الإرسال', now.date);
+  // تاريخ الإشعار الذي حدّدته الإدارة عند الإنشاء يبقى كما هو؛ فقط إن كان فارغًا نضع تاريخ اليوم
+  if (!/^\d{4}-\d{2}-\d{2}/.test(String(target['تاريخ الإرسال'] || ''))) {
+    setNoticeCell_(sh, row, 'يوم الإرسال', now.day);
+    setNoticeCell_(sh, row, 'تاريخ الإرسال', now.date);
+  }
   setNoticeCell_(sh, row, 'وقت الإرسال', now.time);
   // إشعار استلام وقّعته الإدارة عند الإنشاء: صار موقّعًا من الطرفين فيكفي «تم الاطلاع»
   if (!isDlvT_ && colIndex_(sh, 'توقيع المستلمة المسبق') > 0 && sh.getRange(row, colIndex_(sh, 'توقيع المستلمة المسبق')).getValue()) {
