@@ -3842,38 +3842,44 @@ function deleteNotice_(p) {
 
 /* تعديل إشعار أنشأته الإدارة وما زال «بانتظار توقيع المركز» (قبل توقيع المركز عليه) */
 function updateAwaitingNotice_(p) {
-  const sh = sheet_('الإشعارات');
-  const row = noticeRowFor_(sh, p);
-  if (!row) return { ok: false, error: 'الإشعار غير موجود' };
-  if (noticeRowStatus_(sh, row) !== NOTICE_AWAIT_CENTER_) return { ok: false, error: 'لا يمكن تعديله: وقّع المركز عليه أو حُذف.' };
-  const target = sheetToObjects_('الإشعارات').find(function (r) { return r._row === row; });
-  const isDlv = String(target['النوع']).trim() === 'تسليم';
-  const amount = Number(p.amount);
-  const personName = String(p.senderName || '').trim();
-  const adminPerson = String(p.adminName || '').trim();
-  if (!personName) return { ok: false, error: isDlv ? 'اسم المستلمة مطلوب' : 'اسم المسلّمة مطلوب' };
-  if (!adminPerson) return { ok: false, error: isDlv ? 'اسم المسلّمة (الإدارة) مطلوب' : 'اسم المستلمة (الإدارة) مطلوب' };
-  if (!(amount > 0)) return { ok: false, error: 'المبلغ مطلوب' };
-  if (!p.month || !p.term || !p.year) return { ok: false, error: 'الشهر والفصل الدراسي والعام مطلوبة' };
-  if (isDlv) {
-    setNoticeCell_(sh, row, 'اسم المسلّمة', adminPerson);
-    setNoticeCell_(sh, row, 'اسم المستلمة', personName);
-    setNoticeCell_(sh, row, 'دور المركز', 'مستلمة');
-  } else {
-    setNoticeCell_(sh, row, 'اسم المسلّمة', personName);
-    setNoticeCell_(sh, row, 'اسم المستلمة', adminPerson);
-    if (/^data:image\//.test(String(p.adminSignature || ''))) {
-      ensureNoticeCol_(sh, 'توقيع المستلمة المسبق');
-      setNoticeCell_(sh, row, 'توقيع المستلمة المسبق', p.adminSignature);
+  try {
+    const sh = sheet_('الإشعارات');
+    const row = noticeRowFor_(sh, p);
+    if (!row) return { ok: false, error: 'الإشعار غير موجود' };
+    if (noticeRowStatus_(sh, row) !== NOTICE_AWAIT_CENTER_) return { ok: false, error: 'لا يمكن تعديله: وقّع المركز عليه أو حُذف.' };
+    const cell = function (h) { const c = colIndex_(sh, h); return c > 0 ? String(sh.getRange(row, c).getValue() || '').trim() : ''; };
+    const put = function (h, v) { ensureNoticeCol_(sh, h); setNoticeCell_(sh, row, h, v); };   // الإشعارات القديمة قد تفتقد بعض الأعمدة
+    const type = cell('النوع');
+    const centerName = cell('اسم المركز');
+    const isDlv = type === 'تسليم';
+    const amount = Number(p.amount);
+    const personName = String(p.senderName || '').trim();
+    const adminPerson = String(p.adminName || '').trim();
+    if (!personName) return { ok: false, error: isDlv ? 'اسم المستلمة مطلوب' : 'اسم المسلّمة مطلوب' };
+    if (!adminPerson) return { ok: false, error: isDlv ? 'اسم المسلّمة (الإدارة) مطلوب' : 'اسم المستلمة (الإدارة) مطلوب' };
+    if (!(amount > 0)) return { ok: false, error: 'المبلغ مطلوب' };
+    if (!p.month || !p.term || !p.year) return { ok: false, error: 'الشهر والفصل الدراسي والعام مطلوبة' };
+    if (isDlv) {
+      put('اسم المسلّمة', adminPerson);
+      put('اسم المستلمة', personName);
+      put('دور المركز', 'مستلمة');
+    } else {
+      put('اسم المسلّمة', personName);
+      put('اسم المستلمة', adminPerson);
+      if (/^data:image\//.test(String(p.adminSignature || ''))) put('توقيع المستلمة المسبق', p.adminSignature);
     }
+    put('المبلغ', amount);
+    put('الشهر', p.month);
+    put('الفصل الدراسي', p.term);
+    put('العام', p.year);
+    invalidateCache_('الإشعارات');
+    try {
+      pushNotify_(['c:' + dlvNorm_(centerName), 'cm:' + dlvNorm_(centerName)], 'تعديل إشعار ' + type, 'عدّلت الإدارة الإشعار (المبلغ: ' + amount.toFixed(2) + ' ريال) — افتحي نظام المقاصف للتوقيع.', 'sign');
+    } catch (e) { /* التنبيه اختياري */ }
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: 'تعذّر حفظ التعديل: ' + (e && e.message ? e.message : e) };
   }
-  setNoticeCell_(sh, row, 'المبلغ', amount);
-  setNoticeCell_(sh, row, 'الشهر', p.month);
-  setNoticeCell_(sh, row, 'الفصل الدراسي', p.term);
-  setNoticeCell_(sh, row, 'العام', p.year);
-  invalidateCache_('الإشعارات');
-  pushNotify_(['c:' + dlvNorm_(target['اسم المركز']), 'cm:' + dlvNorm_(target['اسم المركز'])], 'تعديل إشعار ' + target['النوع'], 'عدّلت الإدارة الإشعار (المبلغ: ' + amount.toFixed(2) + ' ريال) — افتحي نظام المقاصف للتوقيع.', 'sign');
-  return { ok: true };
 }
 
 /* طلب تعديل/حذف إشعار تم الاطلاع عليه: من المركز أو المسؤولة → يصل للإدارة */

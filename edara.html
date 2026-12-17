@@ -3279,7 +3279,7 @@ function createAdminNotice_() {
       endEditAwaiting_(true);
       ok.textContent = 'تم حفظ التعديل ✅'; ok.style.display = 'block';
       loadPending();
-    }).catch(function () { setBtnBusy(eb, false); fail('تعذّر الاتصال بالخادم'); });
+    }).catch(function (e) { setBtnBusy(eb, false); fail('تعذّر الاتصال بالخادم' + (e && e.message ? ' (' + e.message + ')' : '')); });
     return;
   }
   ok.textContent = 'تم إنشاء الإشعار، وهو الآن بانتظار توقيع المركز ✅';
