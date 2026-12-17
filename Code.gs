@@ -1297,7 +1297,7 @@ function invalidateCache_(name) {
    العادية للشيت أبداً. السبب: كل طلب يلمس شيت «الإشعارات» (حتى عدّاد الإشعارات بالصفحة الرئيسية)
    كان يحمّل كل التواقيع معه، ومع زيادة الإشعارات يتجاوز حجمها حد الكاش فيُقرأ الشيت كاملاً بكل طلب.
    تُجلب عند الحاجة فقط بدالة getNoticeCenterSignature_ (خلية واحدة). */
-const SKIP_READ_COLS_ = { 'الإشعارات': ['بيانات توقيع المركز'] };
+const SKIP_READ_COLS_ = { 'الإشعارات': ['بيانات توقيع المركز', 'توقيع المستلمة المسبق'] };
 
 function skipColsFor_(name) {
   const n = String(name || '');
@@ -1886,6 +1886,7 @@ function dispatch_(p, T0_) {
     case 'getAllNotices': return (getAllNotices_(p));
     case 'adminSignNotice': return (adminSignNotice_(p));
     case 'updateSignedNotice': return (updateSignedNotice_(p));
+    case 'getNoticePreSignature': return (getNoticePreSignature_(p));
     case 'getNoticeAdminSignature': return (getNoticeAdminSignature_(p));
     case 'getNoticeCenterSignature': return (getNoticeCenterSignature_(p));
     case 'submitCanteenOrder': return (submitCanteenOrder_(p));
@@ -3568,9 +3569,13 @@ function createAdminNotice_(p) {
   if (!adminPerson) return { ok: false, error: isDlv ? 'اسم المسلّمة (الإدارة) مطلوب' : 'اسم المستلمة (الإدارة) مطلوب' };
   if (!(amount > 0)) return { ok: false, error: 'المبلغ مطلوب' };
   if (!p.month || !p.term || !p.year) return { ok: false, error: 'الشهر والفصل الدراسي والعام مطلوبة' };
+  // إشعار الاستلام: توقيع المستلمة (الإدارة) يُحفظ عند الإنشاء، وتوقّع المسلّمة (المركز) لاحقًا
+  const preSig = String(p.adminSignature || '');
+  if (!isDlv && !/^data:image\//.test(preSig)) return { ok: false, error: 'توقيع المستلمة (الإدارة) مطلوب' };
   const sh = sheet_('الإشعارات');
   ensureNoticeCol_(sh, 'سجّل بواسطة');
   if (isDlv) ensureNoticeCol_(sh, 'دور المركز');
+  if (!isDlv) ensureNoticeCol_(sh, 'توقيع المستلمة المسبق');
   const id = Utilities.getUuid();
   const now = nowParts_();
   appendRowByHeaders_(sh, {
@@ -3579,7 +3584,8 @@ function createAdminNotice_(p) {
     'اسم المسلّمة': isDlv ? adminPerson : personName, 'اسم المستلمة': isDlv ? personName : adminPerson,   // استلام: المركز هي المسلّمة والإدارة هي المستلمة 'دور المركز': isDlv ? 'مستلمة' : '', 'المبلغ': amount,
     'الشهر': p.month, 'الفصل الدراسي': p.term, 'العام': p.year,
     'بيان مخصص': p.reason || '',
-    'الحالة': NOTICE_AWAIT_CENTER_, 'سجّل بواسطة': 'الإدارة'
+    'الحالة': NOTICE_AWAIT_CENTER_, 'سجّل بواسطة': 'الإدارة',
+    'توقيع المستلمة المسبق': isDlv ? '' : preSig
   });
   invalidateCache_('الإشعارات');
   pushNotify_(['c:' + dlvNorm_(center), 'cm:' + dlvNorm_(center)], 'إشعار ' + type + ' بانتظار توقيعكِ', 'المبلغ: ' + amount.toFixed(2) + ' ريال — افتحي نظام المقاصف للتوقيع.', 'sign');
@@ -3616,6 +3622,11 @@ function centerSignNotice_(p) {
   setNoticeCell_(sh, row, 'يوم الإرسال', now.day);
   setNoticeCell_(sh, row, 'تاريخ الإرسال', now.date);
   setNoticeCell_(sh, row, 'وقت الإرسال', now.time);
+  // إشعار استلام وقّعته الإدارة عند الإنشاء: صار موقّعًا من الطرفين فيكفي «تم الاطلاع»
+  if (!isDlvT_ && colIndex_(sh, 'توقيع المستلمة المسبق') > 0 && sh.getRange(row, colIndex_(sh, 'توقيع المستلمة المسبق')).getValue()) {
+    ensureNoticeCol_(sh, 'سلّمته المديرة');
+    setNoticeCell_(sh, row, 'سلّمته المديرة', 'نعم');
+  }
   setNoticeCell_(sh, row, 'الحالة', 'بانتظار الاطلاع');
   invalidateCache_('الإشعارات');
   notifyAdminNewNotice_(target['النوع'], target['اسم المركز'], target['المبلغ'], now, imageUrl, centerPerson_);
@@ -4055,6 +4066,19 @@ function getNoticeCenterSignature_(p) {
     return { ok: true, dataUrl: String(sh.getRange(row, col).getValue() || '') };
   }
   return { ok: false, error: 'الإشعار غير موجود' };
+}
+
+/* توقيع المستلمة (الإدارة) المحفوظ عند إنشاء إشعار استلام نيابةً عن المركز - يطلبه المركز عند التوقيع */
+function getNoticePreSignature_(p) {
+  const id = String(p && p.id || '').trim();
+  if (!id) return { ok: false, error: 'معرف الإشعار مطلوب' };
+  const sh = sheet_('الإشعارات');
+  const target = sheetToObjects_('الإشعارات').find(function (r) { return r['معرف'] === id; });
+  if (!target) return { ok: false, error: 'الإشعار غير موجود' };
+  if (p.center && String(target['اسم المركز']).trim() !== String(p.center).trim()) return { ok: false, error: 'هذا الإشعار لا يخص مركزك' };
+  const col = colIndex_(sh, 'توقيع المستلمة المسبق');
+  if (col === -1) return { ok: true, dataUrl: '' };
+  return { ok: true, dataUrl: String(sh.getRange(target._row, col).getValue() || '') };
 }
 
 function getNoticeAdminSignature_(p) {

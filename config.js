@@ -1,5 +1,5 @@
 // ⚠️ حطي هنا رابط الـ Web app اللي طلعلك من Google Apps Script بعد الـ Deploy
-const API_URL = "https://script.google.com/macros/s/AKfycbyzbyHOivBNcVr239VrqDP9vE4_0z_Q4hS8_DNy3FUDlnHVHosJ8OOI86twU5W36yeI/exec";
+const API_URL = "https://script.google.com/macros/s/AKfycbw9HVaT7ffz1ysWj_zwYk-qfyGIvUnCu3IuUKbkBSU-Z97QkZ6J9W3IHh-coZQc25RR/exec";
 
 // 📘 رابط دليل معايير تقييم مسؤولة المقصف (رابط Google Drive). الصقيه بين علامتي التنصيص.
 // يظهر زر «دليل معايير التقييم» داخل أيقونة «تقييم مسؤولة المقصف» بصفحة المراكز. لو تركتيه فاضي ما يظهر الزر.
@@ -3251,6 +3251,7 @@ function printMasoulaEvalsList(list) {
    وتوقّع فقط، ثم يُرسَل إلى الإدارة كأي إشعار عادي. */
 const NOTICE_AWAIT_CENTER_ = 'بانتظار توقيع المركز';
 let signingNoticeId_ = '';
+let signingAdminSig_ = '';    // إشعار استلام أنشأته الإدارة: توقيع المستلمة (الإدارة) المحفوظ مسبقًا
 let signingAdminName_ = '';   // إشعار تسليم أنشأته الإدارة: اسم المسلّمة (الإدارة) لعرضه في صورة المركز
 let formNoticesCache_ = [];
 
@@ -3297,7 +3298,14 @@ function startSignById_(id) {
 
 function startSignAdminNotice_(n) {
   signingNoticeId_ = n['معرف'];
-  signingAdminName_ = noticeAdminName_(n) || '';   // تسليم: المسلّمة (الإدارة)، استلام: المستلمة (الإدارة)
+  signingAdminName_ = noticeAdminName_(n) || '';
+  signingAdminSig_ = '';
+  if (!noticeIsDelivery_(n) && String(n['النوع'] || '').trim() === 'استلام') {
+    const sid_ = n['معرف'];
+    callApi('getNoticePreSignature', { id: sid_, center: n['اسم المركز'] }).then(function (r) {
+      if (signingNoticeId_ === sid_ && r && r.ok && r.dataUrl) { signingAdminSig_ = r.dataUrl; if (typeof livePreview_ === 'function') livePreview_(); }
+    }).catch(function () {});
+  }   // تسليم: المسلّمة (الإدارة)، استلام: المستلمة (الإدارة)
   if (typeof applyRewardMode_ === 'function') applyRewardMode_();   // التوقيع على إشعار من الإدارة: بدون خانات المسلّمة/لا ترغب
   const setVal = function (id, v) { const el = document.getElementById(id); if (el) el.value = v; };
   setVal('senderName', noticeCenterName_(n));
@@ -3348,6 +3356,7 @@ function endSignMode_(clearFields) {
   const was = !!signingNoticeId_;
   signingNoticeId_ = '';
   signingAdminName_ = '';
+  signingAdminSig_ = '';
   ['senderName', 'noticeAmount', 'noticeTerm', 'noticeYear'].forEach(function (id) {
     const el = document.getElementById(id); if (el) el.disabled = false;
   });
