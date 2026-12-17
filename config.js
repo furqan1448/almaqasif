@@ -2177,8 +2177,8 @@ function getSignatureDataUrl(id) {
    list: مصفوفة إشعارات (كل إشعار فيه 'النوع' و 'المبلغ') - يرجّع عنصر HTML جاهز أو null لو القائمة فاضية */
 function buildNoticesTotalsBar_(list) {
   list = (list || []).filter(function (n) {
-    return n['الحالة'] !== 'بانتظار توقيع المركز' &&
-      String(n['النوع'] || '').trim() !== 'إقرار' &&
+    /* «بانتظار توقيع المركز» تُحتسب مبالغها ضمن إجمالي الاستلام/التسليم */
+    return String(n['النوع'] || '').trim() !== 'إقرار' &&
       String(n['لا ترغب'] || '').trim() !== 'نعم';   /* الإقرارات القديمة المحفوظة كإشعار تسليم لا تُحتسب مبالغ */
   });
   if (!list.length) return null;
@@ -3297,7 +3297,7 @@ function startSignById_(id) {
 
 function startSignAdminNotice_(n) {
   signingNoticeId_ = n['معرف'];
-  signingAdminName_ = noticeIsDelivery_(n) ? noticeAdminName_(n) : '';
+  signingAdminName_ = noticeAdminName_(n) || '';   // تسليم: المسلّمة (الإدارة)، استلام: المستلمة (الإدارة)
   if (typeof applyRewardMode_ === 'function') applyRewardMode_();   // التوقيع على إشعار من الإدارة: بدون خانات المسلّمة/لا ترغب
   const setVal = function (id, v) { const el = document.getElementById(id); if (el) el.value = v; };
   setVal('senderName', noticeCenterName_(n));
