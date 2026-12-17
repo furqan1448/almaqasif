@@ -333,6 +333,8 @@ tr.am-done td { background:#eaf6ee; }
               <div><label>الفصل الدراسي</label><select id="anTerm"></select></div>
               <div><label>العام</label><select id="anYear"></select></div>
             </div>
+            <label>تاريخ الإشعار (يُسجَّل تلقائيًا بتاريخ اليوم ويمكن تعديله)</label>
+            <input type="date" id="anDate">
             <div class="error-msg" id="anError"></div>
             <div class="success-msg" id="anSuccess">تم إنشاء الإشعار، وهو الآن بانتظار توقيع المركز ✅</div>
             <button class="btn" id="anCreateBtn" onclick="createAdminNotice_()" style="margin-top:14px;">إنشاء الإشعار وإرساله للمركز للتوقيع</button>
@@ -3208,7 +3210,11 @@ function toggleAdminNoticeForm_() {
   if (open) { initAdminNoticeForm_(); anTypeChanged_(); }
 }
 
+function anTodayStr_() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function anResetDate_() { const e = document.getElementById('anDate'); if (e) e.value = anTodayStr_(); }
+
 function initAdminNoticeForm_() {
+  const _ad = document.getElementById('anDate'); if (_ad && !_ad.value) _ad.value = anTodayStr_();
   const sel = document.getElementById('anCenter');
   if (!sel.options.length || sel.options.length < 2) {
     sel.innerHTML = '<option value="">اختاري المركز</option>';
@@ -3257,6 +3263,7 @@ function createAdminNotice_() {
   const months = getSelectedMonths('anMonthChips');
   const term = document.getElementById('anTerm').value;
   const year = document.getElementById('anYear').value;
+  const noticeDate = document.getElementById('anDate').value || anTodayStr_();
   const fail = function (t) { err.textContent = t; err.style.display = 'block'; };
   if (!center) return fail('اختاري المركز');
   const adminName = (document.getElementById('anAdminName').value || '').trim();
@@ -3273,7 +3280,7 @@ function createAdminNotice_() {
   if (editingAwaitingId_) {
     const eb = document.getElementById('anCreateBtn');
     setBtnBusy(eb, true, 'جارٍ الحفظ...');
-    callApi('updateAwaitingNotice', { id: editingAwaitingId_, senderName: sender, adminName: adminName, adminSignature: adminSig || undefined, amount: amount, month: months.join('، '), term: term, year: year }).then(function (r) {
+    callApi('updateAwaitingNotice', { id: editingAwaitingId_, senderName: sender, adminName: adminName, adminSignature: adminSig || undefined, amount: amount, date: noticeDate, month: months.join('، '), term: term, year: year }).then(function (r) {
       setBtnBusy(eb, false);
       if (!r || !r.ok) return fail((r && r.error) || 'تعذّر حفظ التعديل');
       endEditAwaiting_(true);
@@ -3286,7 +3293,7 @@ function createAdminNotice_() {
   if (!confirm('سيُرسَل هذا الإشعار إلى مركز «' + center + '» ليوقّع عليه. هل تريدين المتابعة؟')) return;
   const btn = document.getElementById('anCreateBtn');
   setBtnBusy(btn, true, 'جارٍ الإنشاء...');
-  callApi('createAdminNotice', { center: center, type: type, reason: reason, senderName: sender, receiverName: type === 'تسليم' ? sender : undefined, adminName: adminName, adminSignature: adminSig || undefined, amount: amount, month: months.join('، '), term: term, year: year }).then(function (r) {
+  callApi('createAdminNotice', { center: center, type: type, reason: reason, senderName: sender, receiverName: type === 'تسليم' ? sender : undefined, adminName: adminName, adminSignature: adminSig || undefined, amount: amount, date: noticeDate, month: months.join('، '), term: term, year: year }).then(function (r) {
     setBtnBusy(btn, false);
     if (!r || !r.ok) return fail((r && r.error) || 'تعذّر إنشاء الإشعار');
     ok.style.display = 'block';
@@ -3300,6 +3307,7 @@ function createAdminNotice_() {
     document.getElementById('anSender').value = '';
     document.getElementById('anSender').dataset.auto = '';
     document.getElementById('anAmount').value = '';
+    anResetDate_();
     document.getElementById('anTerm').selectedIndex = 0;
     document.getElementById('anYear').selectedIndex = 0;
     renderMonthChips('anMonthChips');
@@ -3414,6 +3422,7 @@ function editAwaitingNotice_(idx) {
   const sn = document.getElementById('anSender'); sn.value = noticeCenterName_(n); sn.dataset.auto = '';
   document.getElementById('anAdminName').value = noticeAdminName_(n) || '';
   document.getElementById('anAmount').value = n['المبلغ'];
+  document.getElementById('anDate').value = /^\d{4}-\d{2}-\d{2}/.test(String(n['تاريخ الإرسال'] || '')) ? String(n['تاريخ الإرسال']).slice(0, 10) : anTodayStr_();
   const months = String(n['الشهر'] || '').split('،').map(function (m) { return m.trim(); }).filter(Boolean);
   renderMonthChips('anMonthChips');
   document.querySelectorAll('#anMonthChips .month-chip').forEach(function (ch) { ch.classList.toggle('selected', months.indexOf(ch.textContent) !== -1); });
@@ -3442,7 +3451,7 @@ function endEditAwaiting_(reset) {
     document.getElementById('anCenter').value = ''; document.getElementById('anType').selectedIndex = 0; anTypeChanged_();
     ['anAdminName', 'anSender', 'anAmount'].forEach(function (i) { document.getElementById(i).value = ''; });
     document.getElementById('anTerm').selectedIndex = 0; document.getElementById('anYear').selectedIndex = 0;
-    renderMonthChips('anMonthChips'); clearSignatureWidget('anSigPad');
+    renderMonthChips('anMonthChips'); clearSignatureWidget('anSigPad'); anResetDate_();
   }
 }
 

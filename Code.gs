@@ -3579,9 +3579,10 @@ function createAdminNotice_(p) {
   if (!isDlv) ensureNoticeCol_(sh, 'توقيع المستلمة المسبق');
   const id = Utilities.getUuid();
   const now = nowParts_();
+  const sendDate = /^\d{4}-\d{2}-\d{2}$/.test(String(p.date || '')) ? String(p.date) : now.date;   // تاريخ اليوم تلقائيًا، أو التاريخ الذي عدّلته الإدارة
   appendRowByHeaders_(sh, {
     'معرف': id, 'النوع': type, 'اسم المركز': center,
-    'يوم الإرسال': now.day, 'تاريخ الإرسال': now.date, 'وقت الإرسال': now.time,
+    'يوم الإرسال': dayNameForDateStr_(sendDate), 'تاريخ الإرسال': sendDate, 'وقت الإرسال': now.time,
     'اسم المسلّمة': isDlv ? adminPerson : personName,
     // استلام: المركز هي المسلّمة والإدارة هي المستلمة
     'اسم المستلمة': isDlv ? personName : adminPerson,
@@ -3874,6 +3875,7 @@ function updateAwaitingNotice_(p) {
       if (/^data:image\//.test(String(p.adminSignature || ''))) put('توقيع المستلمة المسبق', p.adminSignature);
     }
     put('المبلغ', amount);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(String(p.date || ''))) { put('تاريخ الإرسال', p.date); put('يوم الإرسال', dayNameForDateStr_(p.date)); }
     put('الشهر', p.month);
     put('الفصل الدراسي', p.term);
     put('العام', p.year);
