@@ -6,7 +6,7 @@
    - باقي الملفات الثابتة والخطوط: تُعرض فوراً من الجهاز وتتحدّث بالخلفية.
    - طلبات Apps Script (البيانات) لا تمرّ من هنا أبداً.
    ⚠️ إن أردتِ إجبار كل الأجهزة على مسح المحفوظ: غيّري رقم MQ_CACHE_ أدناه. */
-const MQ_CACHE_ = 'mq-static-v2';
+const MQ_CACHE_ = 'mq-static-v3';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil((async () => {
   try { const ks = await caches.keys(); await Promise.all(ks.filter(k => k.indexOf('mq-static-') === 0 && k !== MQ_CACHE_).map(k => caches.delete(k))); } catch (err) {}
