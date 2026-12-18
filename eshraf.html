@@ -721,7 +721,7 @@ function renderOutTiles() {
   const delivered = (Number(inc.totalHelperReward) || 0) + (Number(inc.totalFeeNotices) || 0);   // المكافآت + الرسوم
   const declines = d.declines || [];
   const rows = [
-    { k: 'visits', n: d.visits.length, t: 'الزيارات الميدانية', s: 'تقارير الزيارات مع عرض النموذج' },
+    { k: 'visits', n: d.visits.length, t: 'الزيارات الميدانية', s: 'تقارير الزيارات مع عرض التقرير' },
     { k: 'masoulat', n: d.masoulat.length, t: 'مسؤولات المقاصف', s: 'بياناتهن الشخصية والوظيفية' },
     { k: 'notices', n: d.notices.total, t: 'الإشعارات', s: 'نماذج الاستلام والتسليم' },
     { k: 'difficulties', n: d.difficulties, t: 'الصعوبات والمقترحات', s: 'ما ورد من المراكز والمسؤولات' },
@@ -787,10 +787,10 @@ function openOutDetail(k, keepScroll) {
   } else if (k === 'visits') {
     title = 'تقارير الزيارات الميدانية (' + d.visits.length + ')';
     html = !d.visits.length ? '<div style="color:#8a7d76;">لا توجد بيانات.</div>' :
-      '<table class="log-table"><thead><tr><th>المركز</th><th>نوع الزيارة</th><th>رقم الزيارة</th><th>اليوم</th><th>التاريخ</th><th>الملاحظات</th><th>التوصية</th><th>النموذج</th></tr></thead><tbody>' +
+      '<table class="log-table"><thead><tr><th>المركز</th><th>نوع الزيارة</th><th>رقم الزيارة</th><th>اليوم</th><th>التاريخ</th><th>التقرير</th></tr></thead><tbody>' +
       d.visits.map(function (v) {
         return '<tr><td>' + outEsc(v.center) + '</td><td>' + outEsc(v.visitType) + '</td><td>' + outEsc(v.visitNumber) + '</td><td>' + outEsc(v.day) + '</td><td>' + outEsc(v.hijri || v.sentDate) +
-          '</td><td>' + outEsc(v.notes.join(' • ')) + '</td><td>' + outEsc(v.recommendation) + '</td><td><div class="row-actions"><a href="#" onclick="viewOfficeVisit(\'' + outEsc(v.id) + '\'); return false;">عرض النموذج</a></div></td></tr>';
+          '</td><td><div class="row-actions"><a href="#" onclick="viewOfficeVisit(\'' + outEsc(v.id) + '\'); return false;">عرض التقرير</a></div></td></tr>';
       }).join('') + '</tbody></table>';
   } else if (k === 'masoulat') {
     title = 'مسؤولات المقاصف (' + d.masoulat.length + ')';
