@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;500;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;500;700;800&display=swap"></noscript>
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 
@@ -42,17 +42,19 @@
     <button class="logout" onclick="logout()">خروج</button>
   </div>
 
-  <div class="wrap">
+  <div class="wrap wide">
 
     <!-- ===== تبويب: لوحة المخرجات (عرض فقط) ===== -->
     <div id="outputsTab" class="admin-tab-panel">
-      <h2 style="margin:0 0 12px;color:var(--maroon);font-family:'Amiri',serif;">مخرجات وحدة المقاصف</h2>
-      <div class="card">
-        <label>عرض بيانات</label>
-        <select id="outTermSelect" onchange="loadOutputs(true)"><option value="">الفصل الحالي</option></select>
+      <div class="out-head">
+        <h2>مخرجات وحدة المقاصف</h2>
+        <div class="out-term">
+          <label for="outTermSelect">عرض بيانات:</label>
+          <select id="outTermSelect" onchange="loadOutputs(true)"><option value="">الفصل الحالي</option></select>
+        </div>
       </div>
       <div id="outStatus" style="color:#8a7d76;margin:8px 0;">جارٍ التحميل...</div>
-      <div class="out-grid" id="outTiles"></div>
+      <div id="outTiles"></div>
       <div class="card hidden" id="outDetailCard">
         <h3 style="margin-top:0;color:var(--maroon);" id="outDetailTitle"></h3>
         <div id="outDetailBody" style="overflow-x:auto;"></div>
@@ -695,30 +697,67 @@ function loadOutputs(force) {
   }
 }
 
+function outNumAr(n) { const x = Number(n) || 0; return (Math.round(x * 100) / 100).toLocaleString('ar-EG'); }
+const OUT_ICONS = {
+  visits: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 11h6M9 15h6"/></svg>',
+  masoulat: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M17 14.2c2.4 0 4 1.8 4 4.3"/></svg>',
+  notices: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 21a2 2 0 0 0 4 0"/></svg>',
+  difficulties: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>',
+  star: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8 6.8 19.6l1-5.8-4.3-4.1 5.9-.8z"/></svg>'
+};
+
 function renderOutTiles() {
   const d = OUT_DATA; if (!d) return;
+  const total = d.canteens.length;
   const withC = d.canteens.filter(function (c) { return c.has; }).length;
-  const noC = d.canteens.length - withC;
+  const noC = total - withC;
+  const pct = total ? Math.round(withC / total * 100) : 0;
   const top = d.evals.filter(function (e) { return e.total !== '' && e.total != null; })[0];
-  const net = d.income.netProfit;
-  const tiles = [
-    { k: 'canteens', n: withC, l: 'عدد المقاصف' },
-    { k: 'nocanteens', n: noC, l: 'مراكز لا يوجد بها مقصف' },
-    { k: 'visits', n: d.visits.length, l: 'الزيارات الميدانية' },
-    { k: 'masoulat', n: d.masoulat.length, l: 'مسؤولات المقاصف' },
-    { k: 'evals', n: top ? outNum(top.total) : '—', l: 'أعلى تقييم مسؤولة', sub: top ? top.masoula : 'لا توجد تقييمات معتمدة' },
-    { k: 'notices', n: d.notices.total, l: 'الإشعارات' },
-    { k: 'difficulties', n: d.difficulties, l: 'الصعوبات والمقترحات' },
-    { k: 'revenue', n: outNum(d.income.totalIncome), l: 'إجمالي الإيرادات', cls: 'money' },
-    { k: 'expenses', n: outNum(d.income.totalExpenses), l: 'إجمالي المصروفات', cls: 'money' },
-    { k: 'paid', n: outNum(d.income.totalCompanyPaid), l: 'المسدد للمؤسسة', cls: 'money' },
-    { k: 'net', n: outNum(net), l: 'صافي الربح', cls: 'money ' + (net < 0 ? 'neg' : 'pos') }
+  const inc = d.income;
+  const net = inc.netProfit;
+  const go = function (k) { return 'onclick="openOutDetail(\'' + k + '\')"'; };
+  const netTxt = outNumAr(net);
+  const rows = [
+    { k: 'visits', n: d.visits.length, t: 'الزيارات الميدانية', s: 'تقارير الزيارات مع عرض النموذج' },
+    { k: 'masoulat', n: d.masoulat.length, t: 'مسؤولات المقاصف', s: 'بياناتهن الشخصية والوظيفية' },
+    { k: 'notices', n: d.notices.total, t: 'الإشعارات', s: 'نماذج الاستلام والتسليم' },
+    { k: 'difficulties', n: d.difficulties, t: 'الصعوبات والمقترحات', s: 'ما ورد من المراكز والمسؤولات' }
   ];
-  document.getElementById('outTiles').innerHTML = tiles.map(function (t) {
-    return '<button type="button" class="out-tile ' + (t.cls || '') + (OUT_ACTIVE === t.k ? ' active' : '') + '" onclick="openOutDetail(\'' + t.k + '\')">' +
-      '<div class="num' + (String(t.n).length > 9 ? ' sm' : '') + '">' + outEsc(t.n) + '</div><div class="lbl">' + outEsc(t.l) + '</div>' +
-      (t.sub ? '<div class="sub">' + outEsc(t.sub) + '</div>' : '') + '</button>';
-  }).join('');
+  document.getElementById('outTiles').innerHTML =
+    '<section class="od-hero">' +
+      '<div class="od-hero-top">' +
+        '<div><div class="od-hero-lbl">صافي الربح</div>' +
+          '<div class="od-net' + (netTxt.length > 11 ? ' sm' : '') + (net < 0 ? ' neg' : '') + '"><span>' + outEsc(netTxt) + '</span><small>ريال</small></div></div>' +
+        '<button type="button" class="od-link" data-k="net" ' + go('net') + '>عرض قائمة الدخل ←</button>' +
+      '</div>' +
+      '<div class="od-stats">' +
+        '<button type="button" class="od-stat" data-k="revenue" ' + go('revenue') + '><div class="v">' + outEsc(outNumAr(inc.totalIncome)) + '</div><div class="l">إجمالي الإيرادات</div></button>' +
+        '<button type="button" class="od-stat" data-k="expenses" ' + go('expenses') + '><div class="v">' + outEsc(outNumAr(inc.totalExpenses)) + '</div><div class="l">إجمالي المصروفات</div></button>' +
+        '<button type="button" class="od-stat" data-k="paid" ' + go('paid') + '><div class="v">' + outEsc(outNumAr(inc.totalCompanyPaid)) + '</div><div class="l">المسدد للمؤسسة</div></button>' +
+      '</div>' +
+    '</section>' +
+    '<div class="od-grid">' +
+      '<section class="od-card">' +
+        '<div class="od-card-head"><div class="od-card-title">المقاصف في المراكز</div>' +
+          '<button type="button" class="od-link" data-k="canteens" ' + go('canteens') + '>عرض القائمة ←</button></div>' +
+        '<div class="od-big"><div class="n">' + outEsc(outNumAr(withC)) + '</div><div class="t">مركزاً بها مقصف من أصل ' + outEsc(outNumAr(total)) + '</div></div>' +
+        '<div class="od-bar"><i style="width:' + pct + '%"></i></div>' +
+        '<div class="od-bar-foot"><span>بها مقصف: ' + outEsc(outNumAr(withC)) + '</span>' +
+          '<button type="button" class="od-link" data-k="nocanteens" ' + go('nocanteens') + '><b>' + outEsc(outNumAr(noC)) + '</b> مراكز لا يوجد بها مقصف</button></div>' +
+      '</section>' +
+      '<section class="od-card od-gold">' +
+        '<div class="od-card-head"><div class="od-card-title">' + OUT_ICONS.star + 'أعلى تقييم مسؤولة</div></div>' +
+        '<div class="od-big"><div class="n">' + (top ? outEsc(outNumAr(top.total)) : '—') + '</div></div>' +
+        '<div class="nm">' + outEsc(top ? top.masoula : 'لا توجد تقييمات معتمدة') + '</div>' +
+        '<button type="button" class="od-link" data-k="evals" ' + go('evals') + '>عرض الترتيب ←</button>' +
+      '</section>' +
+    '</div>' +
+    rows.map(function (r) {
+      return '<button type="button" class="od-row" data-k="' + r.k + '" ' + go(r.k) + '>' +
+        '<span class="od-ic">' + OUT_ICONS[r.k] + '</span>' +
+        '<span><div class="t">' + outEsc(r.t) + '</div><div class="s">' + outEsc(r.s) + '</div></span>' +
+        '<span class="od-cnt">' + outEsc(outNumAr(r.n)) + '<span>‹</span></span></button>';
+    }).join('');
   if (OUT_ACTIVE) openOutDetail(OUT_ACTIVE, true);
 }
 
@@ -733,9 +772,7 @@ function openOutDetail(k, keepScroll) {
   if (k === 'notices') { showAdminTab('noticesTab'); return; }
   if (k === 'difficulties') { showAdminTab('difficultiesTab'); return; }
   OUT_ACTIVE = k;
-  document.querySelectorAll('.out-tile').forEach(function (b) { b.classList.remove('active'); });
-  const idx = ['canteens', 'nocanteens', 'visits', 'masoulat', 'evals', 'notices', 'difficulties', 'revenue', 'expenses', 'paid', 'net'].indexOf(k);
-  const tileEl = document.querySelectorAll('.out-tile')[idx]; if (tileEl) tileEl.classList.add('active');
+  document.querySelectorAll('#outTiles [data-k]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-k') === k); });
   let title = '', html = '';
   if (k === 'canteens' || k === 'nocanteens') {
     const want = k === 'canteens';
