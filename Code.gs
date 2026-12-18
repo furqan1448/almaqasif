@@ -1646,6 +1646,84 @@ function searchArchive_(p) {
   return { ok: true, results: results, truncated: truncated };
 }
 
+/* ===== لوحة مخرجات مكتب الإشراف (عرض فقط) =====
+   تُجمع كل أرقام اللوحة وتفاصيلها بطلب واحد، ويُتحقق من الدخول ببريد وكلمة مرور «دخول الإشراف».
+   لا تُرجع كلمات مرور ولا توقيعات. للعرض فقط: لا يوجد هنا أي حفظ أو تعديل أو حذف. */
+function getOfficeDashboard_(p) {
+  const a = loginSupervision_({ email: p && p.email, password: p && p.password });
+  if (!a.ok) return { ok: false, auth: true, error: a.error };
+  const term = p && p.term;
+  const out = { ok: true };
+
+  // حصر المقاصف: عدد المقاصف / المراكز التي لا مقصف فيها
+  out.canteens = getCanteenSurvey_().items || [];
+
+  // الزيارات الميدانية = تقارير الزيارة
+  const vrRows = fillHeavyCols_(VISIT_REPORT_SHEET_, visitReportRows_(), ['بيانات التقرير']);
+  out.visits = vrRows.slice().reverse().map(function (r) {
+    let d = {};
+    try { d = JSON.parse(r['بيانات التقرير'] || '{}'); } catch (e) { d = {}; }
+    return {
+      center: centerDisplay_(r['اسم المركز']), day: d.day || '', hijri: d.hijriDate || '',
+      visitType: d.visitType || '', visitNumber: d.visitNumber || '',
+      notes: (d.notesLines || []).filter(Boolean), recommendation: d.recommendation || '',
+      status: r['الحالة'] || VR_PENDING_, sentDate: r['تاريخ الإرسال'] || ''
+    };
+  });
+
+  // مسؤولات المقاصف وبياناتهن (بدون كلمات المرور)
+  const profByName = {};
+  try {
+    const psh = profileSheet_();
+    if (psh.getLastRow() >= 2) readSheetObjectsRaw_(PROFILE_SHEET_).forEach(function (r) { const pr = profileFromRow_(r); profByName[pr.name.trim()] = pr; });
+  } catch (e) {}
+  out.masoulat = sheetToObjects_('المسؤولات', CACHE_SECONDS_LONG).map(function (r) {
+    const name = String(r['الاسم'] || '').trim();
+    if (!name) return null;
+    const pr = profByName[name] || {};
+    return {
+      name: name, center: centerDisplay_(r['اسم المركز'] || pr.center || ''), phone: pr.phone || '',
+      edu: pr.edu || '', major: pr.major || '', quranQual: pr.quranQual || '', years: pr.years || '',
+      marital: pr.marital || '', birth: pr.birth || '', hasProfile: !!profByName[name]
+    };
+  }).filter(Boolean);
+
+  // تقييمات مسؤولات المقاصف (المعتمدة لها مجموع) مرتبة من الأعلى
+  out.evals = evalRows_().map(function (r) {
+    const e = evalOut_(r);
+    return { masoula: e.masoula, center: centerDisplay_(e.center), term: e.term, year: e.year,
+      dirTotal: e.dirTotal, headTotal: e.headTotal, total: e.total, status: e.status, signedDate: e.signedDate };
+  }).sort(function (x, y) {
+    const a1 = x.total === '' || x.total == null ? -1 : Number(x.total), b1 = y.total === '' || y.total == null ? -1 : Number(y.total);
+    return b1 - a1;
+  });
+
+  // الإيرادات والمصروفات والمسدد للمؤسسة وصافي الربح (قائمة الدخل)
+  const inc = getIncomeItems_({ term: term });
+  out.income = {
+    totalIncome: inc.totalIncome || 0, totalExpenses: inc.totalExpenses || 0, totalCompanyPaid: inc.totalCompanyPaid || 0,
+    totalHelperReward: inc.totalHelperReward || 0, totalFeeNotices: inc.totalFeeNotices || 0,
+    totalOtherProfit: inc.totalOtherProfit || 0, netProfit: inc.netProfit || 0, netProfitInvoices: inc.netProfitInvoices,
+    items: (inc.items || []).map(function (i) {
+      return { cat: i['البند'] || '', desc: i['البيان'] || '', amount: Number(i['المبلغ']) || 0, day: i['اليوم'] || '', date: i['التاريخ'] || '' };
+    }),
+    receipts: (inc.receipts || []).map(function (r) {
+      return { kindLabel: r.kindLabel, center: r.center, amount: r.amount, date: r.date, status: r.status, pending: r.pending };
+    })
+  };
+
+  // أعداد الإشعارات (التفاصيل والنموذج تُعرض من تبويب «الإشعارات» الموجود)
+  const nrows = getRowsForTerm_('الإشعارات', term, 'فصل الأرشفة');
+  const nc = { total: nrows.length, pending: 0, receive: 0, delivery: 0, other: 0 };
+  nrows.forEach(function (r) {
+    if (String(r['الحالة'] || '').trim() === 'بانتظار الاطلاع') nc.pending++;
+    const k = noticeKind_(r);
+    if (k === 'receive') nc.receive++; else if (k === 'reward' || k === 'fee') nc.delivery++; else nc.other++;
+  });
+  out.notices = nc;
+  return out;
+}
+
 function getArchiveFilesList_(p) {
   const a = loginAdmin_({ password: p && p.adminPw });
   if (!a.ok) return { ok: false, auth: true, error: a.error };
@@ -2062,6 +2140,7 @@ function dispatch_(p, T0_) {
     case 'archiveCurrentTerm': return (archiveCurrentTerm_(p));
     case 'getTermsList': return (getTermsList_());
     case 'getArchiveFiles': return (getArchiveFilesList_(p));
+    case 'getOfficeDashboard': return (getOfficeDashboard_(p));
     case 'searchArchive': return (searchArchive_(p));
 
     case 'getAdminNotes': return (getAdminNotes_(p));
