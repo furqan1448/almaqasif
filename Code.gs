@@ -1664,7 +1664,7 @@ function getOfficeDashboard_(p) {
     let d = {};
     try { d = JSON.parse(r['بيانات التقرير'] || '{}'); } catch (e) { d = {}; }
     return {
-      center: centerDisplay_(r['اسم المركز']), day: d.day || '', hijri: d.hijriDate || '',
+      id: r['معرف'], center: centerDisplay_(r['اسم المركز']), day: d.day || '', hijri: d.hijriDate || '',
       visitType: d.visitType || '', visitNumber: d.visitNumber || '',
       notes: (d.notesLines || []).filter(Boolean), recommendation: d.recommendation || '',
       status: r['الحالة'] || VR_PENDING_, sentDate: r['تاريخ الإرسال'] || ''
@@ -1742,6 +1742,15 @@ function getOfficeDashboard_(p) {
     return true;
   });
   return out;
+}
+
+/* تقرير زيارة واحد كامل (مع التواقيع) لعرضه من لوحة إدارة التعليم */
+function getOfficeVisitReport_(p) {
+  const a = loginSupervision_({ email: p && p.email, password: p && p.password });
+  if (!a.ok) return { ok: false, auth: true, error: a.error };
+  const row = findVisitReport_(p && p.id);
+  if (!row) return { ok: false, error: 'التقرير غير موجود' };
+  return { ok: true, report: visitReportOut_(fillHeavyCols_(VISIT_REPORT_SHEET_, [row], VR_HEAVY_)[0]) };
 }
 
 function getArchiveFilesList_(p) {
@@ -2161,6 +2170,7 @@ function dispatch_(p, T0_) {
     case 'getTermsList': return (getTermsList_());
     case 'getArchiveFiles': return (getArchiveFilesList_(p));
     case 'getOfficeDashboard': return (getOfficeDashboard_(p));
+    case 'getOfficeVisitReport': return (getOfficeVisitReport_(p));
     case 'searchArchive': return (searchArchive_(p));
 
     case 'getAdminNotes': return (getAdminNotes_(p));
