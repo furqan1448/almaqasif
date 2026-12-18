@@ -798,8 +798,12 @@ function openOutDetail(k, keepScroll) {
       d.masoulat.map(function (m) { return [m.name, m.center, m.phone, m.edu, m.major, m.quranQual, m.years, m.marital, m.birth]; }));
   } else if (k === 'evals') {
     title = 'تقييمات مسؤولات المقاصف من الأعلى إلى الأقل';
-    html = outTable(['الترتيب', 'المسؤولة', 'المركز', 'الفصل', 'درجة المديرة', 'درجة الوحدة', 'المجموع', 'الحالة'],
-      d.evals.map(function (e, i) { return [i + 1, e.masoula, e.center, (e.term || '') + ' ' + (e.year || ''), e.dirTotal, e.headTotal, e.total, e.status]; }));
+    html = !d.evals.length ? '<div style="color:#8a7d76;">لا توجد بيانات.</div>' :
+      '<table class="log-table"><thead><tr><th>الترتيب</th><th>الاسم</th><th>المركز</th><th>الفصل</th><th>الحالة</th><th>التقييم</th></tr></thead><tbody>' +
+      d.evals.map(function (e, i) {
+        const act = e.id ? '<div class="row-actions"><a href="#" onclick="viewOfficeEval(\'' + outEsc(e.id) + '\'); return false;">عرض التقييم</a></div>' : '—';
+        return '<tr><td>' + (i + 1) + '</td><td>' + outEsc(e.masoula) + '</td><td>' + outEsc(e.center) + '</td><td>' + outEsc((e.term || '') + ' ' + (e.year || '')) + '</td><td>' + outEsc(e.status) + '</td><td>' + act + '</td></tr>';
+      }).join('') + '</tbody></table>';
   } else if (k === 'declines') {
     const list = d.declines || [];
     title = 'إقرارات عدم الرغبة في المكافأة (' + list.length + ')';
@@ -867,6 +871,25 @@ function viewOfficeVisit(id) {
     if (!r || !r.ok) { alert((r && r.error) || 'تعذّر تحميل التقرير'); return; }
     viewVisitReportWindow(offVrOpts(r.report));
   }).catch(function () { alert('تعذّر الاتصال بالخادم'); });
+}
+
+async function viewOfficeEval(id) {
+  const cred = outCred();
+  if (!cred) return;
+  let win = null;
+  try { win = window.open('', '_blank'); } catch (e) { win = null; }
+  if (win) { try { win.document.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>تقييم المسؤولة</title></head><body style="font-family:sans-serif;text-align:center;padding:40px;color:#8C1A2C;">جارٍ تجهيز التقييم…</body></html>'); } catch (e) {} }
+  const fail = function (msg) { try { if (win) win.close(); } catch (e) {} alert(msg); };
+  try {
+    const r = await callApi('getOfficeEval', { email: cred.email, password: cred.password, id: id });
+    if (!r || !r.ok) { fail((r && r.error) || 'تعذّر تحميل التقييم'); return; }
+    const blob = await masoulaEvalPdfBlob_(r.ev, r.sigs);
+    const url = URL.createObjectURL(blob);
+    if (win && !win.closed) win.location.href = url; else vrShowPdfModal_(url, 'تقييم المسؤولة');
+    setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 10 * 60 * 1000);
+  } catch (e) {
+    fail(e && e.message === 'nolib' ? 'تعذّر تحميل أداة إنشاء PDF، تأكدي من اتصالك بالإنترنت وحاولي مرة أخرى' : 'تعذّر عرض التقييم، حاولي مرة أخرى');
+  }
 }
 
 function sendOfficeNote() {

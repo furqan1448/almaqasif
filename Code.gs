@@ -1691,7 +1691,7 @@ function getOfficeDashboard_(p) {
   // تقييمات مسؤولات المقاصف (المعتمدة لها مجموع) مرتبة من الأعلى
   out.evals = evalRows_().map(function (r) {
     const e = evalOut_(r);
-    return { masoula: e.masoula, center: centerDisplay_(e.center), term: e.term, year: e.year,
+    return { id: e.id, masoula: e.masoula, center: centerDisplay_(e.center), term: e.term, year: e.year,
       dirTotal: e.dirTotal, headTotal: e.headTotal, total: e.total, status: e.status, signedDate: e.signedDate };
   }).sort(function (x, y) {
     const a1 = x.total === '' || x.total == null ? -1 : Number(x.total), b1 = y.total === '' || y.total == null ? -1 : Number(y.total);
@@ -1751,6 +1751,17 @@ function getOfficeVisitReport_(p) {
   const row = findVisitReport_(p && p.id);
   if (!row) return { ok: false, error: 'التقرير غير موجود' };
   return { ok: true, report: visitReportOut_(fillHeavyCols_(VISIT_REPORT_SHEET_, [row], VR_HEAVY_)[0]) };
+}
+
+/* تقييم مسؤولة واحد كامل (مع التواقيع) لعرضه من لوحة إدارة التعليم */
+function getOfficeEval_(p) {
+  const a = loginSupervision_({ email: p && p.email, password: p && p.password });
+  if (!a.ok) return { ok: false, auth: true, error: a.error };
+  const row = findEval_(p && p.id);
+  if (!row) return { ok: false, error: 'التقييم غير موجود' };
+  const sg = evalSigsOfRow_(row);
+  if (!sg.ok) return sg;
+  return { ok: true, ev: evalOut_(row), sigs: { ok: true, directorSig: sg.directorSig, headSig: sg.headSig } };
 }
 
 function getArchiveFilesList_(p) {
@@ -2171,6 +2182,7 @@ function dispatch_(p, T0_) {
     case 'getArchiveFiles': return (getArchiveFilesList_(p));
     case 'getOfficeDashboard': return (getOfficeDashboard_(p));
     case 'getOfficeVisitReport': return (getOfficeVisitReport_(p));
+    case 'getOfficeEval': return (getOfficeEval_(p));
     case 'searchArchive': return (searchArchive_(p));
 
     case 'getAdminNotes': return (getAdminNotes_(p));
@@ -6065,6 +6077,10 @@ function getMasoulaEvalSigs_(p) {
     if (!auth.ok) return auth;
     if (String(row['اسم المركز']).trim() !== String(p.center).trim()) return { ok: false, error: 'هذا التقييم لا يتبع هذا المركز' };
   }
+  return evalSigsOfRow_(row);
+}
+
+function evalSigsOfRow_(row) {
   const sh = evalSheet_();
   const id = String(row['معرف']).trim();
   let r = row._row;
