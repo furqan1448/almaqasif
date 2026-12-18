@@ -1721,6 +1721,26 @@ function getOfficeDashboard_(p) {
     if (k === 'receive') nc.receive++; else if (k === 'reward' || k === 'fee') nc.delivery++; else nc.other++;
   });
   out.notices = nc;
+
+  // المتعاونات اللاتي لا يرغبن بالمكافأة: «إقرار عدم الرغبة» + إشعار تسليم محفوظ بعلامة «لا ترغب».
+  // مركز واحد = متعاونة واحدة (يُحتسب الأحدث فقط حتى لا يتكرر المركز).
+  const seenDecl_ = {};
+  out.declines = nrows.slice().reverse().filter(function (r) {
+    const isAck = String(r['النوع'] || '').trim() === 'إقرار';
+    return isAck || String(r['لا ترغب'] || '').trim() === 'نعم';
+  }).map(function (r) {
+    const isAck = String(r['النوع'] || '').trim() === 'إقرار';
+    return {
+      center: centerDisplay_(r['اسم المركز']),
+      name: String((isAck ? r['اسم المسلّمة'] : (r['اسم المستلمة'] || r['اسم المسلّمة'])) || '').trim(),
+      day: r['يوم الإرسال'] || '', date: r['تاريخ الإرسال'] || '',
+      image: r['رابط صورة الإشعار الموقع'] || r['رابط صورة الإشعار'] || ''
+    };
+  }).filter(function (x) {
+    if (seenDecl_[x.center]) return false;
+    seenDecl_[x.center] = true;
+    return true;
+  });
   return out;
 }
 

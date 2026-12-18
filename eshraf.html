@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;500;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;500;700;800&display=swap"></noscript>
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=17">
 </head>
 <body>
 
@@ -703,6 +703,7 @@ const OUT_ICONS = {
   masoulat: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M17 14.2c2.4 0 4 1.8 4 4.3"/></svg>',
   notices: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 21a2 2 0 0 0 4 0"/></svg>',
   difficulties: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>',
+  declines: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h8l4 4v14H7z"/><path d="M14 3v5h5"/><path d="M10 13l4 4M14 13l-4 4"/></svg>',
   star: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8 6.8 19.6l1-5.8-4.3-4.1 5.9-.8z"/></svg>'
 };
 
@@ -717,11 +718,14 @@ function renderOutTiles() {
   const net = inc.netProfit;
   const go = function (k) { return 'onclick="openOutDetail(\'' + k + '\')"'; };
   const netTxt = outNumAr(net);
+  const delivered = (Number(inc.totalHelperReward) || 0) + (Number(inc.totalFeeNotices) || 0);   // المكافآت + الرسوم
+  const declines = d.declines || [];
   const rows = [
     { k: 'visits', n: d.visits.length, t: 'الزيارات الميدانية', s: 'تقارير الزيارات مع عرض النموذج' },
     { k: 'masoulat', n: d.masoulat.length, t: 'مسؤولات المقاصف', s: 'بياناتهن الشخصية والوظيفية' },
     { k: 'notices', n: d.notices.total, t: 'الإشعارات', s: 'نماذج الاستلام والتسليم' },
-    { k: 'difficulties', n: d.difficulties, t: 'الصعوبات والمقترحات', s: 'ما ورد من المراكز والمسؤولات' }
+    { k: 'difficulties', n: d.difficulties, t: 'الصعوبات والمقترحات', s: 'ما ورد من المراكز والمسؤولات' },
+    { k: 'declines', n: declines.length, t: 'لا يرغبن بالمكافأة', s: 'عدد المتعاونات اللاتي وقّعن إقرار عدم الرغبة' }
   ];
   document.getElementById('outTiles').innerHTML =
     '<section class="od-hero">' +
@@ -732,7 +736,8 @@ function renderOutTiles() {
       '</div>' +
       '<div class="od-stats">' +
         '<button type="button" class="od-stat" data-k="revenue" ' + go('revenue') + '><div class="v">' + outEsc(outNumAr(inc.totalIncome)) + '</div><div class="l">إجمالي الإيرادات</div></button>' +
-        '<button type="button" class="od-stat" data-k="expenses" ' + go('expenses') + '><div class="v">' + outEsc(outNumAr(inc.totalExpenses)) + '</div><div class="l">إجمالي المصروفات</div></button>' +
+        '<button type="button" class="od-stat" data-k="expenses" ' + go('expenses') + '><div class="v">' + outEsc(outNumAr(inc.totalExpenses)) + '</div><div class="l">المصروفات التشغيلية</div></button>' +
+        '<button type="button" class="od-stat" data-k="delivered" ' + go('delivered') + '><div class="v">' + outEsc(outNumAr(delivered)) + '</div><div class="l">المبالغ المسلّمة</div></button>' +
         '<button type="button" class="od-stat" data-k="paid" ' + go('paid') + '><div class="v">' + outEsc(outNumAr(inc.totalCompanyPaid)) + '</div><div class="l">المسدد للمؤسسة</div></button>' +
       '</div>' +
     '</section>' +
@@ -795,17 +800,42 @@ function openOutDetail(k, keepScroll) {
     title = 'تقييمات مسؤولات المقاصف من الأعلى إلى الأقل';
     html = outTable(['الترتيب', 'المسؤولة', 'المركز', 'الفصل', 'درجة المديرة', 'درجة الوحدة', 'المجموع', 'الحالة'],
       d.evals.map(function (e, i) { return [i + 1, e.masoula, e.center, (e.term || '') + ' ' + (e.year || ''), e.dirTotal, e.headTotal, e.total, e.status]; }));
+  } else if (k === 'declines') {
+    const list = d.declines || [];
+    title = 'إقرارات عدم الرغبة في المكافأة (' + list.length + ')';
+    html = !list.length ? '<div style="color:#8a7d76;">لا توجد إقرارات.</div>' :
+      '<table class="log-table"><thead><tr><th>#</th><th>المركز</th><th>اسم المتعاونة</th><th>اليوم</th><th>التاريخ</th><th>الإقرار</th></tr></thead><tbody>' +
+      list.map(function (x, i) {
+        const link = x.image ? '<div class="row-actions"><a href="' + outEsc(x.image) + '" target="_blank" rel="noopener">عرض الإقرار</a></div>' : '—';
+        return '<tr><td>' + (i + 1) + '</td><td>' + outEsc(x.center) + '</td><td>' + outEsc(x.name) + '</td><td>' + outEsc(x.day) + '</td><td>' + outEsc(x.date) + '</td><td>' + link + '</td></tr>';
+      }).join('') + '</tbody></table>';
+  } else if (k === 'delivered') {
+    const inc = d.income;
+    const rewardCat = 'مكافأة المتعاونة';
+    title = 'المبالغ المسلّمة — المكافآت والرسوم';
+    const total = (Number(inc.totalHelperReward) || 0) + (Number(inc.totalFeeNotices) || 0);
+    html = '<div style="margin-bottom:12px;">' + outTable(['البيان', 'المبلغ (ريال)'], [
+      ['مكافأة المتعاونة', outNum(inc.totalHelperReward)],
+      ['رسوم حفل تحفيظ الصغار', outNum(inc.totalFeeNotices)],
+      ['إجمالي المبالغ المسلّمة', outNum(total)]
+    ]) + '</div>';
+    const dl = (inc.receipts || []).filter(function (r) { return r.kindLabel !== 'استلام'; });
+    html += '<h4 style="color:var(--maroon);">إشعارات التسليم (مكافآت ورسوم)</h4>' +
+      outTable(['النوع', 'المركز', 'التاريخ', 'المبلغ', 'الحالة'], dl.map(function (r) { return [r.kindLabel, r.center, r.date, outNum(r.amount), r.status]; }));
+    const manual = (inc.items || []).filter(function (i) { return i.cat === rewardCat; });
+    if (manual.length) html += '<h4 style="color:var(--maroon);">بنود مكافأة مسجّلة يدويًا</h4>' +
+      outTable(['البند', 'البيان', 'المبلغ', 'اليوم', 'التاريخ'], manual.map(function (i) { return [i.cat, i.desc, outNum(i.amount), i.day, i.date]; }));
   } else {
     const inc = d.income;
-    title = 'قائمة الدخل' + (k === 'revenue' ? ' — الإيرادات' : k === 'expenses' ? ' — المصروفات' : k === 'paid' ? ' — المسدد للمؤسسة' : ' — صافي الربح');
-    const sums = [['إجمالي الإيرادات', inc.totalIncome], ['أرباح أخرى', inc.totalOtherProfit], ['إجمالي المصروفات', inc.totalExpenses],
+    title = 'قائمة الدخل' + (k === 'revenue' ? ' — الإيرادات' : k === 'expenses' ? ' — المصروفات التشغيلية' : k === 'paid' ? ' — المسدد للمؤسسة' : ' — صافي الربح');
+    const sums = [['إجمالي الإيرادات', inc.totalIncome], ['أرباح أخرى', inc.totalOtherProfit], ['المصروفات التشغيلية', inc.totalExpenses],
       ['مكافأة المتعاونة', inc.totalHelperReward], ['رسوم حفل تحفيظ الصغار', inc.totalFeeNotices], ['المسدد للمؤسسة', inc.totalCompanyPaid], ['صافي الربح', inc.netProfit]];
     html = '<div style="margin-bottom:12px;">' + outTable(['البيان', 'المبلغ (ريال)'], sums.map(function (s) { return [s[0], outNum(s[1])]; })) + '</div>';
     let items = inc.items;
     if (k === 'revenue') items = items.filter(function (i) { return i.cat === 'إيراد'; });
     if (k === 'expenses') items = items.filter(function (i) { return i.cat === 'مصروفات'; });
     if (k === 'paid') items = items.filter(function (i) { return i.cat === 'تسديد شركة أعمال الإخلاص'; });
-    if (k === 'revenue') html += '<h4 style="color:var(--maroon);">إشعارات الاستلام</h4>' + outTable(['النوع', 'المركز', 'التاريخ', 'المبلغ', 'الحالة'], inc.receipts.map(function (r) { return [r.kindLabel, r.center, r.date, outNum(r.amount), r.status]; }));
+    if (k === 'revenue') html += '<h4 style="color:var(--maroon);">إشعارات الاستلام</h4>' + outTable(['النوع', 'المركز', 'التاريخ', 'المبلغ', 'الحالة'], inc.receipts.filter(function (r) { return r.kindLabel === 'استلام'; }).map(function (r) { return [r.kindLabel, r.center, r.date, outNum(r.amount), r.status]; }));
     html += '<h4 style="color:var(--maroon);">البنود</h4>' + outTable(['البند', 'البيان', 'المبلغ', 'اليوم', 'التاريخ'], items.map(function (i) { return [i.cat, i.desc, outNum(i.amount), i.day, i.date]; }));
   }
   document.getElementById('outDetailTitle').textContent = title;
