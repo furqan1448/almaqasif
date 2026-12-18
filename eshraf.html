@@ -42,23 +42,11 @@
     <button class="logout" onclick="logout()">خروج</button>
   </div>
 
-  <div class="admin-tabs">
-    <button class="tab-btn active" data-tab="outputsTab" onclick="showAdminTab('outputsTab')">لوحة المخرجات</button>
-    <button class="tab-btn" data-tab="noticesTab" onclick="showAdminTab('noticesTab')">الإشعارات</button>
-    <button class="tab-btn" data-tab="salesTab" onclick="showAdminTab('salesTab')">المبيعات</button>
-    <button class="tab-btn" data-tab="returnsTab" onclick="showAdminTab('returnsTab')">المرتجعات</button>
-    <button class="tab-btn" data-tab="invoicesTab" onclick="showAdminTab('invoicesTab')">الفواتير</button>
-    <button class="tab-btn" data-tab="attendanceTab" onclick="showAdminTab('attendanceTab')">الحضور</button>
-    <button class="tab-btn" data-tab="statsTab" onclick="showAdminTab('statsTab')">الإحصائيات</button>
-    <button class="tab-btn" data-tab="attachmentsTab" onclick="showAdminTab('attachmentsTab')">المرفقات</button>
-    <button class="tab-btn" data-tab="difficultiesTab" onclick="showAdminTab('difficultiesTab')">الصعوبات والمقترحات</button>
-    <button class="tab-btn" data-tab="officeAttachmentsTab" onclick="showAdminTab('officeAttachmentsTab')">مرفقات المكتب</button>
-  </div>
-
   <div class="wrap">
 
     <!-- ===== تبويب: لوحة المخرجات (عرض فقط) ===== -->
     <div id="outputsTab" class="admin-tab-panel">
+      <h2 style="margin:0 0 12px;color:var(--maroon);font-family:'Amiri',serif;">مخرجات وحدة المقاصف</h2>
       <div class="card">
         <label>عرض بيانات</label>
         <select id="outTermSelect" onchange="loadOutputs(true)"><option value="">الفصل الحالي</option></select>
@@ -69,13 +57,17 @@
         <h3 style="margin-top:0;color:var(--maroon);" id="outDetailTitle"></h3>
         <div id="outDetailBody" style="overflow-x:auto;"></div>
       </div>
+      <div class="card" id="officeNoteCard">
+        <h3 style="margin-top:0;color:var(--maroon);">إرسال ملاحظة إلى إدارة وحدة المقاصف</h3>
+        <textarea id="officeNoteText" rows="4" placeholder="اكتبي ملاحظتك هنا..."></textarea>
+        <button class="btn" id="officeNoteBtn" onclick="sendOfficeNote()" style="margin-top:10px;">إرسال</button>
+        <div class="success-msg" id="officeNoteOk">تم إرسال الملاحظة إلى إدارة وحدة المقاصف ✅</div>
+      </div>
     </div>
 
     <!-- ===== تبويب: الإشعارات ===== -->
     <div id="noticesTab" class="admin-tab-panel hidden">
-      <div class="card" id="alertCard" style="display:none;border-right:5px solid var(--pending);">
-        <strong style="color:var(--pending);">يوجد <span id="alertCount">0</span> إشعار بانتظار الاطلاع</strong>
-      </div>
+      <a class="back-link" onclick="showAdminTab('outputsTab')">⟵ رجوع إلى مخرجات وحدة المقاصف</a>
 
       <div id="listView">
         <div class="card">
@@ -100,11 +92,11 @@
           </div>
         </div>
         <div class="card">
-          <h3 style="margin-top:0;color:var(--maroon);">إشعارات بانتظار الاطلاع</h3>
+          <h3 style="margin-top:0;color:var(--maroon);">إشعارات قيد المراجعة لدى إدارة الوحدة</h3>
           <div id="pendingList">جاري التحميل...</div>
         </div>
         <div class="card">
-          <h3 style="margin-top:0;color:var(--maroon);">إشعارات تم الاطلاع عليها</h3>
+          <h3 style="margin-top:0;color:var(--maroon);">إشعارات تمت مراجعتها</h3>
           <div id="doneList">جاري التحميل...</div>
         </div>
       </div>
@@ -119,141 +111,12 @@
       </div>
     </div>
 
-    <!-- ===== تبويب: المبيعات ===== -->
-    <div id="salesTab" class="admin-tab-panel hidden">
-      <div class="card">
-        <h3 style="margin-top:0;color:var(--maroon);">سجل البيع اليومي لكل مركز</h3>
-        <div class="select-row">
-          <div>
-            <label>اختاري المركز</label>
-            <select id="salesCenterSelect" onchange="loadCenterSales()"><option value="">جاري التحميل...</option></select>
-          </div>
-        </div>
-        <table class="log-table" id="salesTable">
-          <thead><tr><th>المركز</th><th>اليوم</th><th>التاريخ</th><th>الوقت</th><th>المبلغ</th><th>ملاحظات</th></tr></thead>
-          <tbody id="salesTbody"><tr><td colspan="6">اختاري مركز أو "عرض جميع المراكز"</td></tr></tbody>
-          <tfoot><tr><td colspan="4">الإجمالي</td><td id="salesTotal">0</td><td></td></tr></tfoot>
-        </table>
-        <div class="export-row">
-          <button class="btn outline" onclick="exportCurrentSales()">⬇️ Excel</button>
-          <button class="btn outline" onclick="printCurrentSales()">🖨️ PDF</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- ===== تبويب: المرتجعات ===== -->
-    <div id="returnsTab" class="admin-tab-panel hidden">
-      <div class="card">
-        <h3 style="margin-top:0;color:var(--maroon);">↩️ البضائع المرتجعة لكل مركز</h3>
-        <div class="select-row">
-          <div>
-            <label>اختاري المركز</label>
-            <select id="returnsCenterSelect" onchange="loadCenterReturns()"><option value="">جاري التحميل...</option></select>
-          </div>
-        </div>
-        <table class="log-table" id="returnsTable">
-          <thead><tr><th>المركز</th><th>اليوم</th><th>التاريخ</th><th>الصنف</th><th>الكمية</th><th>القيمة</th><th>ملاحظات</th></tr></thead>
-          <tbody id="returnsTbody"><tr><td colspan="7">اختاري مركز أو "عرض جميع المراكز"</td></tr></tbody>
-          <tfoot><tr><td colspan="5">إجمالي المرتجعات</td><td id="returnsTotal">0</td><td></td></tr></tfoot>
-        </table>
-        <div class="export-row">
-          <button class="btn outline" onclick="exportCurrentReturns()">⬇️ Excel</button>
-          <button class="btn outline" onclick="printCurrentReturns()">🖨️ PDF</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- ===== تبويب: الفواتير ===== -->
-    <div id="invoicesTab" class="admin-tab-panel hidden">
-      <div class="card">
-        <h3 style="margin-top:0;color:var(--maroon);">بيان الفواتير لكل مركز</h3>
-        <div class="select-row">
-          <div>
-            <label>اختاري المركز</label>
-            <select id="invoicesCenterSelect" onchange="loadCenterInvoices()"><option value="">جاري التحميل...</option></select>
-          </div>
-        </div>
-        <div class="table-scroll"><table class="log-table" id="invoicesTable">
-          <thead><tr><th>المركز</th><th>النوع</th><th>رقم الفاتورة</th><th>اليوم</th><th>التاريخ</th><th>رأس المال</th><th>الربح</th><th>المبلغ الإجمالي</th><th>المرتجعات</th><th>ملاحظات</th></tr></thead>
-          <tbody id="invoicesTbody"><tr><td colspan="10">اختاري مركز أو "عرض جميع المراكز"</td></tr></tbody>
-        </table></div>
-        <div id="invoicesSummary"></div>
-        <div class="export-row">
-          <button class="btn outline" onclick="exportCurrentInvoices()">⬇️ Excel</button>
-          <button class="btn outline" onclick="printCurrentInvoices()">🖨️ PDF</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- ===== تبويب: الحضور ===== -->
-    <div id="attendanceTab" class="admin-tab-panel hidden">
-      <div class="card">
-        <h3 style="margin-top:0;color:var(--maroon);">حضور اجتماع المسؤولات</h3>
-        <label>تاريخ الاجتماع</label>
-        <input type="date" id="attendanceDate" onchange="loadAttendanceChecklist()">
-        <div class="attendance-checklist" id="attendanceChecklist">جاري التحميل...</div>
-      </div>
-    </div>
-
-    <!-- ===== تبويب: الإحصائيات ===== -->
-    <div id="statsTab" class="admin-tab-panel hidden">
-      <div class="stat-hero">
-        <div class="label">إجمالي إيرادات المقاصف</div>
-        <div class="amount" id="totalRevenueVal">0 ريال</div>
-      </div>
-      <div class="card">
-        <h3 style="margin-top:0;color:var(--maroon);">ترتيب المراكز حسب الإيرادات</h3>
-        <div id="chartWrap">جاري التحميل...</div>
-      </div>
-    </div>
-
-    <!-- ===== تبويب: المرفقات (مشتركة مع المراكز والمسؤولات - للاطلاع فقط) ===== -->
-    <div id="attachmentsTab" class="admin-tab-panel hidden">
-      <div class="card">
-        <h3 style="margin-top:0;color:var(--maroon);">المرفقات المشتركة</h3>
-        <p style="color:#8a7d76;font-size:0.9rem;margin-top:0;">مرفقات أضافتها المراكز أو المسؤولات أو إدارة المقاصف - للاطلاع فقط.</p>
-        <div id="attachmentsList">جاري التحميل...</div>
-      </div>
-    </div>
-
     <!-- ===== تبويب: الصعوبات والمقترحات (للاطلاع فقط) ===== -->
     <div id="difficultiesTab" class="admin-tab-panel hidden">
+      <a class="back-link" onclick="showAdminTab('outputsTab')">⟵ رجوع إلى مخرجات وحدة المقاصف</a>
       <div class="card">
         <h3 style="margin-top:0;color:var(--maroon);">الصعوبات والمقترحات الواردة</h3>
         <div id="difficultiesList">جاري التحميل...</div>
-      </div>
-    </div>
-
-    <!-- ===== تبويب: مرفقات المكتب (خاصة بمكتب إشراف الداخل فقط) ===== -->
-    <div id="officeAttachmentsTab" class="admin-tab-panel hidden">
-      <div class="card">
-        <h3 style="margin-top:0;color:var(--maroon);">إضافة مرفق خاص بالمكتب</h3>
-        <label>عنوان المرفق</label>
-        <input type="text" id="officeAttachTitle" placeholder="مثال: تقرير الزيارة الميدانية">
-        <label>نوع المرفق</label>
-        <div style="display:flex;gap:18px;margin-bottom:6px;">
-          <label style="display:flex;align-items:center;gap:6px;font-weight:normal;">
-            <input type="radio" name="officeAttachKind" value="link" checked onchange="toggleOfficeAttachKind()"> رابط
-          </label>
-          <label style="display:flex;align-items:center;gap:6px;font-weight:normal;">
-            <input type="radio" name="officeAttachKind" value="file" onchange="toggleOfficeAttachKind()"> ملف
-          </label>
-        </div>
-        <div id="officeAttachLinkRow">
-          <label>الرابط</label>
-          <input type="url" id="officeAttachLink" placeholder="https://...">
-        </div>
-        <div id="officeAttachFileRow" class="hidden">
-          <label>الملف</label>
-          <input type="file" id="officeAttachFile">
-        </div>
-        <button class="btn" id="officeAttachSubmitBtn" onclick="submitOfficeAttachment()">حفظ المرفق</button>
-        <div class="success-msg" id="officeAttachSuccess">تم إضافة المرفق بنجاح ✅</div>
-      </div>
-
-      <div class="card">
-        <h3 style="margin-top:0;color:var(--maroon);">مرفقات المكتب</h3>
-        <div id="officeAttachmentsList">جاري التحميل...</div>
       </div>
     </div>
 
@@ -262,9 +125,13 @@
 
 <canvas id="noticeCanvas" width="900" height="560" style="display:none;"></canvas>
 
+<div style="position:fixed;top:0;left:0;width:0;height:0;overflow:hidden;z-index:-1;">
+  <div id="vrPdfHost" style="width:1123px;background:#fff;"></div>
+</div>
 <script src="logo-config.js"></script>
 <script src="config.js?v=16"></script>
 <script>
+let OUT_DATA = null, OUT_ACTIVE = '';
 let isLoggedIn = sessionStorage.getItem('maqasif_supervision') === 'yes';
 let allPending = [];
 let currentNotice = null;
@@ -316,27 +183,14 @@ function showAdminTab(tabId) {
   document.querySelectorAll('.admin-tab-panel').forEach(function (el) {
     el.classList.toggle('hidden', el.id !== tabId);
   });
-  document.querySelectorAll('.tab-btn').forEach(function (btn) {
-    btn.classList.toggle('active', btn.getAttribute('data-tab') === tabId);
-  });
   if (tabId === 'outputsTab') loadOutputs();
-  if (tabId === 'statsTab') loadStats();
-  if (tabId === 'attendanceTab') loadAttendanceChecklist();
-  if (tabId === 'salesTab') loadCenterSales();
-  if (tabId === 'returnsTab') loadCenterReturns();
-  if (tabId === 'invoicesTab') loadCenterInvoices();
-  if (tabId === 'attachmentsTab') loadAttachments();
   if (tabId === 'difficultiesTab') loadDifficultiesAdmin();
-  if (tabId === 'officeAttachmentsTab') loadOfficeAttachments();
 }
 
 /* -------- تحميل قوائم المراكز في كل القوائم المنسدلة -------- */
 function loadCentersDropdowns() {
   callApi('getCenters').then(function (r) {
     centersListCache = r.centers || [];
-    fillCenterSelect('salesCenterSelect');
-    fillCenterSelect('returnsCenterSelect');
-    fillCenterSelect('invoicesCenterSelect');
     fillCenterSelect('noticeCenterFilter');
   });
 }
@@ -369,14 +223,6 @@ function loadPending() {
     allNoticesPending = r.pending || [];
     allNoticesDone = r.done || [];
     allPending = allNoticesPending; // توافق مع بقية الكود
-
-    const alertCard = document.getElementById('alertCard');
-    if (allNoticesPending.length > 0) {
-      alertCard.style.display = 'block';
-      document.getElementById('alertCount').textContent = allNoticesPending.length;
-    } else {
-      alertCard.style.display = 'none';
-    }
 
     renderNoticeLists();
 
@@ -428,7 +274,7 @@ function renderNoticeLists() {
 
   const pendingBox = document.getElementById('pendingList');
   if (!pendingFiltered.length) {
-    pendingBox.innerHTML = '<p style="color:#8a7d76;">لا توجد إشعارات بانتظار الاطلاع</p>';
+    pendingBox.innerHTML = '<p style="color:#8a7d76;">لا توجد إشعارات قيد المراجعة</p>';
   } else {
     pendingBox.innerHTML = '';
     const pendingBoxTotals = buildNoticesTotalsBar_(pendingFiltered, true);
@@ -440,7 +286,7 @@ function renderNoticeLists() {
 
   const doneBox = document.getElementById('doneList');
   if (!doneFiltered.length) {
-    doneBox.innerHTML = '<p style="color:#8a7d76;">لا توجد إشعارات تم الاطلاع عليها بعد</p>';
+    doneBox.innerHTML = '<p style="color:#8a7d76;">لا توجد إشعارات تمت مراجعتها بعد</p>';
   } else {
     doneBox.innerHTML = '';
     const doneBoxTotals = buildNoticesTotalsBar_(doneFiltered, true);
@@ -466,14 +312,14 @@ function buildNoticeRow_(n, isPending) {
       '<div class="meta">' + (String(n['لا ترغب'] || '') === 'نعم' ? '<b style="color:#8C1A2C;">المتعاونة لا ترغب في المكافأة</b>' : Number(n['المبلغ']).toFixed(2) + ' ريال') + ' · ' + timeInfo + '</div>' +
       salesInfo +
     '</div>' +
-    '<span class="status-pill ' + (isPending ? 'pending' : 'done') + '">' + (isPending ? 'بانتظار الاطلاع' : 'تم الاطلاع') + '</span>';
+    '<span class="status-pill ' + (isPending ? 'pending' : 'done') + '">' + (isPending ? 'قيد المراجعة' : 'تمت المراجعة') + '</span>';
   return div;
 }
 
 function openDetail(notice) {
   currentNotice = notice;
   document.getElementById('detailNoticeImg').src = notice['رابط صورة الإشعار الموقع'] || notice['رابط صورة الإشعار'];
-  document.getElementById('detailStatus').textContent = notice['الحالة'] === 'بانتظار الاطلاع' ? 'بانتظار الاطلاع' : 'تم الاطلاع';
+  document.getElementById('detailStatus').textContent = notice['الحالة'] === 'بانتظار الاطلاع' ? 'قيد المراجعة لدى إدارة الوحدة' : 'تمت المراجعة';
   document.getElementById('listView').classList.add('hidden');
   document.getElementById('detailView').classList.remove('hidden');
 }
@@ -714,7 +560,7 @@ function loadDifficultiesAdmin() {
   const box = document.getElementById('difficultiesList');
   box.innerHTML = 'جاري التحميل...';
   callApi('getDifficulties', {}).then(function (r) {
-    const list = r.items || [];
+    const list = (r.items || []).filter(function (x) { return x['النوع'] !== 'ملاحظة من مكتب الإشراف'; });
     if (!r.ok || !list.length) {
       box.innerHTML = 'لا توجد صعوبات أو مقترحات بعد';
       return;
@@ -823,7 +669,6 @@ function deleteOfficeAttachmentRow(row) {
 }
 
 /* ================= لوحة المخرجات (عرض فقط) ================= */
-let OUT_DATA = null, OUT_ACTIVE = '';
 function outEsc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]; }); }
 function outNum(n) { const x = Number(n) || 0; return (Math.round(x * 100) / 100).toLocaleString('en-US'); }
 function outCred() { try { return JSON.parse(sessionStorage.getItem('maqasif_sup_cred') || 'null'); } catch (e) { return null; } }
@@ -862,7 +707,8 @@ function renderOutTiles() {
     { k: 'visits', n: d.visits.length, l: 'الزيارات الميدانية' },
     { k: 'masoulat', n: d.masoulat.length, l: 'مسؤولات المقاصف' },
     { k: 'evals', n: top ? outNum(top.total) : '—', l: 'أعلى تقييم مسؤولة', sub: top ? top.masoula : 'لا توجد تقييمات معتمدة' },
-    { k: 'notices', n: d.notices.total, l: 'الإشعارات', sub: d.notices.pending ? d.notices.pending + ' بانتظار الاطلاع' : '' },
+    { k: 'notices', n: d.notices.total, l: 'الإشعارات' },
+    { k: 'difficulties', n: d.difficulties, l: 'الصعوبات والمقترحات' },
     { k: 'revenue', n: outNum(d.income.totalIncome), l: 'إجمالي الإيرادات', cls: 'money' },
     { k: 'expenses', n: outNum(d.income.totalExpenses), l: 'إجمالي المصروفات', cls: 'money' },
     { k: 'paid', n: outNum(d.income.totalCompanyPaid), l: 'المسدد للمؤسسة', cls: 'money' },
@@ -885,9 +731,10 @@ function outTable(heads, rows) {
 function openOutDetail(k, keepScroll) {
   const d = OUT_DATA; if (!d) return;
   if (k === 'notices') { showAdminTab('noticesTab'); return; }
+  if (k === 'difficulties') { showAdminTab('difficultiesTab'); return; }
   OUT_ACTIVE = k;
   document.querySelectorAll('.out-tile').forEach(function (b) { b.classList.remove('active'); });
-  const idx = ['canteens', 'nocanteens', 'visits', 'masoulat', 'evals', 'notices', 'revenue', 'expenses', 'paid', 'net'].indexOf(k);
+  const idx = ['canteens', 'nocanteens', 'visits', 'masoulat', 'evals', 'notices', 'difficulties', 'revenue', 'expenses', 'paid', 'net'].indexOf(k);
   const tileEl = document.querySelectorAll('.out-tile')[idx]; if (tileEl) tileEl.classList.add('active');
   let title = '', html = '';
   if (k === 'canteens' || k === 'nocanteens') {
@@ -897,8 +744,12 @@ function openOutDetail(k, keepScroll) {
     html = outTable(['#', 'المركز', 'الفترة', 'ملاحظات'], list.map(function (c, i) { return [i + 1, c.center, c.period, c.notes]; }));
   } else if (k === 'visits') {
     title = 'تقارير الزيارات الميدانية (' + d.visits.length + ')';
-    html = outTable(['المركز', 'نوع الزيارة', 'رقم الزيارة', 'اليوم', 'التاريخ', 'الملاحظات', 'التوصية', 'الحالة'],
-      d.visits.map(function (v) { return [v.center, v.visitType, v.visitNumber, v.day, v.hijri || v.sentDate, v.notes.join(' • '), v.recommendation, v.status]; }));
+    html = !d.visits.length ? '<div style="color:#8a7d76;">لا توجد بيانات.</div>' :
+      '<table class="log-table"><thead><tr><th>المركز</th><th>نوع الزيارة</th><th>رقم الزيارة</th><th>اليوم</th><th>التاريخ</th><th>الملاحظات</th><th>التوصية</th><th>النموذج</th></tr></thead><tbody>' +
+      d.visits.map(function (v) {
+        return '<tr><td>' + outEsc(v.center) + '</td><td>' + outEsc(v.visitType) + '</td><td>' + outEsc(v.visitNumber) + '</td><td>' + outEsc(v.day) + '</td><td>' + outEsc(v.hijri || v.sentDate) +
+          '</td><td>' + outEsc(v.notes.join(' • ')) + '</td><td>' + outEsc(v.recommendation) + '</td><td><div class="row-actions"><a href="#" onclick="viewOfficeVisit(\'' + outEsc(v.id) + '\'); return false;">عرض النموذج</a></div></td></tr>';
+      }).join('') + '</tbody></table>';
   } else if (k === 'masoulat') {
     title = 'مسؤولات المقاصف (' + d.masoulat.length + ')';
     html = outTable(['الاسم', 'المركز', 'الجوال', 'المؤهل العلمي', 'التخصص', 'المؤهل في القرآن', 'سنوات الخبرة', 'الحالة الاجتماعية', 'تاريخ الميلاد'],
@@ -925,6 +776,48 @@ function openOutDetail(k, keepScroll) {
   const card = document.getElementById('outDetailCard');
   card.classList.remove('hidden');
   if (!keepScroll) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function offVrOpts(rep) {
+  const f = rep.data || {};
+  const hijriDate = (f.hijriDay ? toArabicDigits(f.hijriDay) : '  ') + ' / ' + (f.hijriMonth || '') + (f.year ? ' / ' + toArabicDigits(f.year) + 'هـ' : '');
+  const notes = (f.notesLines || []).map(function (l) { return String(l || '').trim(); }).filter(Boolean);
+  return {
+    center: String(f.center || '').trim(), year: f.year || '', term: f.term || 'الأول',
+    morning: !!f.morning, evening: !!f.evening, day: f.day || '', hijriDate: hijriDate,
+    visitType: f.visitType || 'تقييم', visitNumber: f.visitNumber || '',
+    notesLines: notes.length ? notes : [''], recommendation: f.recommendation || '',
+    centerHeadName: rep.signerName || f.centerHeadName || '', headName: f.headName || 'فاطمة مبارك الكثيري',
+    signatureDataUrl: rep.headSignature || '', sigScale: (Number(f.sigScale) || 100) / 100,
+    directorSignatureDataUrl: rep.directorSignature || ''
+  };
+}
+
+function viewOfficeVisit(id) {
+  const cred = outCred();
+  if (!cred) return;
+  callApi('getOfficeVisitReport', { email: cred.email, password: cred.password, id: id }).then(function (r) {
+    if (!r || !r.ok) { alert((r && r.error) || 'تعذّر تحميل التقرير'); return; }
+    viewVisitReportWindow(offVrOpts(r.report));
+  }).catch(function () { alert('تعذّر الاتصال بالخادم'); });
+}
+
+function sendOfficeNote() {
+  const cred = outCred();
+  const ta = document.getElementById('officeNoteText');
+  const text = ta.value.trim();
+  if (!cred) return;
+  if (!text) { alert('اكتبي الملاحظة أولاً'); return; }
+  const btn = document.getElementById('officeNoteBtn');
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
+  callApi('sendOfficeNote', { email: cred.email, password: cred.password, text: text, rid: 'on' + Date.now() + Math.random().toString(36).slice(2, 8) }).then(function (r) {
+    btn.disabled = false; btn.textContent = 'إرسال';
+    if (r && r.ok) {
+      ta.value = '';
+      const ok = document.getElementById('officeNoteOk');
+      ok.style.display = 'block'; setTimeout(function () { ok.style.display = 'none'; }, 4000);
+    } else { alert((r && r.error) || 'تعذّر إرسال الملاحظة'); }
+  }).catch(function () { btn.disabled = false; btn.textContent = 'إرسال'; alert('تعذّر الاتصال بالخادم'); });
 }
 </script>
 </body>
