@@ -850,3 +850,21 @@ input.as-select::placeholder { color: var(--ink); opacity: 1; }
 /* إزالة التمويج/الأقواس الزخرفية من الشريط العلوي فقط */
 .topbar::before, .topbar::after, .hero::before, .hero::after { content: none !important; display: none !important; }
 .topbar { background-image: linear-gradient(160deg, #9B1F33 0%, #6F1222 100%) !important; }
+
+
+/* ===== لوحة مخرجات مكتب الإشراف ===== */
+.out-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.out-tile {
+  background: #fff; border: 1px solid var(--gold-light); border-radius: 16px; padding: 16px 12px;
+  text-align: center; cursor: pointer; box-shadow: var(--shadow); font-family: inherit;
+  transition: transform .15s ease, border-color .15s ease; color: inherit;
+}
+.out-tile:hover, .out-tile.active { transform: translateY(-2px); border-color: var(--maroon); }
+.out-tile.active { background: #fbf3f3; }
+.out-tile .num { font-family: 'Amiri', serif; font-size: 1.9rem; font-weight: 700; color: var(--maroon); line-height: 1.3; }
+.out-tile .num.sm { font-size: 1.15rem; }
+.out-tile .lbl { font-size: 0.85rem; color: #6b5d57; margin-top: 4px; }
+.out-tile .sub { font-size: 0.75rem; color: #8a7d76; margin-top: 2px; }
+.out-tile.money .num { font-size: 1.5rem; }
+.out-tile.pos .num { color: #2e7d32; }
+.out-tile.neg .num { color: #b00020; }

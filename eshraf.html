@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;500;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;500;700;800&display=swap"></noscript>
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 
@@ -43,7 +43,8 @@
   </div>
 
   <div class="admin-tabs">
-    <button class="tab-btn active" data-tab="noticesTab" onclick="showAdminTab('noticesTab')">الإشعارات</button>
+    <button class="tab-btn active" data-tab="outputsTab" onclick="showAdminTab('outputsTab')">لوحة المخرجات</button>
+    <button class="tab-btn" data-tab="noticesTab" onclick="showAdminTab('noticesTab')">الإشعارات</button>
     <button class="tab-btn" data-tab="salesTab" onclick="showAdminTab('salesTab')">المبيعات</button>
     <button class="tab-btn" data-tab="returnsTab" onclick="showAdminTab('returnsTab')">المرتجعات</button>
     <button class="tab-btn" data-tab="invoicesTab" onclick="showAdminTab('invoicesTab')">الفواتير</button>
@@ -56,8 +57,22 @@
 
   <div class="wrap">
 
+    <!-- ===== تبويب: لوحة المخرجات (عرض فقط) ===== -->
+    <div id="outputsTab" class="admin-tab-panel">
+      <div class="card">
+        <label>عرض بيانات</label>
+        <select id="outTermSelect" onchange="loadOutputs(true)"><option value="">الفصل الحالي</option></select>
+      </div>
+      <div id="outStatus" style="color:#8a7d76;margin:8px 0;">جارٍ التحميل...</div>
+      <div class="out-grid" id="outTiles"></div>
+      <div class="card hidden" id="outDetailCard">
+        <h3 style="margin-top:0;color:var(--maroon);" id="outDetailTitle"></h3>
+        <div id="outDetailBody" style="overflow-x:auto;"></div>
+      </div>
+    </div>
+
     <!-- ===== تبويب: الإشعارات ===== -->
-    <div id="noticesTab" class="admin-tab-panel">
+    <div id="noticesTab" class="admin-tab-panel hidden">
       <div class="card" id="alertCard" style="display:none;border-right:5px solid var(--pending);">
         <strong style="color:var(--pending);">يوجد <span id="alertCount">0</span> إشعار بانتظار الاطلاع</strong>
       </div>
@@ -277,6 +292,7 @@ function doLogin() {
       return;
     }
     sessionStorage.setItem('maqasif_supervision', 'yes');
+    try { sessionStorage.setItem('maqasif_sup_cred', JSON.stringify({ email: email, password: password })); } catch (e) {}
     showDashboard();
   });
 }
@@ -292,6 +308,7 @@ function showDashboard() {
   document.getElementById('dashScreen').classList.remove('hidden');
   loadPending();
   loadCentersDropdowns();
+  loadOutputs();
 }
 
 /* -------- التبويبات -------- */
@@ -302,6 +319,7 @@ function showAdminTab(tabId) {
   document.querySelectorAll('.tab-btn').forEach(function (btn) {
     btn.classList.toggle('active', btn.getAttribute('data-tab') === tabId);
   });
+  if (tabId === 'outputsTab') loadOutputs();
   if (tabId === 'statsTab') loadStats();
   if (tabId === 'attendanceTab') loadAttendanceChecklist();
   if (tabId === 'salesTab') loadCenterSales();
@@ -802,6 +820,111 @@ function deleteOfficeAttachmentRow(row) {
   callApi('deleteAttachment', { row: row, store: 'مرفقات الإشراف' }).then(function (r) {
     if (r.ok) loadOfficeAttachments();
   });
+}
+
+/* ================= لوحة المخرجات (عرض فقط) ================= */
+let OUT_DATA = null, OUT_ACTIVE = '';
+function outEsc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]; }); }
+function outNum(n) { const x = Number(n) || 0; return (Math.round(x * 100) / 100).toLocaleString('en-US'); }
+function outCred() { try { return JSON.parse(sessionStorage.getItem('maqasif_sup_cred') || 'null'); } catch (e) { return null; } }
+
+function loadOutputs(force) {
+  const st = document.getElementById('outStatus');
+  const cred = outCred();
+  if (!cred) { sessionStorage.removeItem('maqasif_supervision'); location.reload(); return; }
+  if (OUT_DATA && !force) { renderOutTiles(); return; }
+  st.textContent = 'جارٍ التحميل...';
+  const term = document.getElementById('outTermSelect').value;
+  callApi('getOfficeDashboard', { email: cred.email, password: cred.password, term: term, _t: Date.now() }).then(function (r) {
+    if (!r || !r.ok) { st.textContent = (r && r.error) || 'تعذّر تحميل اللوحة'; return; }
+    st.textContent = '';
+    OUT_DATA = r;
+    renderOutTiles();
+  }).catch(function () { st.textContent = 'تعذّر الاتصال بالخادم'; });
+  if (!document.getElementById('outTermSelect').dataset.filled) {
+    document.getElementById('outTermSelect').dataset.filled = '1';
+    callApi('getTermsList', {}).then(function (t) {
+      const sel = document.getElementById('outTermSelect');
+      (t && t.terms || []).forEach(function (x) { const o = document.createElement('option'); o.value = x; o.textContent = x; sel.appendChild(o); });
+    });
+  }
+}
+
+function renderOutTiles() {
+  const d = OUT_DATA; if (!d) return;
+  const withC = d.canteens.filter(function (c) { return c.has; }).length;
+  const noC = d.canteens.length - withC;
+  const top = d.evals.filter(function (e) { return e.total !== '' && e.total != null; })[0];
+  const net = d.income.netProfit;
+  const tiles = [
+    { k: 'canteens', n: withC, l: 'عدد المقاصف' },
+    { k: 'nocanteens', n: noC, l: 'مراكز لا يوجد بها مقصف' },
+    { k: 'visits', n: d.visits.length, l: 'الزيارات الميدانية' },
+    { k: 'masoulat', n: d.masoulat.length, l: 'مسؤولات المقاصف' },
+    { k: 'evals', n: top ? outNum(top.total) : '—', l: 'أعلى تقييم مسؤولة', sub: top ? top.masoula : 'لا توجد تقييمات معتمدة' },
+    { k: 'notices', n: d.notices.total, l: 'الإشعارات', sub: d.notices.pending ? d.notices.pending + ' بانتظار الاطلاع' : '' },
+    { k: 'revenue', n: outNum(d.income.totalIncome), l: 'إجمالي الإيرادات', cls: 'money' },
+    { k: 'expenses', n: outNum(d.income.totalExpenses), l: 'إجمالي المصروفات', cls: 'money' },
+    { k: 'paid', n: outNum(d.income.totalCompanyPaid), l: 'المسدد للمؤسسة', cls: 'money' },
+    { k: 'net', n: outNum(net), l: 'صافي الربح', cls: 'money ' + (net < 0 ? 'neg' : 'pos') }
+  ];
+  document.getElementById('outTiles').innerHTML = tiles.map(function (t) {
+    return '<button type="button" class="out-tile ' + (t.cls || '') + (OUT_ACTIVE === t.k ? ' active' : '') + '" onclick="openOutDetail(\'' + t.k + '\')">' +
+      '<div class="num' + (String(t.n).length > 9 ? ' sm' : '') + '">' + outEsc(t.n) + '</div><div class="lbl">' + outEsc(t.l) + '</div>' +
+      (t.sub ? '<div class="sub">' + outEsc(t.sub) + '</div>' : '') + '</button>';
+  }).join('');
+  if (OUT_ACTIVE) openOutDetail(OUT_ACTIVE, true);
+}
+
+function outTable(heads, rows) {
+  if (!rows.length) return '<div style="color:#8a7d76;">لا توجد بيانات.</div>';
+  return '<table class="log-table"><thead><tr>' + heads.map(function (h) { return '<th>' + outEsc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+    rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + outEsc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+}
+
+function openOutDetail(k, keepScroll) {
+  const d = OUT_DATA; if (!d) return;
+  if (k === 'notices') { showAdminTab('noticesTab'); return; }
+  OUT_ACTIVE = k;
+  document.querySelectorAll('.out-tile').forEach(function (b) { b.classList.remove('active'); });
+  const idx = ['canteens', 'nocanteens', 'visits', 'masoulat', 'evals', 'notices', 'revenue', 'expenses', 'paid', 'net'].indexOf(k);
+  const tileEl = document.querySelectorAll('.out-tile')[idx]; if (tileEl) tileEl.classList.add('active');
+  let title = '', html = '';
+  if (k === 'canteens' || k === 'nocanteens') {
+    const want = k === 'canteens';
+    const list = d.canteens.filter(function (c) { return c.has === want; });
+    title = (want ? 'المراكز التي بها مقصف' : 'المراكز التي لا يوجد بها مقصف') + ' (' + list.length + ')';
+    html = outTable(['#', 'المركز', 'الفترة', 'ملاحظات'], list.map(function (c, i) { return [i + 1, c.center, c.period, c.notes]; }));
+  } else if (k === 'visits') {
+    title = 'تقارير الزيارات الميدانية (' + d.visits.length + ')';
+    html = outTable(['المركز', 'نوع الزيارة', 'رقم الزيارة', 'اليوم', 'التاريخ', 'الملاحظات', 'التوصية', 'الحالة'],
+      d.visits.map(function (v) { return [v.center, v.visitType, v.visitNumber, v.day, v.hijri || v.sentDate, v.notes.join(' • '), v.recommendation, v.status]; }));
+  } else if (k === 'masoulat') {
+    title = 'مسؤولات المقاصف (' + d.masoulat.length + ')';
+    html = outTable(['الاسم', 'المركز', 'الجوال', 'المؤهل العلمي', 'التخصص', 'المؤهل في القرآن', 'سنوات الخبرة', 'الحالة الاجتماعية', 'تاريخ الميلاد'],
+      d.masoulat.map(function (m) { return [m.name, m.center, m.phone, m.edu, m.major, m.quranQual, m.years, m.marital, m.birth]; }));
+  } else if (k === 'evals') {
+    title = 'تقييمات مسؤولات المقاصف من الأعلى إلى الأقل';
+    html = outTable(['الترتيب', 'المسؤولة', 'المركز', 'الفصل', 'درجة المديرة', 'درجة الوحدة', 'المجموع', 'الحالة'],
+      d.evals.map(function (e, i) { return [i + 1, e.masoula, e.center, (e.term || '') + ' ' + (e.year || ''), e.dirTotal, e.headTotal, e.total, e.status]; }));
+  } else {
+    const inc = d.income;
+    title = 'قائمة الدخل' + (k === 'revenue' ? ' — الإيرادات' : k === 'expenses' ? ' — المصروفات' : k === 'paid' ? ' — المسدد للمؤسسة' : ' — صافي الربح');
+    const sums = [['إجمالي الإيرادات', inc.totalIncome], ['أرباح أخرى', inc.totalOtherProfit], ['إجمالي المصروفات', inc.totalExpenses],
+      ['مكافأة المتعاونة', inc.totalHelperReward], ['رسوم حفل تحفيظ الصغار', inc.totalFeeNotices], ['المسدد للمؤسسة', inc.totalCompanyPaid], ['صافي الربح', inc.netProfit]];
+    html = '<div style="margin-bottom:12px;">' + outTable(['البيان', 'المبلغ (ريال)'], sums.map(function (s) { return [s[0], outNum(s[1])]; })) + '</div>';
+    let items = inc.items;
+    if (k === 'revenue') items = items.filter(function (i) { return i.cat === 'إيراد'; });
+    if (k === 'expenses') items = items.filter(function (i) { return i.cat === 'مصروفات'; });
+    if (k === 'paid') items = items.filter(function (i) { return i.cat === 'تسديد شركة أعمال الإخلاص'; });
+    if (k === 'revenue') html += '<h4 style="color:var(--maroon);">إشعارات الاستلام</h4>' + outTable(['النوع', 'المركز', 'التاريخ', 'المبلغ', 'الحالة'], inc.receipts.map(function (r) { return [r.kindLabel, r.center, r.date, outNum(r.amount), r.status]; }));
+    html += '<h4 style="color:var(--maroon);">البنود</h4>' + outTable(['البند', 'البيان', 'المبلغ', 'اليوم', 'التاريخ'], items.map(function (i) { return [i.cat, i.desc, outNum(i.amount), i.day, i.date]; }));
+  }
+  document.getElementById('outDetailTitle').textContent = title;
+  document.getElementById('outDetailBody').innerHTML = html;
+  const card = document.getElementById('outDetailCard');
+  card.classList.remove('hidden');
+  if (!keepScroll) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 </script>
 </body>
