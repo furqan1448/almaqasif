@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;500;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;500;700;800&display=swap"></noscript>
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=22">
 <link rel="stylesheet" href="shell.css?v=10">
 <style id="gradesStyles">
 /* درجات المسؤولات */
@@ -5797,32 +5797,53 @@ function renderIncomeSummary_() {
   const mode = sel.value;
   try { localStorage.setItem('mq_income_mode', mode); } catch (e) {}
   const f = function (v) { return (Number(v) || 0).toFixed(2); };
-  const line = function (label, v, strong) {
-    return '<div style="display:flex;justify-content:space-between;padding:4px 0;"><span>' + label + '</span>' + (strong === false ? '<span>' : '<strong>') + f(v) + (strong === false ? '</span>' : '</strong>') + '</div>';
+  const base0 = function (n) { return Number(n) || 0; };
+  const R = function (lb, v, cls, color) {
+    return '<div class="ix-r ' + (cls || '') + '"><span class="lb">' + (color ? '<i style="background:' + color + '"></i>' : '') + lb + '</span><span class="am">' + f(v) + (cls === 's' ? '' : '<small>ريال</small>') + '</span></div>';
   };
-  const sub = function (label, v) {
-    return '<div style="display:flex;justify-content:space-between;padding:0 14px 4px 0;font-size:0.85rem;color:#8a7d76;"><span>' + label + '</span><span>' + f(v) + '</span></div>';
-  };
-  let h = '';
+  const exp = base0(r.totalExpenses), rew = base0(r.totalHelperReward), fee = base0(r.totalFeeNotices), co = base0(r.totalCompanyPaid);
+  const ded = exp + rew + fee + co;
+  const manualOth = base0(r.manualOtherProfit);
+  const netInv = base0(r.netProfitInvoices), netRec = base0(r.netProfitReceived);
+  const netVal = mode === 'invoices' ? netInv : netRec;
+  let top = '', revTotal = 0;
   if (mode === 'invoices') {
-    h += line('رأس المال (+)', r.invoiceCapital);
-    h += line('الأرباح (+)', r.invoiceProfit);
-    h += line('أرباح المشتريات (+)', r.invoicePurchasesProfit);
-    if (Number(r.manualOtherProfit)) h += line('أرباح أخرى مسجّلة يدويًا (+)', r.manualOtherProfit);
+    revTotal = base0(r.invoiceCapital) + base0(r.invoiceProfit) + base0(r.totalOtherProfit);
+    top = R('إجمالي الإيرادات', revTotal, 'rev') +
+      R('منها رأس المال', r.invoiceCapital, 's') + R('منها الأرباح', r.invoiceProfit, 's') +
+      R('منها أرباح المشتريات', r.invoicePurchasesProfit, 's') + (manualOth ? R('منها أرباح أخرى مسجّلة يدويًا', manualOth, 's') : '');
   } else {
-    h += line('إجمالي الإيرادات', r.totalIncome);
-    h += sub('منها إشعارات الاستلام', r.totalReceipts);
-    h += sub('منها مبالغ مستلمة أخرى', r.manualIncome);
-    if (Number(r.manualOtherProfit)) h += line('أرباح أخرى مسجّلة يدويًا (+)', r.manualOtherProfit);
+    revTotal = base0(r.totalIncome) + manualOth;
+    top = R('إجمالي الإيرادات', r.totalIncome, 'rev') +
+      R('منها إشعارات الاستلام', r.totalReceipts, 's') + R('منها مبالغ مستلمة أخرى', r.manualIncome, 's') +
+      (manualOth ? R('أرباح أخرى مسجّلة يدويًا (+)', manualOth, '', '#1f7a45') : '');
   }
-  h += line('(−) المصروفات', r.totalExpenses);
-  h += sub('منها مصروفات من بيان الفواتير', r.invoiceExpenses);
-  h += line('(−) مكافأة المتعاونة', r.totalHelperReward);
-  h += line('(−) رسوم حفل تحفيظ الصغار', r.totalFeeNotices);
-  h += line('(−) إجمالي المسدَّد لشركة أعمال الإخلاص', r.totalCompanyPaid);
-  h += '<div style="display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid var(--gold-light);margin-top:4px;"><span>' +
-    'صافي الربح' +
-    '</span><strong style="color:var(--maroon);">' + f(mode === 'invoices' ? r.netProfitInvoices : r.netProfitReceived) + '</strong></div>';
+  const base = Math.max(revTotal, ded) || 1;
+  const pc = function (n) { return Math.max(0, n / base * 100).toFixed(2) + '%'; };
+  let h = '<div class="ix">' +
+    '<div class="ix-bar"><i style="width:' + pc(netVal) + ';background:#1f7a45"></i><i style="width:' + pc(co) + ';background:#6e1523"></i><i style="width:' + pc(rew) + ';background:#c9774a"></i><i style="width:' + pc(fee) + ';background:#C2AA85"></i><i style="width:' + pc(exp) + ';background:#8C1A2C"></i></div>' +
+    top +
+    R('(−) المصروفات', exp, '', '#8C1A2C') + R('منها مصروفات من بيان الفواتير', r.invoiceExpenses, 's') +
+    R('(−) مكافأة المتعاونة', rew, '', '#c9774a') +
+    R('(−) رسوم حفل تحفيظ الصغار', fee, '', '#C2AA85') +
+    R('(−) إجمالي المسدَّد لشركة أعمال الإخلاص', co, '', '#6e1523') +
+    R('إجمالي الخصومات', ded, 'tot') +
+    '<div class="ix-res' + (netVal < 0 ? ' neg' : '') + '"><div class="l"><span class="ck">=</span><b>صافي الربح</b></div><div class="v">' + f(netVal) + '<small>ريال</small></div></div></div>';
+
+  /* مقارنة الطريقتين للتدقيق: الفرق = إجمالي بيان الفواتير − المبالغ المستلمة (الخصومات واحدة في الطريقتين) */
+  const invTotal = base0(r.invoiceCapital) + base0(r.invoiceProfit) + base0(r.totalOtherProfit);
+  const recTotal = base0(r.totalIncome) + manualOth;
+  const diff = Math.round((netInv - netRec) * 100) / 100;
+  const pendSum = (r.receipts || []).filter(function (n) { return n.pending && n.kind === 'receive'; }).reduce(function (s, n) { return s + base0(n.amount); }, 0);
+  let hint = '';
+  if (diff > 0.005) hint = 'الفواتير أكثر من المستلم: غالبًا مبالغ سُجّلت في الفواتير ولم يصل لها إشعار استلام' + (pendSum ? '، وفيه ' + f(pendSum) + ' ريال إشعارات استلام «بانتظار الاطلاع» غير محتسبة' : '') + '.';
+  else if (diff < -0.005) hint = 'المستلم أكثر من الفواتير: غالبًا فواتير ناقصة أو غير مسجّلة، أو مبلغ إشعار أكبر من الفعلي.';
+  h += '<div class="ix ix-cmp"><div class="ix-ttl"><b>مقارنة الطريقتين</b><span>للتدقيق</span></div>' +
+    R('إجمالي بيان الفواتير (رأس المال + الأرباح + أرباح المشتريات)', invTotal, 's') +
+    R('إجمالي المبالغ المستلمة (إشعارات + أخرى)', recTotal, 's') +
+    R('الربح بناءً على الفواتير', netInv, '') +
+    R('الربح بناءً على المبالغ المستلمة', netRec, '') +
+    '<div class="ix-diff ' + (Math.abs(diff) < 0.005 ? 'ok' : 'bad') + '"><b>' + (Math.abs(diff) < 0.005 ? '✅ متطابقتان — لا يوجد فرق' : '⚠️ الفرق: ' + f(Math.abs(diff)) + ' ريال') + '</b>' + (hint ? '<div>' + hint + '</div>' : '') + '</div></div>';
   /* اعتماد القائمة: لا تظهر قائمة الدخل في الإشراف إلا بعد الاعتماد (للفصل الحالي فقط) */
   const termSel = document.getElementById('incomeTermFilter');
   if (!termSel || termSel.value === 'current') {
