@@ -7841,7 +7841,6 @@ function renderVisitStats_() {
    حدود الألوان تُعدَّل من هنا فقط. */
 const VD_GREEN_PCT_ = 80;    // نسبة التغطية: أخضر من ٨٠٪ فأكثر
 const VD_YELLOW_PCT_ = 50;   // أصفر من ٥٠٪ إلى أقل من ٨٠٪، وأحمر أقل من ٥٠٪
-const VD_MONTHS_SHOWN_ = 12; // عدد الأشهر الظاهرة بعمود «زيارات كل شهر»
 
 function vdPctLevel_(pct) { return pct >= VD_GREEN_PCT_ ? 'g' : (pct >= VD_YELLOW_PCT_ ? 'y' : 'r'); }
 function vdCenterLevel_(n) { return n >= 2 ? 'g' : (n === 1 ? 'y' : 'r'); }
@@ -7940,28 +7939,20 @@ function vdCentersHtml_(unv) {
   }).join('') + '</div>';
 }
 
-function vdMonthsHtml_() {
-  const by = {};
-  vsVisits_.forEach(function (v) {
-    const k = String(v.dateKey || '').split('-');
-    if (k.length < 2 || !Number(k[0]) || !Number(k[1])) return;
-    const key = k[0] + '-' + String(k[1]).padStart(2, '0');
-    const o = by[key] || (by[key] = { y: Number(k[0]), m: Number(k[1]), n: 0, mo: 0, ev: 0 });
-    o.n++;
-    if (v.period === 'مسائية') o.ev++; else o.mo++;
+let vdView_ = 'last';   // الرسم المعروض: 'last' أيام منذ آخر زيارة، 'centers' زيارات كل مركز
+
+function vdSetView_(v) {
+  vdView_ = v;
+  const box = document.getElementById('vsDashBody');
+  if (!box) return;
+  box.querySelectorAll('.vd-tab').forEach(function (b) {
+    const on = b.getAttribute('data-v') === v;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
   });
-  const keys = Object.keys(by).sort().slice(-VD_MONTHS_SHOWN_);
-  if (!keys.length) return '<div class="vd-muted">لا توجد زيارات مؤرّخة بعد.</div>';
-  const max = Math.max.apply(null, keys.map(function (k) { return by[k].n; })) || 1;
-  const H = 130;   // أقصى ارتفاع للعمود بالبكسل
-  return '<div class="vd-months">' + keys.map(function (k) {
-    const o = by[k];
-    return '<div class="vd-col"><b class="vd-colnum">' + vsAr_(o.n) + '</b>' +
-      '<div class="vd-colbar"><span class="vd-cseg vd-e" style="height:' + Math.round(o.ev / max * H) + 'px"></span>' +
-      '<span class="vd-cseg vd-m" style="height:' + Math.round(o.mo / max * H) + 'px"></span></div>' +
-      '<span class="vd-colmonth">' + VS_MONTHS_[o.m - 1] + '</span>' +
-      '<span class="vd-colyear">' + vsAr_(o.y) + '</span></div>';
-  }).join('') + '</div>';
+  box.querySelectorAll('.vd-pane').forEach(function (p) {
+    p.classList.toggle('hidden', p.getAttribute('data-v') !== v);
+  });
 }
 
 function renderVsDashboard_() {
@@ -7970,20 +7961,21 @@ function renderVsDashboard_() {
   const unv = vsUnvReady_ ? vsUnvisitedList_() : [];
   box.innerHTML =
     '<div class="vd-sec"><div class="vd-title">تغطية المراكز</div>' + vdCoverageHtml_(unv) + '</div>' +
-    '<div class="vd-sec"><div class="vd-title">أيام منذ آخر زيارة</div>' +
+    '<div class="vd-sec">' +
+    '<div class="vd-tabs" role="tablist">' +
+    '<button type="button" class="vd-tab" role="tab" data-v="last" onclick="vdSetView_(\'last\')">أيام منذ آخر زيارة</button>' +
+    '<button type="button" class="vd-tab" role="tab" data-v="centers" onclick="vdSetView_(\'centers\')">زيارات كل مركز</button></div>' +
+    '<div class="vd-pane" data-v="last">' +
     '<div class="vd-legend"><span><i class="vd-dot vd-g"></i>حتى ' + vsAr_(VD_DAYS_GREEN_) + ' يوماً</span>' +
     '<span><i class="vd-dot vd-y"></i>' + vsAr_(VD_DAYS_GREEN_ + 1) + '–' + vsAr_(VD_DAYS_YELLOW_) + ' يوماً</span>' +
     '<span><i class="vd-dot vd-r"></i>أكثر من ' + vsAr_(VD_DAYS_YELLOW_) + ' يوماً أو لم تُزر</span></div>' +
     vdLastVisitHtml_(unv) + '</div>' +
-    '<div class="vd-sec"><div class="vd-title">زيارات كل مركز</div>' +
+    '<div class="vd-pane" data-v="centers">' +
     '<div class="vd-legend"><span><i class="vd-key vd-m"></i>صباحية</span><span><i class="vd-key vd-e"></i>مسائية</span>' +
     '<span><i class="vd-dot vd-g"></i>زيارتان فأكثر</span><span><i class="vd-dot vd-y"></i>زيارة واحدة</span>' +
     '<span><i class="vd-dot vd-r"></i>بلا زيارة</span></div>' + vdCentersHtml_(unv) + '</div>' +
-    '<div class="vd-sec"><div class="vd-title">زيارات كل شهر</div>' +
-    '<div class="vd-legend"><span><i class="vd-key vd-m"></i>صباحية</span><span><i class="vd-key vd-e"></i>مسائية</span></div>' +
-    vdMonthsHtml_() + '</div>';
-  const mo = box.querySelector('.vd-months');   // يفتح على أحدث شهر (طرف اليسار بالعربي)
-  if (mo) mo.scrollLeft = -mo.scrollWidth;
+    '</div>';
+  vdSetView_(vdView_);
 }
 
 function toggleVsDetail_(i) {

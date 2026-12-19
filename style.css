@@ -968,11 +968,9 @@ input.as-select::placeholder { color: var(--ink); opacity: 1; }
 .vd-sub { font-size: 0.72rem; color: #8a7d76; margin-top: 5px; }
 .vd-bar-g { background: var(--vd-g); } .vd-bar-y { background: var(--vd-y); } .vd-bar-r { background: var(--vd-r); }
 
-/* زيارات كل شهر: أعمدة رأسية بخطوط إرشاد */
-.vd-months { display: flex; align-items: flex-end; gap: 6px; overflow-x: auto; padding: 4px 2px 6px; }
-.vd-col { flex: 1 0 56px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.vd-colnum { font-size: 0.8rem; color: var(--maroon-dark); background: #f8f3ea; border-radius: 999px; padding: 1px 8px; }
-.vd-colbar { height: 130px; width: 30px; display: flex; flex-direction: column; justify-content: flex-end; border-radius: 8px 8px 3px 3px; overflow: hidden; background: repeating-linear-gradient(to top, transparent 0, transparent 31px, #f1ebdf 31px, #f1ebdf 32px); border-bottom: 2px solid var(--gold-light); }
-.vd-cseg { display: block; width: 100%; }
-.vd-colmonth { min-height: 2.5em; font-size: 0.74rem; font-weight: 800; color: var(--ink); text-align: center; line-height: 1.25; }
-.vd-colyear { font-size: 0.68rem; color: #8a7d76; }
+/* مبدّل الرسوم (زي الفلتر) */
+.vd-tabs { display: flex; gap: 4px; background: var(--vd-track); border-radius: 999px; padding: 4px; margin-bottom: 14px; }
+.vd-tab { flex: 1; border: 0; background: transparent; color: var(--maroon-dark); font-family: inherit; font-weight: 800; font-size: 0.85rem; padding: 9px 8px; border-radius: 999px; cursor: pointer; transition: background .2s, color .2s; }
+.vd-tab.on { background: var(--maroon); color: #fff; box-shadow: 0 2px 6px rgba(140,26,44,.25); }
+.vd-pane.hidden { display: none; }
+
