@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;500;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;500;700;800&display=swap"></noscript>
-<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
 
@@ -952,25 +952,28 @@ function openOutDetail(k, keepScroll) {
     const inc = d.income;
     title = 'قائمة الدخل';
     const termTxt = (document.getElementById('outTermSelect') || {}).value || 'الفصل الحالي';
-    const row = function (l, v, sign, sub) {
-      const badge = sign ? '<span class="is-sign ' + (sign === '+' ? 'plus' : 'minus') + '">' + (sign === '+' ? '+' : '−') + '</span>' : '';
-      return '<div class="is-row' + (sub ? ' sub' : '') + '"><span class="lbl">' + badge + l + '</span><span class="amt">' + outEsc(outNum(v)) + (sub ? '' : '<small>ريال</small>') + '</span></div>';
+    const oth = Number(inc.manualOtherProfit) || 0;
+    const exp = Number(inc.totalExpenses) || 0, rew = Number(inc.totalHelperReward) || 0, fee = Number(inc.totalFeeNotices) || 0, co = Number(inc.totalCompanyPaid) || 0;
+    const ded = exp + rew + fee + co, netVal = Number(inc.netProfit) || 0;
+    const base = Math.max((Number(inc.totalIncome) || 0) + oth, ded) || 1;
+    const pc = function (n) { return Math.max(0, n / base * 100).toFixed(2) + '%'; };
+    const R = function (lb, v, cls, color) {
+      return '<div class="ix-r ' + (cls || '') + '"><span class="lb">' + (color ? '<i style="background:' + color + '"></i>' : '') + lb + '</span><span class="am">' + outEsc(outNum(v)) + (cls === 's' ? '' : '<small>ريال</small>') + '</span></div>';
     };
-    const netVal = Number(inc.netProfit) || 0;
-    html = '<div class="is-sheet">' +
-      '<div class="is-head"><h4>قائمة الدخل</h4><span>' + outEsc(termTxt) + '</span></div>' +
-      '<div class="is-sec">الإيرادات</div>' +
-      row('إجمالي الإيرادات', inc.totalIncome, '+') +
-      row('منها إشعارات الاستلام', inc.totalReceipts, '', true) +
-      row('منها مبالغ مستلمة أخرى', inc.manualIncome, '', true) +
-      (Number(inc.manualOtherProfit) ? row('أرباح أخرى مسجّلة يدويًا', inc.manualOtherProfit, '+') : '') +
-      '<div class="is-sec">المصروفات والمسدَّدات</div>' +
-      row('المصروفات', inc.totalExpenses, '−') +
-      row('منها مصروفات من بيان الفواتير', inc.invoiceExpenses, '', true) +
-      row('مكافأة المتعاونة', inc.totalHelperReward, '−') +
-      row('رسوم حفل تحفيظ الصغار', inc.totalFeeNotices, '−') +
-      row('إجمالي المسدَّد لشركة أعمال الإخلاص', inc.totalCompanyPaid, '−') +
-      '<div class="is-net' + (netVal < 0 ? ' neg' : '') + '"><span class="lbl">صافي الربح</span><span class="amt">' + outEsc(outNum(netVal)) + '<small>ريال</small></span></div>' +
+    html = '<div class="ix">' +
+      '<div class="ix-ttl"><b>قائمة الدخل</b><span>' + outEsc(termTxt) + '</span></div>' +
+      '<div class="ix-bar"><i style="width:' + pc(netVal) + ';background:#1f7a45"></i><i style="width:' + pc(co) + ';background:#6e1523"></i><i style="width:' + pc(rew) + ';background:#c9774a"></i><i style="width:' + pc(fee) + ';background:#C2AA85"></i><i style="width:' + pc(exp) + ';background:#8C1A2C"></i></div>' +
+      R('إجمالي الإيرادات', inc.totalIncome, 'rev') +
+      R('منها إشعارات الاستلام', inc.totalReceipts, 's') +
+      R('منها مبالغ مستلمة أخرى', inc.manualIncome, 's') +
+      (oth ? R('أرباح أخرى مسجّلة يدويًا (+)', oth, '', '#1f7a45') : '') +
+      R('(−) المصروفات', exp, '', '#8C1A2C') +
+      R('منها مصروفات من بيان الفواتير', inc.invoiceExpenses, 's') +
+      R('(−) مكافأة المتعاونة', rew, '', '#c9774a') +
+      R('(−) رسوم حفل تحفيظ الصغار', fee, '', '#C2AA85') +
+      R('(−) إجمالي المسدَّد لشركة أعمال الإخلاص', co, '', '#6e1523') +
+      R('إجمالي الخصومات', ded, 'tot') +
+      '<div class="ix-res' + (netVal < 0 ? ' neg' : '') + '"><div class="l"><span class="ck">=</span><b>صافي الربح</b></div><div class="v">' + outEsc(outNum(netVal)) + '<small>ريال</small></div></div>' +
       '</div>' +
       '<h4 class="is-items-title">البنود التفصيلية</h4>' + outTable(['البند', 'البيان', 'المبلغ', 'اليوم', 'التاريخ'], (inc.items || []).map(function (i) { return [i.cat, i.desc, outNum(i.amount), i.day, i.date]; }));
   }
