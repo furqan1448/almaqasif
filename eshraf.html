@@ -805,6 +805,7 @@ function renderOutTiles() {
   const pct = total ? Math.round(withC / total * 100) : 0;
   const top = d.evals.filter(function (e) { return e.total !== '' && e.total != null; })[0];
   const inc = d.income;
+  const incPending = inc.approved === false;   // قائمة الدخل لم تُعتمد من الإدارة بعد
   const net = inc.netProfit;
   const go = function (k) { return 'onclick="openOutDetail(\'' + k + '\')"'; };
   const netTxt = outNumAr(net);
@@ -818,6 +819,7 @@ function renderOutTiles() {
     { k: 'declines', n: declines.length, t: 'لا يرغبن بالمكافأة', s: 'عدد المتعاونات اللاتي وقّعن إقرار عدم الرغبة' }
   ];
   document.getElementById('outTiles').innerHTML =
+    (incPending ? '<section class="od-hero"><div class="od-hero-lbl">قائمة الدخل</div><div style="padding:14px 0;color:#8a7d76;">⏳ بانتظار اعتماد الإدارة، وتظهر هنا بعد الاعتماد.</div></section>' : (
     '<section class="od-hero">' +
       '<div class="od-hero-top">' +
         '<div><div class="od-hero-lbl">صافي الربح</div>' +
@@ -830,7 +832,7 @@ function renderOutTiles() {
         '<button type="button" class="od-stat" data-k="delivered" ' + go('delivered') + '><div class="v">' + outEsc(outNumAr(delivered)) + '</div><div class="l">المبالغ المسلّمة</div>' + outNoticeCountHtml_(d.notices && d.notices.delivery) + '</button>' +
         '<button type="button" class="od-stat" data-k="paid" ' + go('paid') + '><div class="v">' + outEsc(outNumAr(inc.totalCompanyPaid)) + '</div><div class="l">المسدد للمؤسسة</div></button>' +
       '</div>' +
-    '</section>' +
+    '</section>')) +
     '<div class="od-grid">' +
       '<section class="od-card">' +
         '<div class="od-card-head"><div class="od-card-title">المقاصف في المراكز</div>' +
@@ -964,7 +966,7 @@ function openOutDetail(k, keepScroll) {
       row('(−) رسوم حفل تحفيظ الصغار', inc.totalFeeNotices) +
       row('(−) إجمالي المسدَّد لشركة أعمال الإخلاص', inc.totalCompanyPaid) +
       row('الربح (بناءً على المبالغ المستلمة)', inc.netProfit, false, true) +
-      '<div style="font-size:0.78rem;color:#8a7d76;margin-top:8px;">تشمل المراكز المعتمدة من الإدارة فقط.</div></div>' +
+      '</div>' +
       '<h4 style="color:var(--maroon);">البنود</h4>' + outTable(['البند', 'البيان', 'المبلغ', 'اليوم', 'التاريخ'], (inc.items || []).map(function (i) { return [i.cat, i.desc, outNum(i.amount), i.day, i.date]; }));
   }
   document.getElementById('outDetailTitle').textContent = title;

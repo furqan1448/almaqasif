@@ -5823,7 +5823,28 @@ function renderIncomeSummary_() {
   h += '<div style="display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid var(--gold-light);margin-top:4px;"><span>' +
     (mode === 'invoices' ? 'الربح المتوقع (بناءً على الفواتير)' : 'الربح (بناءً على المبالغ المستلمة)') +
     '</span><strong style="color:var(--maroon);">' + f(mode === 'invoices' ? r.netProfitInvoices : r.netProfitReceived) + '</strong></div>';
+  /* اعتماد القائمة: لا تظهر قائمة الدخل في الإشراف إلا بعد الاعتماد (للفصل الحالي فقط) */
+  const termSel = document.getElementById('incomeTermFilter');
+  if (!termSel || termSel.value === 'current') {
+    const ap = !!r.approved;
+    h += '<div style="margin-top:14px;padding:12px;border-radius:12px;border:1px solid ' + (ap ? '#bfe3cd' : 'var(--gold-light)') + ';background:' + (ap ? '#f1faf4' : '#fff') + ';">' +
+      '<div style="font-weight:700;margin-bottom:6px;">' + (ap ? '✅ القائمة معتمدة — ظاهرة في الإشراف' : '⏳ القائمة غير معتمدة — غير ظاهرة في الإشراف') + '</div>' +
+      '<button type="button" class="btn' + (ap ? ' outline' : '') + '" id="incomeApproveBtn" onclick="toggleIncomeApproval_()">' + (ap ? 'إلغاء الاعتماد' : 'اعتماد القائمة') + '</button></div>';
+  }
   box.innerHTML = h;
+}
+function toggleIncomeApproval_() {
+  const r = incomeSummaryData_; if (!r) return;
+  const want = !r.approved;
+  if (want && !confirm('بعد الاعتماد تظهر قائمة الدخل كاملة لمكتب الإشراف. متأكدة؟')) return;
+  const btn = document.getElementById('incomeApproveBtn'); if (btn) btn.disabled = true;
+  callApi('setIncomeApproved', { approved: want }).then(function (res) {
+    if (!res || !res.ok) throw new Error((res && res.error) || '');
+    r.approved = want; renderIncomeSummary_();
+  }).catch(function (err) {
+    if (btn) btn.disabled = false;
+    alert('تعذّر حفظ الاعتماد' + (err && err.message ? ': ' + err.message : '') + '، حاولي مرة أخرى.');
+  });
 }
 (function () { try { const m = localStorage.getItem('mq_income_mode'); const s = document.getElementById('incomeProfitMode'); if (m && s) s.value = m; } catch (e) {} })();
 
