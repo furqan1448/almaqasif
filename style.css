@@ -922,8 +922,8 @@ input.as-select::placeholder { color: var(--ink); opacity: 1; }
 }
 
 /* -------- لوحة مؤشرات الزيارات (edara.html) — تصميم محدّث -------- */
-.vd-card { --vd-g: #2e7d4f; --vd-y: #e0a526; --vd-r: #c0392b; --vd-m: #8C1A2C; --vd-e: #9DB4CC; --vd-track: #e9edf2; --vd-surface: #ffffff; --vd-soft: #f2f4f7; --vd-line: #e4e8ee; }
-.vd-sec { background: var(--vd-surface); border: 1px solid var(--vd-line); border-radius: 16px; padding: 16px 14px; box-shadow: 0 1px 3px rgba(30,40,60,.06); }
+.vd-card { --vd-g: #6F9C86; --vd-y: #D2AE66; --vd-r: #A8323F; --vd-m: #8C1A2C; --vd-e: #CDB9BE; --vd-track: #efecec; --vd-surface: #ffffff; --vd-soft: #f6f4f4; --vd-line: #e9e6e6; }
+.vd-sec { background: var(--vd-surface); border: 1px solid var(--vd-line); border-radius: 16px; padding: 16px 14px; box-shadow: 0 1px 3px rgba(60,20,30,.06); }
 .vd-sec + .vd-sec { margin-top: 14px; }
 .vd-title { display: flex; align-items: center; gap: 8px; font-weight: 800; color: var(--maroon-dark); font-size: 1rem; margin-bottom: 12px; }
 .vd-title::before { content: ""; width: 5px; height: 18px; border-radius: 3px; background: var(--maroon); flex: none; }
@@ -948,12 +948,12 @@ input.as-select::placeholder { color: var(--ink); opacity: 1; }
 .vd-ring-txt b { font-family: 'Amiri', serif; font-size: 1.7rem; line-height: 1; color: var(--maroon-dark); }
 .vd-cov-side { flex: 1; min-width: 190px; }
 .vd-cov-word { font-weight: 800; font-size: 1rem; margin-bottom: 8px; }
-.vd-cov.vd-g .vd-cov-word { color: var(--vd-g); } .vd-cov.vd-y .vd-cov-word { color: #a87a00; } .vd-cov.vd-r .vd-cov-word { color: var(--vd-r); }
+.vd-cov.vd-g .vd-cov-word { color: #2E5A45; } .vd-cov.vd-y .vd-cov-word { color: #6F5314; } .vd-cov.vd-r .vd-cov-word { color: #7A1B27; }
 .vd-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .vd-stat { background: var(--vd-soft); border-radius: 12px; padding: 8px 4px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
 .vd-stat b { font-size: 1.15rem; color: var(--maroon-dark); line-height: 1.2; }
 .vd-stat span { font-size: 0.7rem; color: #7a6d66; }
-.vd-stat-no { background: #fbeef0; } .vd-stat-no b { color: #b3261e; }
+.vd-stat-no { background: #F5E1E3; } .vd-stat-no b { color: #7A1B27; }
 
 /* قوائم الأشرطة (آخر زيارة + زيارات كل مركز): الاسم فوق الشريط ليتّسع على الجوال */
 .vd-scroll { max-height: 400px; overflow-y: auto; padding-inline-end: 4px; scrollbar-width: thin; }
@@ -962,7 +962,7 @@ input.as-select::placeholder { color: var(--ink); opacity: 1; }
 .vd-item-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
 .vd-name { flex: 1; min-width: 0; font-size: 0.88rem; font-weight: 700; color: var(--ink); line-height: 1.4; }
 .vd-chip { flex: none; min-width: 30px; text-align: center; font-size: 0.78rem; font-weight: 800; border-radius: 999px; padding: 2px 11px; }
-.vd-chip-g { background: #e6f4ec; color: #1f6b3a; } .vd-chip-y { background: #fcf2d6; color: #8a6200; } .vd-chip-r { background: #fbe9e7; color: #a5271b; }
+.vd-chip-g { background: #E3EEE8; color: #2E5A45; } .vd-chip-y { background: #F6EEDB; color: #6F5314; } .vd-chip-r { background: #F5E1E3; color: #7A1B27; }
 .vd-track { display: flex; height: 10px; background: var(--vd-track); border-radius: 999px; overflow: hidden; }
 .vd-seg { display: block; height: 100%; }
 .vd-sub { font-size: 0.72rem; color: #8a7d76; margin-top: 5px; }
@@ -976,10 +976,10 @@ input.as-select::placeholder { color: var(--ink); opacity: 1; }
 
 
 /* مقياس آخر زيارة: ثلاث مناطق ونقطة */
-.vd-axis { position: sticky; top: 0; z-index: 1; height: 20px; background: var(--vd-surface); font-size: 0.68rem; color: #7a8594; }
+.vd-axis { position: sticky; top: 0; z-index: 1; height: 20px; background: var(--vd-surface); font-size: 0.68rem; color: #8a7d80; }
 .vd-axis span { position: absolute; top: 2px; }
 .vd-scale { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--vd-track); }
 .vd-z { display: block; height: 100%; }
-.vd-z-g { background: #d9eee1; } .vd-z-y { background: #fbeec9; } .vd-z-r { background: #f7dad6; }
+.vd-z-g { background: #E3EEE8; } .vd-z-y { background: #F6EEDB; } .vd-z-r { background: #F5E1E3; }
 .vd-pinwrap { position: relative; height: 0; }
 .vd-pin { position: absolute; top: -14px; width: 18px; height: 18px; margin-right: -9px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 4px rgba(30,40,60,.3); box-sizing: border-box; }
