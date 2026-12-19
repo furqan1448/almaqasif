@@ -7860,16 +7860,19 @@ function vdCoverageHtml_(unv) {
   const visited = Math.max(0, total - unv.length);
   const pct = Math.round(visited / total * 100);
   const lv = vdPctLevel_(pct);
+  const R = 42, CIRC = 2 * Math.PI * R, dash = (pct / 100 * CIRC).toFixed(1);
   return '<div class="vd-cov vd-' + lv + '">' +
-    '<div class="vd-cov-top"><span class="vd-cov-pct">' + vsAr_(pct) + '٪</span>' +
-    '<span class="vd-cov-word">تغطية ' + VD_WORD_[lv] + '</span></div>' +
-    '<div class="vd-cov-track" role="img" aria-label="نسبة التغطية ' + vsAr_(pct) + ' بالمئة">' +
-    '<span class="vd-cov-fill" style="width:' + pct + '%"></span></div>' +
-    '<div class="vd-cov-nums"><span>زيرت <b>' + vsAr_(visited) + '</b></span>' +
-    '<span>لم تُزر <b>' + vsAr_(unv.length) + '</b></span>' +
-    '<span>الإجمالي <b>' + vsAr_(total) + '</b></span></div>' +
+    '<div class="vd-ring" role="img" aria-label="نسبة التغطية ' + vsAr_(pct) + ' بالمئة">' +
+    '<svg viewBox="0 0 100 100" width="112" height="112"><circle class="vd-ring-bg" cx="50" cy="50" r="' + R + '"/>' +
+    '<circle class="vd-ring-fg" cx="50" cy="50" r="' + R + '" stroke-dasharray="' + dash + ' ' + CIRC.toFixed(1) + '" transform="rotate(-90 50 50)"/></svg>' +
+    '<div class="vd-ring-txt"><b>' + vsAr_(pct) + '٪</b></div></div>' +
+    '<div class="vd-cov-side"><div class="vd-cov-word">تغطية ' + VD_WORD_[lv] + '</div>' +
+    '<div class="vd-stats">' +
+    '<div class="vd-stat"><b>' + vsAr_(visited) + '</b><span>تمت زيارتها</span></div>' +
+    '<div class="vd-stat vd-stat-no"><b>' + vsAr_(unv.length) + '</b><span>لم تُزر</span></div>' +
+    '<div class="vd-stat"><b>' + vsAr_(total) + '</b><span>الإجمالي</span></div></div></div></div>' +
     '<div class="vd-hint">أخضر ' + vsAr_(VD_GREEN_PCT_) + '٪ فأكثر · أصفر من ' + vsAr_(VD_YELLOW_PCT_) +
-    '٪ · أحمر أقل من ' + vsAr_(VD_YELLOW_PCT_) + '٪</div></div>';
+    '٪ · أحمر أقل من ' + vsAr_(VD_YELLOW_PCT_) + '٪</div>';
 }
 
 const VD_DAYS_GREEN_ = 14;   // أخضر: آخر زيارة قبل ١٤ يوماً أو أقل
@@ -7908,10 +7911,10 @@ function vdLastVisitHtml_(unv) {
   rows.sort(function (a, b) { return b.days - a.days || (a.name < b.name ? -1 : 1); });
   return '<div class="vd-scroll">' + rows.map(function (r) {
     const lv = r.never ? 'r' : vdDaysLevel_(r.days);
-    const w = r.never ? 100 : Math.max(2, Math.min(100, r.days / VD_DAYS_SCALE_ * 100));
-    return '<div class="vd-row"><span class="vd-name">' + vsEsc_(r.name) + '</span>' +
-      '<div class="vd-track"><span class="vd-seg vd-bar-' + lv + '" style="width:' + w + '%"></span></div>' +
-      '<b class="vd-num vd-days">' + (r.never ? 'لم تُزر' : vdDaysLabel_(r.days)) + '</b></div>';
+    const w = r.never ? 100 : Math.max(4, Math.min(100, r.days / VD_DAYS_SCALE_ * 100));
+    return '<div class="vd-item"><div class="vd-item-top"><span class="vd-name">' + vsEsc_(r.name) + '</span>' +
+      '<b class="vd-chip vd-chip-' + lv + '">' + (r.never ? 'لم تُزر' : vdDaysLabel_(r.days)) + '</b></div>' +
+      '<div class="vd-track"><span class="vd-seg vd-bar-' + lv + '" style="width:' + w + '%"></span></div></div>';
   }).join('') + '</div>';
 }
 
@@ -7928,11 +7931,12 @@ function vdCentersHtml_(unv) {
   rows.sort(function (a, b) { return b.n - a.n || (a.name < b.name ? -1 : 1); });
   const max = Math.max.apply(null, rows.map(function (r) { return r.n; })) || 1;
   return '<div class="vd-scroll">' + rows.map(function (r) {
-    return '<div class="vd-row"><span class="vd-dot vd-' + vdCenterLevel_(r.n) + '"></span>' +
-      '<span class="vd-name">' + vsEsc_(r.name) + '</span>' +
+    const lv = vdCenterLevel_(r.n);
+    return '<div class="vd-item"><div class="vd-item-top"><span class="vd-name">' + vsEsc_(r.name) + '</span>' +
+      '<b class="vd-chip vd-chip-' + lv + '">' + vsAr_(r.n) + '</b></div>' +
       '<div class="vd-track"><span class="vd-seg vd-m" style="width:' + (r.m / max * 100) + '%"></span>' +
       '<span class="vd-seg vd-e" style="width:' + (r.e / max * 100) + '%"></span></div>' +
-      '<b class="vd-num">' + vsAr_(r.n) + '</b></div>';
+      '<div class="vd-sub">صباحية ' + vsAr_(r.m) + ' · مسائية ' + vsAr_(r.e) + '</div></div>';
   }).join('') + '</div>';
 }
 
@@ -7949,7 +7953,7 @@ function vdMonthsHtml_() {
   const keys = Object.keys(by).sort().slice(-VD_MONTHS_SHOWN_);
   if (!keys.length) return '<div class="vd-muted">لا توجد زيارات مؤرّخة بعد.</div>';
   const max = Math.max.apply(null, keys.map(function (k) { return by[k].n; })) || 1;
-  const H = 120;   // أقصى ارتفاع للعمود بالبكسل
+  const H = 130;   // أقصى ارتفاع للعمود بالبكسل
   return '<div class="vd-months">' + keys.map(function (k) {
     const o = by[k];
     return '<div class="vd-col"><b class="vd-colnum">' + vsAr_(o.n) + '</b>' +
