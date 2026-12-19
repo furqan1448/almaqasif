@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;500;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;500;700;800&display=swap"></noscript>
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 <link rel="stylesheet" href="shell.css?v=10">
 <style id="gradesStyles">
 /* درجات المسؤولات */
@@ -5788,6 +5788,38 @@ function cancelEditIncomeItem() {
   document.getElementById('incomeCancelEditBtn').classList.add('hidden');
 }
 
+/* بطاقة قائمة الدخل: الدائرة وجنبها الخصومات (مشتركة بين الإدارة والإشراف) */
+function dxCard_(o) {
+  const n = function (v) { return Number(v) || 0; };
+  const fm = o.fmt;
+  const exp = n(o.exp), rew = n(o.rew), fee = n(o.fee), co = n(o.co), net = n(o.net), ded = exp + rew + fee + co;
+  const base = Math.max(n(o.revTotal), ded + Math.max(net, 0)) || 1;
+  const segs = [[exp, '#8C1A2C'], [rew, '#c9774a'], [fee, '#C2AA85'], [co, '#6e1523'], [Math.max(net, 0), '#1f7a45']];
+  let off = 0, circ = '';
+  segs.forEach(function (s) {
+    const pc = s[0] / base * 100; if (pc <= 0) return;
+    circ += '<circle cx="21" cy="21" r="15.9155" stroke="' + s[1] + '" stroke-dasharray="' + pc.toFixed(3) + ' ' + (100 - pc).toFixed(3) + '" stroke-dashoffset="' + (-off).toFixed(3) + '"/>';
+    off += pc;
+  });
+  const row = function (l, v, cls) {
+    return '<div class="dx-r ' + (cls || '') + '"><span class="lb">' + l + '</span><b>' + fm(v) + (cls === 's' ? '' : '<small>ريال</small>') + '</b></div>';
+  };
+  const it = function (l, v, col, sb) {
+    return '<div class="it"><span class="lb"><i style="background:' + col + '"></i><span>' + l + (sb ? '<span class="sb2">' + sb + '</span>' : '') + '</span></span><b>' + fm(v) + '</b></div>';
+  };
+  let subs = '';
+  (o.revSubs || []).forEach(function (s) { subs += row(s[0], s[1], 's'); });
+  return '<div class="dx">' +
+    (o.term ? '<div class="dx-ttl"><b>قائمة الدخل</b><span>' + o.term + '</span></div>' : '') +
+    row('إجمالي الإيرادات', o.revTotalShown != null ? o.revTotalShown : o.revTotal, 'rev') + subs + (o.extraRow || '') +
+    '<div class="dx-mid"><div class="dx-dn"><svg viewBox="0 0 42 42">' + circ + '</svg><div class="c"><em>صافي الربح</em><b' + (net < 0 ? ' class="neg"' : '') + '>' + fm(net) + '</b><em>ريال</em></div></div>' +
+    '<div class="dx-lg">' + it('(−) المصروفات', exp, '#8C1A2C', o.expInv != null ? 'منها من بيان الفواتير: ' + fm(o.expInv) : '') +
+    it('(−) مكافأة المتعاونة', rew, '#c9774a') + it('(−) رسوم حفل تحفيظ الصغار', fee, '#C2AA85') +
+    it('(−) إجمالي المسدَّد لشركة أعمال الإخلاص', co, '#6e1523') + '</div></div>' +
+    row('إجمالي الخصومات', ded, 'tot') +
+    '<div class="dx-res' + (net < 0 ? ' neg' : '') + '"><div class="l"><span class="ck">=</span><b>صافي الربح</b></div><div class="v">' + fm(net) + '<small>ريال</small></div></div></div>';
+}
+
 var incomeSummaryData_ = null;
 function renderIncomeSummary_() {
   const r = incomeSummaryData_;
@@ -5806,29 +5838,18 @@ function renderIncomeSummary_() {
   const manualOth = base0(r.manualOtherProfit);
   const netInv = base0(r.netProfitInvoices), netRec = base0(r.netProfitReceived);
   const netVal = mode === 'invoices' ? netInv : netRec;
-  let top = '', revTotal = 0;
+  let revTotal = 0, revShown = 0, revSubs = [], extraRow = '';
   if (mode === 'invoices') {
-    revTotal = base0(r.invoiceCapital) + base0(r.invoiceProfit) + base0(r.totalOtherProfit);
-    top = R('إجمالي الإيرادات', revTotal, 'rev') +
-      R('منها رأس المال', r.invoiceCapital, 's') + R('منها الأرباح', r.invoiceProfit, 's') +
-      R('منها أرباح المشتريات', r.invoicePurchasesProfit, 's') + (manualOth ? R('منها أرباح أخرى مسجّلة يدويًا', manualOth, 's') : '');
+    revTotal = revShown = base0(r.invoiceCapital) + base0(r.invoiceProfit) + base0(r.totalOtherProfit);
+    revSubs = [['منها رأس المال', r.invoiceCapital], ['منها الأرباح', r.invoiceProfit], ['منها أرباح المشتريات', r.invoicePurchasesProfit]];
+    if (manualOth) revSubs.push(['منها أرباح أخرى مسجّلة يدويًا', manualOth]);
   } else {
-    revTotal = base0(r.totalIncome) + manualOth;
-    top = R('إجمالي الإيرادات', r.totalIncome, 'rev') +
-      R('منها إشعارات الاستلام', r.totalReceipts, 's') + R('منها مبالغ مستلمة أخرى', r.manualIncome, 's') +
-      (manualOth ? R('أرباح أخرى مسجّلة يدويًا (+)', manualOth, '', '#1f7a45') : '');
+    revTotal = base0(r.totalIncome) + manualOth; revShown = r.totalIncome;
+    revSubs = [['منها إشعارات الاستلام', r.totalReceipts], ['منها مبالغ مستلمة أخرى', r.manualIncome]];
+    if (manualOth) extraRow = '<div class="dx-r"><span class="lb">أرباح أخرى مسجّلة يدويًا (+)</span><b>' + f(manualOth) + '<small>ريال</small></b></div>';
   }
-  const base = Math.max(revTotal, ded) || 1;
-  const pc = function (n) { return Math.max(0, n / base * 100).toFixed(2) + '%'; };
-  let h = '<div class="ix">' +
-    '<div class="ix-bar"><i style="width:' + pc(netVal) + ';background:#1f7a45"></i><i style="width:' + pc(co) + ';background:#6e1523"></i><i style="width:' + pc(rew) + ';background:#c9774a"></i><i style="width:' + pc(fee) + ';background:#C2AA85"></i><i style="width:' + pc(exp) + ';background:#8C1A2C"></i></div>' +
-    top +
-    R('(−) المصروفات', exp, '', '#8C1A2C') + R('منها مصروفات من بيان الفواتير', r.invoiceExpenses, 's') +
-    R('(−) مكافأة المتعاونة', rew, '', '#c9774a') +
-    R('(−) رسوم حفل تحفيظ الصغار', fee, '', '#C2AA85') +
-    R('(−) إجمالي المسدَّد لشركة أعمال الإخلاص', co, '', '#6e1523') +
-    R('إجمالي الخصومات', ded, 'tot') +
-    '<div class="ix-res' + (netVal < 0 ? ' neg' : '') + '"><div class="l"><span class="ck">=</span><b>صافي الربح</b></div><div class="v">' + f(netVal) + '<small>ريال</small></div></div></div>';
+  let h = dxCard_({ fmt: f, revTotal: revTotal, revTotalShown: revShown, revSubs: revSubs, extraRow: extraRow,
+    exp: exp, expInv: r.invoiceExpenses, rew: rew, fee: fee, co: co, net: netVal });
 
   /* مقارنة الطريقتين للتدقيق: الفرق = إجمالي بيان الفواتير − المبالغ المستلمة (الخصومات واحدة في الطريقتين) */
   const invTotal = base0(r.invoiceCapital) + base0(r.invoiceProfit) + base0(r.totalOtherProfit);

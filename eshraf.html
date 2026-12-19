@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;500;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;500;700;800&display=swap"></noscript>
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="style.css?v=20">
 </head>
 <body>
 
@@ -858,6 +858,38 @@ function renderOutTiles() {
   if (OUT_ACTIVE) openOutDetail(OUT_ACTIVE, true);
 }
 
+/* بطاقة قائمة الدخل: الدائرة وجنبها الخصومات (مشتركة بين الإدارة والإشراف) */
+function dxCard_(o) {
+  const n = function (v) { return Number(v) || 0; };
+  const fm = o.fmt;
+  const exp = n(o.exp), rew = n(o.rew), fee = n(o.fee), co = n(o.co), net = n(o.net), ded = exp + rew + fee + co;
+  const base = Math.max(n(o.revTotal), ded + Math.max(net, 0)) || 1;
+  const segs = [[exp, '#8C1A2C'], [rew, '#c9774a'], [fee, '#C2AA85'], [co, '#6e1523'], [Math.max(net, 0), '#1f7a45']];
+  let off = 0, circ = '';
+  segs.forEach(function (s) {
+    const pc = s[0] / base * 100; if (pc <= 0) return;
+    circ += '<circle cx="21" cy="21" r="15.9155" stroke="' + s[1] + '" stroke-dasharray="' + pc.toFixed(3) + ' ' + (100 - pc).toFixed(3) + '" stroke-dashoffset="' + (-off).toFixed(3) + '"/>';
+    off += pc;
+  });
+  const row = function (l, v, cls) {
+    return '<div class="dx-r ' + (cls || '') + '"><span class="lb">' + l + '</span><b>' + fm(v) + (cls === 's' ? '' : '<small>ريال</small>') + '</b></div>';
+  };
+  const it = function (l, v, col, sb) {
+    return '<div class="it"><span class="lb"><i style="background:' + col + '"></i><span>' + l + (sb ? '<span class="sb2">' + sb + '</span>' : '') + '</span></span><b>' + fm(v) + '</b></div>';
+  };
+  let subs = '';
+  (o.revSubs || []).forEach(function (s) { subs += row(s[0], s[1], 's'); });
+  return '<div class="dx">' +
+    (o.term ? '<div class="dx-ttl"><b>قائمة الدخل</b><span>' + o.term + '</span></div>' : '') +
+    row('إجمالي الإيرادات', o.revTotalShown != null ? o.revTotalShown : o.revTotal, 'rev') + subs + (o.extraRow || '') +
+    '<div class="dx-mid"><div class="dx-dn"><svg viewBox="0 0 42 42">' + circ + '</svg><div class="c"><em>صافي الربح</em><b' + (net < 0 ? ' class="neg"' : '') + '>' + fm(net) + '</b><em>ريال</em></div></div>' +
+    '<div class="dx-lg">' + it('(−) المصروفات', exp, '#8C1A2C', o.expInv != null ? 'منها من بيان الفواتير: ' + fm(o.expInv) : '') +
+    it('(−) مكافأة المتعاونة', rew, '#c9774a') + it('(−) رسوم حفل تحفيظ الصغار', fee, '#C2AA85') +
+    it('(−) إجمالي المسدَّد لشركة أعمال الإخلاص', co, '#6e1523') + '</div></div>' +
+    row('إجمالي الخصومات', ded, 'tot') +
+    '<div class="dx-res' + (net < 0 ? ' neg' : '') + '"><div class="l"><span class="ck">=</span><b>صافي الربح</b></div><div class="v">' + fm(net) + '<small>ريال</small></div></div></div>';
+}
+
 function outTable(heads, rows) {
   if (!rows.length) return '<div style="color:#8a7d76;">لا توجد بيانات.</div>';
   return '<table class="log-table"><thead><tr>' + heads.map(function (h) { return '<th>' + outEsc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' +
@@ -953,28 +985,13 @@ function openOutDetail(k, keepScroll) {
     title = 'قائمة الدخل';
     const termTxt = (document.getElementById('outTermSelect') || {}).value || 'الفصل الحالي';
     const oth = Number(inc.manualOtherProfit) || 0;
-    const exp = Number(inc.totalExpenses) || 0, rew = Number(inc.totalHelperReward) || 0, fee = Number(inc.totalFeeNotices) || 0, co = Number(inc.totalCompanyPaid) || 0;
-    const ded = exp + rew + fee + co, netVal = Number(inc.netProfit) || 0;
-    const base = Math.max((Number(inc.totalIncome) || 0) + oth, ded) || 1;
-    const pc = function (n) { return Math.max(0, n / base * 100).toFixed(2) + '%'; };
-    const R = function (lb, v, cls, color) {
-      return '<div class="ix-r ' + (cls || '') + '"><span class="lb">' + (color ? '<i style="background:' + color + '"></i>' : '') + lb + '</span><span class="am">' + outEsc(outNum(v)) + (cls === 's' ? '' : '<small>ريال</small>') + '</span></div>';
-    };
-    html = '<div class="ix">' +
-      '<div class="ix-ttl"><b>قائمة الدخل</b><span>' + outEsc(termTxt) + '</span></div>' +
-      '<div class="ix-bar"><i style="width:' + pc(netVal) + ';background:#1f7a45"></i><i style="width:' + pc(co) + ';background:#6e1523"></i><i style="width:' + pc(rew) + ';background:#c9774a"></i><i style="width:' + pc(fee) + ';background:#C2AA85"></i><i style="width:' + pc(exp) + ';background:#8C1A2C"></i></div>' +
-      R('إجمالي الإيرادات', inc.totalIncome, 'rev') +
-      R('منها إشعارات الاستلام', inc.totalReceipts, 's') +
-      R('منها مبالغ مستلمة أخرى', inc.manualIncome, 's') +
-      (oth ? R('أرباح أخرى مسجّلة يدويًا (+)', oth, '', '#1f7a45') : '') +
-      R('(−) المصروفات', exp, '', '#8C1A2C') +
-      R('منها مصروفات من بيان الفواتير', inc.invoiceExpenses, 's') +
-      R('(−) مكافأة المتعاونة', rew, '', '#c9774a') +
-      R('(−) رسوم حفل تحفيظ الصغار', fee, '', '#C2AA85') +
-      R('(−) إجمالي المسدَّد لشركة أعمال الإخلاص', co, '', '#6e1523') +
-      R('إجمالي الخصومات', ded, 'tot') +
-      '<div class="ix-res' + (netVal < 0 ? ' neg' : '') + '"><div class="l"><span class="ck">=</span><b>صافي الربح</b></div><div class="v">' + outEsc(outNum(netVal)) + '<small>ريال</small></div></div>' +
-      '</div>' +
+    html = dxCard_({
+      fmt: outNum, term: outEsc(termTxt),
+      revTotal: (Number(inc.totalIncome) || 0) + oth, revTotalShown: inc.totalIncome,
+      revSubs: [['منها إشعارات الاستلام', inc.totalReceipts], ['منها مبالغ مستلمة أخرى', inc.manualIncome]],
+      extraRow: oth ? '<div class="dx-r"><span class="lb">أرباح أخرى مسجّلة يدويًا (+)</span><b>' + outNum(oth) + '<small>ريال</small></b></div>' : '',
+      exp: inc.totalExpenses, expInv: inc.invoiceExpenses, rew: inc.totalHelperReward, fee: inc.totalFeeNotices, co: inc.totalCompanyPaid, net: inc.netProfit
+    }) +
       '<h4 class="is-items-title">البنود التفصيلية</h4>' + outTable(['البند', 'البيان', 'المبلغ', 'اليوم', 'التاريخ'], (inc.items || []).map(function (i) { return [i.cat, i.desc, outNum(i.amount), i.day, i.date]; }));
   }
   document.getElementById('outDetailTitle').textContent = title;
