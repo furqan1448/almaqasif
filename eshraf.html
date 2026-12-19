@@ -956,16 +956,16 @@ function openOutDetail(k, keepScroll) {
         (sub ? '<span>' : '<strong' + (strong ? ' style="color:var(--maroon);"' : '') + '>') + outEsc(outNum(v)) + (sub ? '</span>' : '</strong>') + '</div>';
     };
     html = '<div style="margin-bottom:12px;">' +
-      row('إجمالي المبالغ المستلمة (+)', inc.totalIncome) +
+      row('إجمالي الإيرادات', inc.totalIncome) +
       row('منها إشعارات الاستلام', inc.totalReceipts, true) +
       row('منها مبالغ مستلمة أخرى', inc.manualIncome, true) +
       (Number(inc.manualOtherProfit) ? row('أرباح أخرى مسجّلة يدويًا (+)', inc.manualOtherProfit) : '') +
       row('(−) المصروفات', inc.totalExpenses) +
       row('منها مصروفات من بيان الفواتير', inc.invoiceExpenses, true) +
-      row('(−) مكافأة المتعاونة (إشعارات التسليم)', inc.totalHelperReward) +
+      row('(−) مكافأة المتعاونة', inc.totalHelperReward) +
       row('(−) رسوم حفل تحفيظ الصغار', inc.totalFeeNotices) +
       row('(−) إجمالي المسدَّد لشركة أعمال الإخلاص', inc.totalCompanyPaid) +
-      row('الربح (بناءً على المبالغ المستلمة)', inc.netProfit, false, true) +
+      row('صافي الربح', inc.netProfit, false, true) +
       '</div>' +
       '<h4 style="color:var(--maroon);">البنود</h4>' + outTable(['البند', 'البيان', 'المبلغ', 'اليوم', 'التاريخ'], (inc.items || []).map(function (i) { return [i.cat, i.desc, outNum(i.amount), i.day, i.date]; }));
   }

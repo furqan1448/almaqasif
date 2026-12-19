@@ -5810,18 +5810,18 @@ function renderIncomeSummary_() {
     h += line('أرباح المشتريات (+)', r.invoicePurchasesProfit);
     if (Number(r.manualOtherProfit)) h += line('أرباح أخرى مسجّلة يدويًا (+)', r.manualOtherProfit);
   } else {
-    h += line('إجمالي المبالغ المستلمة (+)', r.totalIncome);
+    h += line('إجمالي الإيرادات', r.totalIncome);
     h += sub('منها إشعارات الاستلام', r.totalReceipts);
     h += sub('منها مبالغ مستلمة أخرى', r.manualIncome);
     if (Number(r.manualOtherProfit)) h += line('أرباح أخرى مسجّلة يدويًا (+)', r.manualOtherProfit);
   }
   h += line('(−) المصروفات', r.totalExpenses);
   h += sub('منها مصروفات من بيان الفواتير', r.invoiceExpenses);
-  h += line('(−) مكافأة المتعاونة (إشعارات التسليم)', r.totalHelperReward);
+  h += line('(−) مكافأة المتعاونة', r.totalHelperReward);
   h += line('(−) رسوم حفل تحفيظ الصغار', r.totalFeeNotices);
   h += line('(−) إجمالي المسدَّد لشركة أعمال الإخلاص', r.totalCompanyPaid);
   h += '<div style="display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid var(--gold-light);margin-top:4px;"><span>' +
-    (mode === 'invoices' ? 'الربح المتوقع (بناءً على الفواتير)' : 'الربح (بناءً على المبالغ المستلمة)') +
+    'صافي الربح' +
     '</span><strong style="color:var(--maroon);">' + f(mode === 'invoices' ? r.netProfitInvoices : r.netProfitReceived) + '</strong></div>';
   /* اعتماد القائمة: لا تظهر قائمة الدخل في الإشراف إلا بعد الاعتماد (للفصل الحالي فقط) */
   const termSel = document.getElementById('incomeTermFilter');
