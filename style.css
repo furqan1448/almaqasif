@@ -922,10 +922,11 @@ input.as-select::placeholder { color: var(--ink); opacity: 1; }
 }
 
 /* -------- لوحة مؤشرات الزيارات (edara.html) — تصميم موحّد: عنابي + ذهبي + بيج -------- */
-.vd-card { --vd-m: #8C1A2C; --vd-e: #B89A5E; --vd-track: #E8DBC8; --vd-soft: #F3EBE0; --vd-line: #F0E6D8; border-radius: 24px; }
+.vd-card { --vd-m: #7A1424; --vd-e: #E0AE3A; --vd-track: #EFE3CF; --vd-soft: #FAF1E2; --vd-line: #EFE3CF; border-radius: 22px; overflow: hidden; }
+.vd-card .vd-head { background: #7A1424; color: #fff; margin: -22px -22px 20px; padding: 15px 22px; font-size: 1.1rem; font-weight: 700; }
 .vd-sec { background: transparent; border: 0; border-radius: 0; padding: 0; box-shadow: none; }
 .vd-sec + .vd-sec { margin-top: 26px; }
-.vd-title { font-weight: 800; color: var(--maroon-dark); font-size: 1rem; margin-bottom: 14px; }
+.vd-title { font-weight: 800; color: #7A1424; font-size: 1rem; margin-bottom: 14px; }
 .vd-muted { color: #8a7d76; font-size: 0.85rem; }
 .vd-hint { color: #8a7d76; font-size: 0.8rem; margin-top: 14px; }
 .vd-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.85rem; color: #5b4f49; margin-bottom: 14px; }
@@ -939,14 +940,14 @@ input.as-select::placeholder { color: var(--ink); opacity: 1; }
 .vd-ring { position: relative; width: 112px; height: 112px; flex: none; }
 .vd-ring svg { display: block; }
 .vd-ring-bg { fill: none; stroke: var(--vd-track); stroke-width: 11; }
-.vd-ring-fg { fill: none; stroke: var(--vd-m); stroke-width: 11; stroke-linecap: round; transition: stroke-dasharray .6s ease; }
+.vd-ring-fg { fill: none; stroke: #7A1424; stroke-width: 11; stroke-linecap: round; transition: stroke-dasharray .6s ease; }
 .vd-ring-txt { position: absolute; inset: 0; display: grid; place-items: center; }
-.vd-ring-txt b { font-family: 'Amiri', serif; font-size: 1.7rem; line-height: 1; color: var(--maroon-dark); }
+.vd-ring-txt b { font-family: 'Amiri', serif; font-size: 1.7rem; line-height: 1; color: #7A1424; }
 .vd-cov-side { flex: 1; min-width: 190px; }
-.vd-cov-word { font-weight: 800; font-size: 1rem; margin-bottom: 10px; color: var(--maroon-dark); }
+.vd-cov-word { font-weight: 800; font-size: 1rem; margin-bottom: 10px; color: #7A1424; }
 .vd-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.vd-stat { background: transparent; border: 1px solid var(--vd-line); border-radius: 14px; padding: 9px 4px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
-.vd-stat b { font-size: 1.2rem; color: var(--maroon); line-height: 1.2; }
+.vd-stat { background: var(--vd-soft); border: 0; border-bottom: 3px solid #E0AE3A; border-radius: 12px; padding: 9px 4px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
+.vd-stat b { font-size: 1.2rem; color: #7A1424; line-height: 1.2; }
 .vd-stat span { font-size: 0.72rem; color: #7a6d66; }
 
 /* قوائم الأشرطة (آخر زيارة + زيارات كل مركز): الاسم فوق الشريط ليتّسع على الجوال */
@@ -955,11 +956,11 @@ input.as-select::placeholder { color: var(--ink); opacity: 1; }
 .vd-item-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 7px; }
 .vd-name { flex: 1; min-width: 0; font-size: 0.95rem; font-weight: 400; color: var(--ink); line-height: 1.5; }
 .vd-val { flex: none; font-size: 0.85rem; font-weight: 400; color: var(--ink); }
-.vd-track { display: flex; height: 14px; background: var(--vd-track); border-radius: 999px; overflow: hidden; }
+.vd-track { display: flex; height: 11px; background: var(--vd-track); border-radius: 999px; overflow: hidden; }
 .vd-seg { display: block; height: 100%; }
 
 /* مبدّل الرسوم */
 .vd-tabs { display: flex; gap: 4px; background: var(--vd-soft); border-radius: 999px; padding: 4px; margin-bottom: 16px; }
-.vd-tab { flex: 1; border: 0; background: transparent; color: var(--maroon-dark); font-family: inherit; font-weight: 800; font-size: 0.85rem; padding: 10px 8px; border-radius: 999px; cursor: pointer; transition: background .2s, color .2s; }
-.vd-tab.on { background: var(--maroon); color: #fff; box-shadow: 0 2px 6px rgba(140,26,44,.25); }
+.vd-tab { flex: 1; border: 0; background: transparent; color: #7A1424; font-family: inherit; font-weight: 800; font-size: 0.85rem; padding: 10px 8px; border-radius: 999px; cursor: pointer; transition: background .2s, color .2s; }
+.vd-tab.on { background: #7A1424; color: #fff; box-shadow: 0 2px 6px rgba(122,20,36,.25); }
 .vd-pane.hidden { display: none; }
