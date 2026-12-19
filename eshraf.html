@@ -949,9 +949,22 @@ function openOutDetail(k, keepScroll) {
     /* قائمة الدخل الكاملة: لا تظهر إلا عند الضغط على «عرض قائمة الدخل» */
     const inc = d.income;
     title = 'قائمة الدخل';
-    const sums = [['إجمالي الإيرادات', inc.totalIncome], ['أرباح أخرى', inc.totalOtherProfit], ['المصروفات التشغيلية', inc.totalExpenses],
-      ['مكافأة المتعاونة', inc.totalHelperReward], ['رسوم حفل تحفيظ الصغار', inc.totalFeeNotices], ['المسدد للمؤسسة', inc.totalCompanyPaid], ['صافي الربح', inc.netProfit]];
-    html = '<div style="margin-bottom:12px;">' + outTable(['البيان', 'المبلغ (ريال)'], sums.map(function (s) { return [s[0], outNum(s[1])]; })) + '</div>' +
+    const row = function (l, v, sub, strong) {
+      return '<div style="display:flex;justify-content:space-between;padding:' + (sub ? '0 14px 4px 0;font-size:0.85rem;color:#8a7d76;' : '4px 0;') + (strong ? 'border-top:1px solid var(--gold-light);margin-top:4px;' : '') + '"><span>' + l + '</span>' +
+        (sub ? '<span>' : '<strong' + (strong ? ' style="color:var(--maroon);"' : '') + '>') + outEsc(outNum(v)) + (sub ? '</span>' : '</strong>') + '</div>';
+    };
+    html = '<div style="margin-bottom:12px;">' +
+      row('إجمالي المبالغ المستلمة (+)', inc.totalIncome) +
+      row('منها إشعارات الاستلام', inc.totalReceipts, true) +
+      row('منها مبالغ مستلمة أخرى', inc.manualIncome, true) +
+      (Number(inc.manualOtherProfit) ? row('أرباح أخرى مسجّلة يدويًا (+)', inc.manualOtherProfit) : '') +
+      row('(−) المصروفات', inc.totalExpenses) +
+      row('منها مصروفات من بيان الفواتير', inc.invoiceExpenses, true) +
+      row('(−) مكافأة المتعاونة (إشعارات التسليم)', inc.totalHelperReward) +
+      row('(−) رسوم حفل تحفيظ الصغار', inc.totalFeeNotices) +
+      row('(−) إجمالي المسدَّد لشركة أعمال الإخلاص', inc.totalCompanyPaid) +
+      row('الربح (بناءً على المبالغ المستلمة)', inc.netProfit, false, true) +
+      '<div style="font-size:0.78rem;color:#8a7d76;margin-top:8px;">تشمل المراكز المعتمدة من الإدارة فقط.</div></div>' +
       '<h4 style="color:var(--maroon);">البنود</h4>' + outTable(['البند', 'البيان', 'المبلغ', 'اليوم', 'التاريخ'], (inc.items || []).map(function (i) { return [i.cat, i.desc, outNum(i.amount), i.day, i.date]; }));
   }
   document.getElementById('outDetailTitle').textContent = title;

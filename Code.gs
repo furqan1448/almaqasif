@@ -1699,11 +1699,12 @@ function getOfficeDashboard_(p) {
   });
 
   // الإيرادات والمصروفات والمسدد للمؤسسة وصافي الربح (قائمة الدخل)
-  const inc = getIncomeItems_({ term: term });
+  const inc = getIncomeItems_({ term: term, onlyVerified: true });   // الإشراف: المراكز المعتمدة فقط، وعلى أساس المبالغ المستلمة
   out.income = {
     totalIncome: inc.totalIncome || 0, totalExpenses: inc.totalExpenses || 0, totalCompanyPaid: inc.totalCompanyPaid || 0,
     totalHelperReward: inc.totalHelperReward || 0, totalFeeNotices: inc.totalFeeNotices || 0,
-    totalOtherProfit: inc.totalOtherProfit || 0, netProfit: inc.netProfit || 0, netProfitInvoices: inc.netProfitInvoices,
+    totalOtherProfit: inc.totalOtherProfit || 0, netProfit: inc.netProfitReceived || 0, netProfitInvoices: inc.netProfitInvoices,
+    totalReceipts: inc.totalReceipts || 0, manualIncome: inc.manualIncome || 0, invoiceExpenses: inc.invoiceExpenses || 0, manualOtherProfit: inc.manualOtherProfit || 0,
     items: (inc.items || []).map(function (i) {
       return { cat: i['البند'] || '', desc: i['البيان'] || '', amount: Number(i['المبلغ']) || 0, day: i['اليوم'] || '', date: i['التاريخ'] || '' };
     }),
@@ -4883,11 +4884,16 @@ function getIncomeItems_(p) {
   //   قيد «مصروفات» ← يُخصم من الربح (المبلغ الإجمالي)  |  قيد «مشتريات» ← يُضاف إلى «أرباح أخرى» (ربح المشتريات)
   //   قيد «فاتورة» العادي لا يدخل هنا. المراكز التجريبية (المستبعدة من الإحصائيات) لا تُحتسب.
   const isExcludedCenter_ = statsExcludedMatcher_();
+  // p.onlyVerified (يستخدمه الإشراف): لا يدخل إلا المراكز التي وضعت عليها الإدارة ✔ «اعتماد»
+  const verKeys_ = {};
+  if (p && p.onlyVerified) Object.keys(getRegistrationVerifiedMap_()).forEach(function (n) { verKeys_[centerKey_(n)] = 1; });
+  const notApproved_ = function (name) { return !!(p && p.onlyVerified) && !verKeys_[centerKey_(name)]; };
   let invoiceExpenses = 0, invoicePurchasesProfit = 0, invoiceCapital = 0, invoiceProfit = 0;
   const invoiceItems = [];
   getRowsForTerm_('الفواتير', p && p.term, 'الفصل الدراسي').forEach(function (r) {
     const center = String(r['اسم المركز'] || '').trim();
     if (center && isExcludedCenter_(center)) return;
+    if (notApproved_(center)) return;
     const type = entryTypeOf_(r);
     if (type === 'فاتورة') {
       // للربح المتوقع بناءً على الفواتير: رأس المال والأرباح (بعد خصم الرجيع) — لا تظهر كبنود في الجدول
@@ -4920,7 +4926,7 @@ function getIncomeItems_(p) {
   // الإشعارات (استلام / تسليم المكافأة / رسوم حفل تحفيظ الصغار) بمبالغها - لنفس الفصل المختار
   const NOTICE_KIND_LABELS_ = { receive: 'استلام', reward: 'تسليم المكافأة', fee: 'رسوم حفل تحفيظ الصغار' };
   const receipts = getRowsForTerm_('الإشعارات', p && p.term, 'فصل الأرشفة')
-    .filter(function (r) { return NOTICE_KIND_LABELS_[noticeKind_(r)]; })
+    .filter(function (r) { return NOTICE_KIND_LABELS_[noticeKind_(r)] && !notApproved_(r['اسم المركز']); })
     .slice().reverse()
     .map(function (r) {
       const kind = noticeKind_(r);
