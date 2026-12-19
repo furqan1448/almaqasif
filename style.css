@@ -922,15 +922,15 @@ input.as-select::placeholder { color: var(--ink); opacity: 1; }
 }
 
 /* -------- لوحة مؤشرات الزيارات (edara.html) — تصميم محدّث -------- */
-.vd-card { --vd-g: #2e7d4f; --vd-y: #e0a526; --vd-r: #c0392b; --vd-m: #8C1A2C; --vd-e: #D4BE98; --vd-track: #f3ede2; }
-.vd-sec { background: #fffdf9; border: 1px solid var(--gold-light); border-radius: 16px; padding: 16px 14px; box-shadow: 0 1px 3px rgba(110,21,35,.05); }
+.vd-card { --vd-g: #2e7d4f; --vd-y: #e0a526; --vd-r: #c0392b; --vd-m: #8C1A2C; --vd-e: #9DB4CC; --vd-track: #e9edf2; --vd-surface: #ffffff; --vd-soft: #f2f4f7; --vd-line: #e4e8ee; }
+.vd-sec { background: var(--vd-surface); border: 1px solid var(--vd-line); border-radius: 16px; padding: 16px 14px; box-shadow: 0 1px 3px rgba(30,40,60,.06); }
 .vd-sec + .vd-sec { margin-top: 14px; }
 .vd-title { display: flex; align-items: center; gap: 8px; font-weight: 800; color: var(--maroon-dark); font-size: 1rem; margin-bottom: 12px; }
 .vd-title::before { content: ""; width: 5px; height: 18px; border-radius: 3px; background: var(--maroon); flex: none; }
 .vd-muted { color: #8a7d76; font-size: 0.85rem; }
 .vd-hint { color: #8a7d76; font-size: 0.76rem; margin-top: 12px; }
 .vd-legend { display: flex; flex-wrap: wrap; gap: 6px 8px; font-size: 0.76rem; color: #5b4f49; margin-bottom: 12px; }
-.vd-legend span { display: inline-flex; align-items: center; gap: 6px; background: #f8f3ea; border-radius: 999px; padding: 4px 10px; }
+.vd-legend span { display: inline-flex; align-items: center; gap: 6px; background: var(--vd-soft); border-radius: 999px; padding: 4px 10px; }
 .vd-key { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
 .vd-key.vd-m, .vd-seg.vd-m, .vd-cseg.vd-m { background: var(--vd-m); }
 .vd-key.vd-e, .vd-seg.vd-e, .vd-cseg.vd-e { background: var(--vd-e); }
@@ -950,14 +950,14 @@ input.as-select::placeholder { color: var(--ink); opacity: 1; }
 .vd-cov-word { font-weight: 800; font-size: 1rem; margin-bottom: 8px; }
 .vd-cov.vd-g .vd-cov-word { color: var(--vd-g); } .vd-cov.vd-y .vd-cov-word { color: #a87a00; } .vd-cov.vd-r .vd-cov-word { color: var(--vd-r); }
 .vd-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.vd-stat { background: #f8f3ea; border-radius: 12px; padding: 8px 4px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
+.vd-stat { background: var(--vd-soft); border-radius: 12px; padding: 8px 4px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
 .vd-stat b { font-size: 1.15rem; color: var(--maroon-dark); line-height: 1.2; }
 .vd-stat span { font-size: 0.7rem; color: #7a6d66; }
 .vd-stat-no { background: #fbeef0; } .vd-stat-no b { color: #b3261e; }
 
 /* قوائم الأشرطة (آخر زيارة + زيارات كل مركز): الاسم فوق الشريط ليتّسع على الجوال */
 .vd-scroll { max-height: 400px; overflow-y: auto; padding-inline-end: 4px; scrollbar-width: thin; }
-.vd-item { padding: 9px 0; border-bottom: 1px solid #f1ebdf; }
+.vd-item { padding: 9px 0; border-bottom: 1px solid var(--vd-line); }
 .vd-item:last-child { border-bottom: none; }
 .vd-item-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
 .vd-name { flex: 1; min-width: 0; font-size: 0.88rem; font-weight: 700; color: var(--ink); line-height: 1.4; }
@@ -974,3 +974,12 @@ input.as-select::placeholder { color: var(--ink); opacity: 1; }
 .vd-tab.on { background: var(--maroon); color: #fff; box-shadow: 0 2px 6px rgba(140,26,44,.25); }
 .vd-pane.hidden { display: none; }
 
+
+/* مقياس آخر زيارة: ثلاث مناطق ونقطة */
+.vd-axis { position: sticky; top: 0; z-index: 1; height: 20px; background: var(--vd-surface); font-size: 0.68rem; color: #7a8594; }
+.vd-axis span { position: absolute; top: 2px; }
+.vd-scale { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--vd-track); }
+.vd-z { display: block; height: 100%; }
+.vd-z-g { background: #d9eee1; } .vd-z-y { background: #fbeec9; } .vd-z-r { background: #f7dad6; }
+.vd-pinwrap { position: relative; height: 0; }
+.vd-pin { position: absolute; top: -14px; width: 18px; height: 18px; margin-right: -9px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 4px rgba(30,40,60,.3); box-sizing: border-box; }

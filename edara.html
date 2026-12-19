@@ -7908,12 +7908,21 @@ function vdLastVisitHtml_(unv) {
   }
   if (!rows.length) return '<div class="vd-muted">سجّلي أول زيارة لتظهر الأيام هنا.</div>';
   rows.sort(function (a, b) { return b.days - a.days || (a.name < b.name ? -1 : 1); });
-  return '<div class="vd-scroll">' + rows.map(function (r) {
+  const gp = VD_DAYS_GREEN_ / VD_DAYS_SCALE_ * 100, yp = VD_DAYS_YELLOW_ / VD_DAYS_SCALE_ * 100;
+  const axis = '<div class="vd-axis">' +
+    '<span style="right:0">٠</span>' +
+    '<span style="right:' + gp.toFixed(1) + '%;transform:translateX(50%)">' + vsAr_(VD_DAYS_GREEN_) + '</span>' +
+    '<span style="right:' + yp.toFixed(1) + '%;transform:translateX(50%)">' + vsAr_(VD_DAYS_YELLOW_) + '</span>' +
+    '<span style="left:0">' + vsAr_(VD_DAYS_SCALE_) + '+</span></div>';
+  return '<div class="vd-scroll">' + axis + rows.map(function (r) {
     const lv = r.never ? 'r' : vdDaysLevel_(r.days);
-    const w = r.never ? 100 : Math.max(4, Math.min(100, r.days / VD_DAYS_SCALE_ * 100));
+    const p = r.never ? 96 : Math.max(2, Math.min(96, r.days / VD_DAYS_SCALE_ * 100));
     return '<div class="vd-item"><div class="vd-item-top"><span class="vd-name">' + vsEsc_(r.name) + '</span>' +
       '<b class="vd-chip vd-chip-' + lv + '">' + (r.never ? 'لم تُزر' : vdDaysLabel_(r.days)) + '</b></div>' +
-      '<div class="vd-track"><span class="vd-seg vd-bar-' + lv + '" style="width:' + w + '%"></span></div></div>';
+      '<div class="vd-scale"><span class="vd-z vd-z-g" style="width:' + gp.toFixed(1) + '%"></span>' +
+      '<span class="vd-z vd-z-y" style="width:' + (yp - gp).toFixed(1) + '%"></span>' +
+      '<span class="vd-z vd-z-r" style="width:' + (100 - yp).toFixed(1) + '%"></span></div>' +
+      '<div class="vd-pinwrap"><span class="vd-pin vd-bar-' + lv + '" style="right:' + p.toFixed(1) + '%"></span></div></div>';
   }).join('') + '</div>';
 }
 
