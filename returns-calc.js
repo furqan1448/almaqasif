@@ -2,12 +2,11 @@
    returns-calc.js — حاسبة احتساب المرتجعات (ملف مشترك)
    يستخدمه: marakez.html، masoulat.html، edara.html
 
-   طريقة الحساب لكل صنف:
-     عدد الحبات في وحدة الشراء = (كرتون: الأكياس × الحبات في الكيس) أو (كيس/علبة: الحبات)
-     تكلفة الحبة  = سعر شراء الوحدة ÷ عدد الحبات
-     ربح الحبة    = سعر بيع الحبة − تكلفة الحبة
-     رأس مال المرتجع = تكلفة الحبة × الحبات المرتجعة
-     ربح المرتجع     = ربح الحبة × الحبات المرتجعة
+   تُدخَل أرقام الفاتورة كما هي (إجمالي الصنف) دون سعر الوحدة:
+     إجمالي الحبات المشتراة = العدد المشترى × حبات الوحدة
+        (كرتون: أكياس × حبات الكيس | كيس/علبة: حبات الكيس | حبة: 1)
+     رأس مال المرتجع = إجمالي رأس مال الصنف × (الحبات المرتجعة ÷ إجمالي الحبات)
+     ربح المرتجع     = إجمالي ربح الصنف × (الحبات المرتجعة ÷ إجمالي الحبات)
      قيمة المرتجع    = رأس المال + الربح
 
    الاستخدام:
@@ -20,6 +19,7 @@
 
   var UNIT_CARTON = 'carton', UNIT_BAG = 'bag', UNIT_PIECE = 'piece';
   var UNIT_LABEL = { carton: 'كرتون', bag: 'كيس / علبة', piece: 'حبة' };
+  var BUY_COUNT_LABEL = { carton: 'كم كرتون اشتريتي؟', bag: 'كم كيس / علبة اشتريتي؟', piece: 'كم حبة اشتريتي؟' };
 
   function num(v) {
     var s = String(v == null ? '' : v).replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/[٫,]/g, '.');
@@ -28,28 +28,27 @@
   }
   function r2(n) { return Math.round((n + 1e-9) * 100) / 100; }
   function fm(n) { return r2(n).toFixed(2); }
+  function fm3(n) { return (Math.round((n + 1e-9) * 1000) / 1000).toFixed(3); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
   /* ---------- الحساب (دالة نقية قابلة للاختبار) ---------- */
   function compute(it) {
-    var bags = num(it.bags), perBag = num(it.perBag), price = num(it.price);
-    var buyCarton = it.buy === UNIT_CARTON;
-    var piecesPerUnit = buyCarton ? bags * perBag : perBag;
-    var costPiece = piecesPerUnit > 0 ? price / piecesPerUnit : 0;
-    var sellFor = num(it.sellFor) > 0 ? num(it.sellFor) : 1;
-    var sellPiece = num(it.sell) / sellFor;
-    var profitPiece = sellPiece - costPiece;
-    var qty = num(it.qty), retPieces = 0;
+    var bags = num(it.bags), perBag = num(it.perBag), buyQty = num(it.buyQty);
+    var perUnit = it.buy === UNIT_CARTON ? bags * perBag : (it.buy === UNIT_BAG ? perBag : 1);
+    var totalPieces = buyQty * perUnit;
+    var capTotal = num(it.capital), prfTotal = num(it.profitTotal);
+    var costPiece = totalPieces > 0 ? capTotal / totalPieces : 0;
+    var profitPiece = totalPieces > 0 ? prfTotal / totalPieces : 0;
+    var qty = num(it.qty), retPieces;
     if (it.retUnit === UNIT_CARTON) retPieces = qty * bags * perBag;
     else if (it.retUnit === UNIT_BAG) retPieces = qty * perBag;
     else retPieces = qty;
-    var negative = profitPiece < 0;
-    var cap = costPiece * retPieces;
-    var prf = (negative ? 0 : profitPiece) * retPieces;
+    var over = totalPieces > 0 && retPieces > totalPieces + 1e-9;
+    var cap = r2(costPiece * retPieces), prf = r2(profitPiece * retPieces);
     return {
-      piecesPerUnit: piecesPerUnit, costPiece: costPiece, sellPiece: sellPiece, profitPiece: profitPiece,
-      retPieces: retPieces, cap: r2(cap), profit: r2(prf), total: r2(r2(cap) + r2(prf)),
-      negativeProfit: negative && num(it.sell) > 0, ready: piecesPerUnit > 0 && price > 0 && retPieces > 0
+      totalPieces: totalPieces, costPiece: costPiece, profitPiece: profitPiece,
+      retPieces: retPieces, cap: cap, profit: prf, total: r2(cap + prf), over: over,
+      ready: totalPieces > 0 && capTotal > 0 && retPieces > 0 && !over
     };
   }
 
@@ -84,19 +83,19 @@
         '<label>اسم الصنف</label>' +
         '<input type="text" class="rc-name" placeholder="مثال: بطاطس ليز">' +
         '<div class="rc-grid">' +
-          '<div class="rc-full"><label>الصنف اشتريتيه بـ</label>' +
-            '<select class="rc-buy"><option value="carton">كرتون</option><option value="bag">كيس / علبة (بدون كرتون)</option></select></div>' +
-          '<div><label class="rc-price-label">سعر شراء الكرتون (ريال)</label>' +
-            '<input type="number" class="rc-price no-spin" inputmode="decimal" onwheel="this.blur()" placeholder="0.00" step="0.01"></div>' +
+          '<div class="rc-full"><label>الصنف في الفاتورة بـ</label>' +
+            '<select class="rc-buy"><option value="carton">كرتون</option><option value="bag">كيس / علبة</option><option value="piece">حبات</option></select></div>' +
+          '<div><label class="rc-buyqty-label">كم كرتون اشتريتي؟</label>' +
+            '<input type="number" class="rc-buyqty no-spin" inputmode="decimal" onwheel="this.blur()" placeholder="0" step="1"></div>' +
           '<div class="rc-bags-wrap"><label>كم كيس / علبة في الكرتون؟</label>' +
             '<input type="number" class="rc-bags no-spin" inputmode="decimal" onwheel="this.blur()" placeholder="0" step="1"></div>' +
-          '<div><label>كم حبة في الكيس / العلبة؟</label>' +
+          '<div class="rc-perbag-wrap"><label>كم حبة في الكيس / العلبة؟</label>' +
             '<input type="number" class="rc-perbag no-spin" inputmode="decimal" onwheel="this.blur()" placeholder="0" step="1"></div>' +
-          '<div><label>سعر بيع الحبة (ريال)</label>' +
-            '<input type="number" class="rc-sell no-spin" inputmode="decimal" onwheel="this.blur()" placeholder="0.00" step="0.01"></div>' +
-          '<div><label>السعر المكتوب لكم حبة؟</label>' +
-            '<input type="number" class="rc-sellfor no-spin" inputmode="decimal" onwheel="this.blur()" value="1" step="1">' +
-            '<div class="rc-hint">مثال: «حبتين بريال» اكتبي سعر البيع 1 ولكم حبة 2</div></div>' +
+          '<div><label>رأس مال هذا الصنف في الفاتورة (ريال)</label>' +
+            '<input type="number" class="rc-capital no-spin" inputmode="decimal" onwheel="this.blur()" placeholder="0.00" step="0.01"></div>' +
+          '<div><label>ربح هذا الصنف في الفاتورة (ريال)</label>' +
+            '<input type="number" class="rc-profittotal no-spin" inputmode="decimal" onwheel="this.blur()" placeholder="0.00" step="0.01">' +
+            '<div class="rc-hint">اختياري، وإن تركتيه فارغاً يكون ربح المرتجع صفر</div></div>' +
           '<div class="rc-full" style="border-top:1px solid #e8dfd3;margin-top:10px;"></div>' +
           '<div><label>الكمية المرتجعة</label>' +
             '<input type="number" class="rc-qty no-spin" inputmode="decimal" onwheel="this.blur()" placeholder="0" step="1"></div>' +
@@ -161,13 +160,14 @@
     });
   };
 
-  /* يضبط الحقول ووحدات المرتجع حسب طريقة الشراء */
+  /* يضبط الحقول ووحدات المرتجع حسب وحدة الصنف في الفاتورة */
   Calc.prototype.syncUnits = function (box) {
-    var carton = box.querySelector('.rc-buy').value === UNIT_CARTON;
-    box.querySelector('.rc-price-label').textContent = carton ? 'سعر شراء الكرتون (ريال)' : 'سعر شراء الكيس / العلبة (ريال)';
-    box.querySelector('.rc-bags-wrap').style.display = carton ? '' : 'none';
+    var buy = box.querySelector('.rc-buy').value;
+    box.querySelector('.rc-buyqty-label').textContent = BUY_COUNT_LABEL[buy];
+    box.querySelector('.rc-bags-wrap').style.display = buy === UNIT_CARTON ? '' : 'none';
+    box.querySelector('.rc-perbag-wrap').style.display = buy === UNIT_PIECE ? 'none' : '';
     var sel = box.querySelector('.rc-retunit'), prev = sel.value;
-    var opts = carton ? [UNIT_CARTON, UNIT_BAG, UNIT_PIECE] : [UNIT_BAG, UNIT_PIECE];
+    var opts = buy === UNIT_CARTON ? [UNIT_CARTON, UNIT_BAG, UNIT_PIECE] : (buy === UNIT_BAG ? [UNIT_BAG, UNIT_PIECE] : [UNIT_PIECE]);
     sel.innerHTML = opts.map(function (u) { return '<option value="' + u + '">' + UNIT_LABEL[u] + '</option>'; }).join('');
     sel.value = opts.indexOf(prev) >= 0 ? prev : opts[0];
   };
@@ -175,8 +175,8 @@
   Calc.prototype.read = function (box) {
     var q = function (c) { return box.querySelector(c).value; };
     return {
-      name: q('.rc-name').trim(), buy: q('.rc-buy'), price: q('.rc-price'), bags: q('.rc-bags'),
-      perBag: q('.rc-perbag'), sell: q('.rc-sell'), sellFor: q('.rc-sellfor'), qty: q('.rc-qty'), retUnit: q('.rc-retunit')
+      name: q('.rc-name').trim(), buy: q('.rc-buy'), buyQty: q('.rc-buyqty'), bags: q('.rc-bags'), perBag: q('.rc-perbag'),
+      capital: q('.rc-capital'), profitTotal: q('.rc-profittotal'), qty: q('.rc-qty'), retUnit: q('.rc-retunit')
     };
   };
 
@@ -186,20 +186,23 @@
     var self = this, tc = 0, tp = 0, any = false;
     this.list.querySelectorAll('[data-rc-item]').forEach(function (box) {
       var it = self.read(box), c = compute(it), res = box.querySelector('.rc-res');
+      if (c.over) {
+        res.innerHTML = '<div class="rc-warn">⚠️ الكمية المرتجعة (' + r2(c.retPieces) + ' حبة) أكبر من إجمالي الحبات في الفاتورة (' + r2(c.totalPieces) + ' حبة). راجعي الأرقام.</div>';
+        return;
+      }
       if (!c.ready) {
-        res.innerHTML = '<span style="color:#8a7d76;">أكملي سعر الشراء والتعبئة والكمية المرتجعة ليظهر الحساب.</span>';
+        res.innerHTML = '<span style="color:#8a7d76;">أكملي بيانات الصنف ورأس ماله والكمية المرتجعة ليظهر الحساب.</span>';
         return;
       }
       any = true; tc += c.cap; tp += c.profit;
       res.innerHTML =
-        row('عدد الحبات في ' + (it.buy === UNIT_CARTON ? 'الكرتون' : 'الكيس / العلبة'), r2(c.piecesPerUnit)) +
-        row('تكلفة الحبة', fm(c.costPiece) + ' ريال') +
-        row('ربح الحبة', fm(c.negativeProfit ? c.profitPiece : Math.max(0, c.profitPiece)) + ' ريال') +
+        row('إجمالي الحبات في الفاتورة', r2(c.totalPieces)) +
+        row('تكلفة الحبة', fm3(c.costPiece) + ' ريال') +
+        row('ربح الحبة', fm3(c.profitPiece) + ' ريال') +
         row('عدد الحبات المرتجعة', r2(c.retPieces)) +
         row('رأس مال المرتجع', fm(c.cap) + ' ريال') +
         row('ربح المرتجع', fm(c.profit) + ' ريال') +
-        row('قيمة المرتجع', fm(c.total) + ' ريال', 'rc-sum') +
-        (c.negativeProfit ? '<div class="rc-warn">⚠️ سعر البيع أقل من التكلفة، فلم يُحسب ربح لهذا الصنف. تأكدي من الأرقام.</div>' : '');
+        row('قيمة المرتجع', fm(c.total) + ' ريال', 'rc-sum');
     });
     this.totalBox.style.display = any ? '' : 'none';
     this.totalBox.innerHTML =
