@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;500;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;500;700;800&display=swap"></noscript>
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=17">
 <link rel="stylesheet" href="shell.css?v=10">
 <style id="gradesStyles">
 /* درجات المسؤولات */
@@ -7872,6 +7872,49 @@ function vdCoverageHtml_(unv) {
     '٪ · أحمر أقل من ' + vsAr_(VD_YELLOW_PCT_) + '٪</div></div>';
 }
 
+const VD_DAYS_GREEN_ = 14;   // أخضر: آخر زيارة قبل ١٤ يوماً أو أقل
+const VD_DAYS_YELLOW_ = 30;  // أصفر: من ١٥ إلى ٣٠ يوماً، وأحمر: أكثر من ٣٠
+const VD_DAYS_SCALE_ = 60;   // طول الشريط الكامل بالأيام
+
+/* رقم اليوم الهجري التقريبي (تقويم جدولي): الفرق بين تاريخين دقيق لحدود يوم أو يومين */
+function vdHijriAbs_(y, m, d) {
+  return d + Math.ceil(29.5 * (m - 1)) + (y - 1) * 354 + Math.floor((3 + 11 * y) / 30);
+}
+
+function vdDaysLabel_(n) {
+  if (n <= 0) return 'اليوم';
+  if (n === 1) return 'يوم واحد';
+  if (n === 2) return 'يومان';
+  return vsAr_(n) + (n <= 10 ? ' أيام' : ' يوماً');
+}
+
+function vdDaysLevel_(n) { return n <= VD_DAYS_GREEN_ ? 'g' : (n <= VD_DAYS_YELLOW_ ? 'y' : 'r'); }
+
+function vdLastVisitHtml_(unv) {
+  const td = vsTodayHijri_();
+  const today = vdHijriAbs_(td.y, td.m, td.d);
+  const rows = [];
+  vsGroups_().forEach(function (g) {
+    const k = String(g.visits[0].dateKey || '').split('-').map(Number);
+    if (k.length !== 3 || !k[0] || !k[1] || !k[2]) return;
+    rows.push({ name: g.center, days: Math.max(0, today - vdHijriAbs_(k[0], k[1], k[2])), never: false });
+  });
+  if (vsUnvReady_) {
+    unv.forEach(function (it) {
+      rows.push({ name: it.center + (it.period ? ' — ' + it.period : ''), days: 9999, never: true });
+    });
+  }
+  if (!rows.length) return '<div class="vd-muted">سجّلي أول زيارة لتظهر الأيام هنا.</div>';
+  rows.sort(function (a, b) { return b.days - a.days || (a.name < b.name ? -1 : 1); });
+  return '<div class="vd-scroll">' + rows.map(function (r) {
+    const lv = r.never ? 'r' : vdDaysLevel_(r.days);
+    const w = r.never ? 100 : Math.max(2, Math.min(100, r.days / VD_DAYS_SCALE_ * 100));
+    return '<div class="vd-row"><span class="vd-name">' + vsEsc_(r.name) + '</span>' +
+      '<div class="vd-track"><span class="vd-seg vd-bar-' + lv + '" style="width:' + w + '%"></span></div>' +
+      '<b class="vd-num vd-days">' + (r.never ? 'لم تُزر' : vdDaysLabel_(r.days)) + '</b></div>';
+  }).join('') + '</div>';
+}
+
 function vdCentersHtml_(unv) {
   const rows = vsGroups_().map(function (g) {
     return { name: g.center, n: g.visits.length, m: g.morning, e: g.evening };
@@ -7923,6 +7966,11 @@ function renderVsDashboard_() {
   const unv = vsUnvReady_ ? vsUnvisitedList_() : [];
   box.innerHTML =
     '<div class="vd-sec"><div class="vd-title">تغطية المراكز</div>' + vdCoverageHtml_(unv) + '</div>' +
+    '<div class="vd-sec"><div class="vd-title">أيام منذ آخر زيارة</div>' +
+    '<div class="vd-legend"><span><i class="vd-dot vd-g"></i>حتى ' + vsAr_(VD_DAYS_GREEN_) + ' يوماً</span>' +
+    '<span><i class="vd-dot vd-y"></i>' + vsAr_(VD_DAYS_GREEN_ + 1) + '–' + vsAr_(VD_DAYS_YELLOW_) + ' يوماً</span>' +
+    '<span><i class="vd-dot vd-r"></i>أكثر من ' + vsAr_(VD_DAYS_YELLOW_) + ' يوماً أو لم تُزر</span></div>' +
+    vdLastVisitHtml_(unv) + '</div>' +
     '<div class="vd-sec"><div class="vd-title">زيارات كل مركز</div>' +
     '<div class="vd-legend"><span><i class="vd-key vd-m"></i>صباحية</span><span><i class="vd-key vd-e"></i>مسائية</span>' +
     '<span><i class="vd-dot vd-g"></i>زيارتان فأكثر</span><span><i class="vd-dot vd-y"></i>زيارة واحدة</span>' +

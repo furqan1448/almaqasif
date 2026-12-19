@@ -965,3 +965,5 @@ input.as-select::placeholder { color: var(--ink); opacity: 1; }
 .vd-cseg { display: block; width: 100%; }
 .vd-colmonth { font-size: 0.72rem; font-weight: 700; color: var(--ink); text-align: center; line-height: 1.25; }
 .vd-colyear { font-size: 0.68rem; color: #8a7d76; }
+.vd-bar-g { background: var(--vd-g); } .vd-bar-y { background: var(--vd-y); } .vd-bar-r { background: var(--vd-r); }
+.vd-num.vd-days { flex: 0 0 62px; font-size: 0.78rem; text-align: start; }
