@@ -921,17 +921,19 @@ input.as-select::placeholder { color: var(--ink); opacity: 1; }
   .od-cnt { font-size: 1.7rem; gap: 8px; }
 }
 
-/* -------- لوحة مؤشرات الزيارات (edara.html) — تصميم موحّد: عنابي + ذهبي + بيج -------- */
-.vd-card { --vd-m: #7A1424; --vd-e: #E0AE3A; --vd-track: #EFE3CF; --vd-soft: #FAF1E2; --vd-line: #EFE3CF; border-radius: 22px; overflow: hidden; }
-.vd-card .vd-head { background: #7A1424; color: #fff; margin: -22px -22px 20px; padding: 15px 22px; font-size: 1.1rem; font-weight: 700; }
+/* -------- لوحة مؤشرات الزيارات (edara.html) — بألوان الموقع الهادئة (كريمي + عنابي + ذهبي) -------- */
+.vd-card { --vd-m: #8C1A2C; --vd-e: #C2AA85; --vd-track: #EFE6D8; --vd-soft: #F6EFE4; --vd-line: #EADFCC; --vd-ink: #3a302c;
+  background: #FDFBF7; border-radius: 20px; overflow: hidden; padding-top: 0; }
+.vd-card .vd-head { background: linear-gradient(135deg, #8C1A2C, #6e1523); color: #FBF8F3; margin: 0 -22px 20px; padding: 16px 22px;
+  font-size: 1.2rem; font-weight: 700; letter-spacing: .2px; }
 .vd-sec { background: transparent; border: 0; border-radius: 0; padding: 0; box-shadow: none; }
-.vd-sec + .vd-sec { margin-top: 26px; }
-.vd-title { font-weight: 800; color: #7A1424; font-size: 1rem; margin-bottom: 14px; }
+.vd-sec + .vd-sec { margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--vd-line); }
+.vd-title { font-family: 'Amiri', serif; font-weight: 700; color: var(--maroon); font-size: 1.15rem; margin-bottom: 14px; }
 .vd-muted { color: #8a7d76; font-size: 0.85rem; }
-.vd-hint { color: #8a7d76; font-size: 0.8rem; margin-top: 14px; }
-.vd-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.85rem; color: #5b4f49; margin-bottom: 14px; }
+.vd-hint { color: #8a7d76; font-size: 0.78rem; margin-top: 14px; }
+.vd-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.82rem; color: #6f6467; margin-bottom: 8px; }
 .vd-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.vd-key { width: 12px; height: 12px; border-radius: 4px; display: inline-block; }
+.vd-key { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
 .vd-key.vd-m, .vd-seg.vd-m { background: var(--vd-m); }
 .vd-key.vd-e, .vd-seg.vd-e { background: var(--vd-e); }
 
@@ -939,28 +941,29 @@ input.as-select::placeholder { color: var(--ink); opacity: 1; }
 .vd-cov { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .vd-ring { position: relative; width: 112px; height: 112px; flex: none; }
 .vd-ring svg { display: block; }
-.vd-ring-bg { fill: none; stroke: var(--vd-track); stroke-width: 11; }
-.vd-ring-fg { fill: none; stroke: #7A1424; stroke-width: 11; stroke-linecap: round; transition: stroke-dasharray .6s ease; }
+.vd-ring-bg { fill: none; stroke: var(--vd-track); stroke-width: 10; }
+.vd-ring-fg { fill: none; stroke: var(--vd-m); stroke-width: 10; stroke-linecap: round; transition: stroke-dasharray .6s ease; }
 .vd-ring-txt { position: absolute; inset: 0; display: grid; place-items: center; }
-.vd-ring-txt b { font-family: 'Amiri', serif; font-size: 1.7rem; line-height: 1; color: #7A1424; }
+.vd-ring-txt b { font-family: 'Amiri', serif; font-size: 1.7rem; line-height: 1; color: var(--maroon); }
 .vd-cov-side { flex: 1; min-width: 190px; }
-.vd-cov-word { font-weight: 800; font-size: 1rem; margin-bottom: 10px; color: #7A1424; }
+.vd-cov-word { font-weight: 700; font-size: 1rem; margin-bottom: 10px; color: var(--maroon-dark); }
 .vd-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.vd-stat { background: var(--vd-soft); border: 0; border-bottom: 3px solid #E0AE3A; border-radius: 12px; padding: 9px 4px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
-.vd-stat b { font-size: 1.2rem; color: #7A1424; line-height: 1.2; }
+.vd-stat { background: var(--vd-soft); border: 1px solid var(--vd-line); border-radius: 12px; padding: 9px 4px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
+.vd-stat b { font-size: 1.2rem; color: var(--maroon); line-height: 1.2; }
 .vd-stat span { font-size: 0.72rem; color: #7a6d66; }
 
-/* قوائم الأشرطة (آخر زيارة + زيارات كل مركز): الاسم فوق الشريط ليتّسع على الجوال */
+/* قوائم الأشرطة (آخر زيارة + زيارات كل مركز) */
 .vd-scroll { max-height: 400px; overflow-y: auto; padding-inline-end: 4px; scrollbar-width: thin; }
-.vd-item { padding: 9px 0; border: 0; }
+.vd-item { padding: 10px 0; border-bottom: 1px solid var(--vd-line); }
+.vd-item:last-child { border-bottom: 0; }
 .vd-item-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 7px; }
-.vd-name { flex: 1; min-width: 0; font-size: 0.95rem; font-weight: 400; color: var(--ink); line-height: 1.5; }
-.vd-val { flex: none; font-size: 0.85rem; font-weight: 400; color: var(--ink); }
-.vd-track { display: flex; height: 11px; background: var(--vd-track); border-radius: 999px; overflow: hidden; }
+.vd-name { flex: 1; min-width: 0; font-size: 0.93rem; font-weight: 500; color: var(--vd-ink); line-height: 1.5; }
+.vd-val { flex: none; font-size: 0.85rem; font-weight: 700; color: var(--maroon-dark); }
+.vd-track { display: flex; height: 10px; background: var(--vd-track); border-radius: 999px; overflow: hidden; }
 .vd-seg { display: block; height: 100%; }
 
 /* مبدّل الرسوم */
-.vd-tabs { display: flex; gap: 4px; background: var(--vd-soft); border-radius: 999px; padding: 4px; margin-bottom: 16px; }
-.vd-tab { flex: 1; border: 0; background: transparent; color: #7A1424; font-family: inherit; font-weight: 800; font-size: 0.85rem; padding: 10px 8px; border-radius: 999px; cursor: pointer; transition: background .2s, color .2s; }
-.vd-tab.on { background: #7A1424; color: #fff; box-shadow: 0 2px 6px rgba(122,20,36,.25); }
+.vd-tabs { display: flex; gap: 4px; background: var(--vd-soft); border: 1px solid var(--vd-line); border-radius: 999px; padding: 4px; margin-bottom: 16px; }
+.vd-tab { flex: 1; border: 0; background: transparent; color: var(--maroon-dark); font-family: inherit; font-weight: 700; font-size: 0.85rem; padding: 9px 8px; border-radius: 999px; cursor: pointer; transition: background .2s, color .2s; }
+.vd-tab.on { background: var(--maroon); color: #FBF8F3; box-shadow: 0 2px 6px rgba(140,26,44,.22); }
 .vd-pane.hidden { display: none; }
