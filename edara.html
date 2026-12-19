@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;500;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;500;700;800&display=swap"></noscript>
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 <link rel="stylesheet" href="shell.css?v=10">
 <style id="gradesStyles">
 /* درجات المسؤولات */
@@ -475,7 +475,12 @@ tr.am-done td { background:#eaf6ee; }
         </span>
       </div>
       <!-- مكافآت متعاونات المقاصف: ١٠٪ من مبيعات كل مركز في الفصل المختار، مع حالة إشعار تسليم المكافأة -->
-      <div class="card vs-fold-card">
+      <div class="card vd-card" id="vsDash">
+<h3 style="margin-top:0;color:var(--maroon);">لوحة المؤشرات</h3>
+<div id="vsDashBody"><div class="vd-muted">جارِ التحميل...</div></div>
+</div>
+
+<div class="card vs-fold-card">
         <details class="vs-fold">
           <summary>
             <span class="vs-fold-title">مكافآت متعاونات المقاصف (١٠٪ من المطلوب تسليمه)</span>
@@ -7831,6 +7836,104 @@ function renderVisitStats_() {
     '<p style="color:#8a7d76;font-size:0.76rem;margin:10px 0 0;">اضغطي على أي مركز لعرض تواريخ زياراته.</p>';
 }
 
+/* ==================== لوحة مؤشرات الزيارات ====================
+   رسوم أعمدة (بدون مكتبات خارجية): زيارات كل مركز، زيارات كل شهر هجري، ومؤشر تغطية بالألوان.
+   حدود الألوان تُعدَّل من هنا فقط. */
+const VD_GREEN_PCT_ = 80;    // نسبة التغطية: أخضر من ٨٠٪ فأكثر
+const VD_YELLOW_PCT_ = 50;   // أصفر من ٥٠٪ إلى أقل من ٨٠٪، وأحمر أقل من ٥٠٪
+const VD_MONTHS_SHOWN_ = 12; // عدد الأشهر الظاهرة بعمود «زيارات كل شهر»
+
+function vdPctLevel_(pct) { return pct >= VD_GREEN_PCT_ ? 'g' : (pct >= VD_YELLOW_PCT_ ? 'y' : 'r'); }
+function vdCenterLevel_(n) { return n >= 2 ? 'g' : (n === 1 ? 'y' : 'r'); }
+const VD_WORD_ = { g: 'جيدة', y: 'متوسطة', r: 'ضعيفة' };
+
+function vdCoverageHtml_(unv) {
+  if (!vsUnvReady_ || !vrDirectors_) {
+    return '<div class="vd-muted">جارِ حساب نسبة التغطية...</div>';
+  }
+  const noCanteen = {};
+  (csSaved_ || []).forEach(function (it) { if (!it.has) noCanteen[csKey_(it.center, it.period)] = 1; });
+  const total = csBuildItems_(vrDirectors_, []).filter(function (it) {
+    return !noCanteen[csKey_(it.center, it.period)];
+  }).length;
+  if (!total) return '<div class="vd-muted">ورقة «أرقام المديرات» فارغة، لا يمكن حساب التغطية.</div>';
+  const visited = Math.max(0, total - unv.length);
+  const pct = Math.round(visited / total * 100);
+  const lv = vdPctLevel_(pct);
+  return '<div class="vd-cov vd-' + lv + '">' +
+    '<div class="vd-cov-top"><span class="vd-cov-pct">' + vsAr_(pct) + '٪</span>' +
+    '<span class="vd-cov-word">تغطية ' + VD_WORD_[lv] + '</span></div>' +
+    '<div class="vd-cov-track" role="img" aria-label="نسبة التغطية ' + vsAr_(pct) + ' بالمئة">' +
+    '<span class="vd-cov-fill" style="width:' + pct + '%"></span></div>' +
+    '<div class="vd-cov-nums"><span>زيرت <b>' + vsAr_(visited) + '</b></span>' +
+    '<span>لم تُزر <b>' + vsAr_(unv.length) + '</b></span>' +
+    '<span>الإجمالي <b>' + vsAr_(total) + '</b></span></div>' +
+    '<div class="vd-hint">أخضر ' + vsAr_(VD_GREEN_PCT_) + '٪ فأكثر · أصفر من ' + vsAr_(VD_YELLOW_PCT_) +
+    '٪ · أحمر أقل من ' + vsAr_(VD_YELLOW_PCT_) + '٪</div></div>';
+}
+
+function vdCentersHtml_(unv) {
+  const rows = vsGroups_().map(function (g) {
+    return { name: g.center, n: g.visits.length, m: g.morning, e: g.evening };
+  });
+  if (vsUnvReady_) {
+    unv.forEach(function (it) {
+      rows.push({ name: it.center + (it.period ? ' — ' + it.period : ''), n: 0, m: 0, e: 0 });
+    });
+  }
+  if (!rows.length) return '<div class="vd-muted">سجّلي أول زيارة لتظهر الرسوم هنا.</div>';
+  rows.sort(function (a, b) { return b.n - a.n || (a.name < b.name ? -1 : 1); });
+  const max = Math.max.apply(null, rows.map(function (r) { return r.n; })) || 1;
+  return '<div class="vd-scroll">' + rows.map(function (r) {
+    return '<div class="vd-row"><span class="vd-dot vd-' + vdCenterLevel_(r.n) + '"></span>' +
+      '<span class="vd-name">' + vsEsc_(r.name) + '</span>' +
+      '<div class="vd-track"><span class="vd-seg vd-m" style="width:' + (r.m / max * 100) + '%"></span>' +
+      '<span class="vd-seg vd-e" style="width:' + (r.e / max * 100) + '%"></span></div>' +
+      '<b class="vd-num">' + vsAr_(r.n) + '</b></div>';
+  }).join('') + '</div>';
+}
+
+function vdMonthsHtml_() {
+  const by = {};
+  vsVisits_.forEach(function (v) {
+    const k = String(v.dateKey || '').split('-');
+    if (k.length < 2 || !Number(k[0]) || !Number(k[1])) return;
+    const key = k[0] + '-' + String(k[1]).padStart(2, '0');
+    const o = by[key] || (by[key] = { y: Number(k[0]), m: Number(k[1]), n: 0, mo: 0, ev: 0 });
+    o.n++;
+    if (v.period === 'مسائية') o.ev++; else o.mo++;
+  });
+  const keys = Object.keys(by).sort().slice(-VD_MONTHS_SHOWN_);
+  if (!keys.length) return '<div class="vd-muted">لا توجد زيارات مؤرّخة بعد.</div>';
+  const max = Math.max.apply(null, keys.map(function (k) { return by[k].n; })) || 1;
+  const H = 120;   // أقصى ارتفاع للعمود بالبكسل
+  return '<div class="vd-months">' + keys.map(function (k) {
+    const o = by[k];
+    return '<div class="vd-col"><b class="vd-colnum">' + vsAr_(o.n) + '</b>' +
+      '<div class="vd-colbar"><span class="vd-cseg vd-e" style="height:' + Math.round(o.ev / max * H) + 'px"></span>' +
+      '<span class="vd-cseg vd-m" style="height:' + Math.round(o.mo / max * H) + 'px"></span></div>' +
+      '<span class="vd-colmonth">' + VS_MONTHS_[o.m - 1] + '</span>' +
+      '<span class="vd-colyear">' + vsAr_(o.y) + '</span></div>';
+  }).join('') + '</div>';
+}
+
+function renderVsDashboard_() {
+  const box = document.getElementById('vsDashBody');
+  if (!box) return;
+  const unv = vsUnvReady_ ? vsUnvisitedList_() : [];
+  box.innerHTML =
+    '<div class="vd-sec"><div class="vd-title">تغطية المراكز</div>' + vdCoverageHtml_(unv) + '</div>' +
+    '<div class="vd-sec"><div class="vd-title">زيارات كل مركز</div>' +
+    '<div class="vd-legend"><span><i class="vd-key vd-m"></i>صباحية</span><span><i class="vd-key vd-e"></i>مسائية</span>' +
+    '<span><i class="vd-dot vd-g"></i>زيارتان فأكثر</span><span><i class="vd-dot vd-y"></i>زيارة واحدة</span>' +
+    '<span><i class="vd-dot vd-r"></i>بلا زيارة</span></div>' + vdCentersHtml_(unv) + '</div>' +
+    '<div class="vd-sec"><div class="vd-title">زيارات كل شهر</div>' +
+    '<div class="vd-legend"><span><i class="vd-key vd-m"></i>صباحية</span><span><i class="vd-key vd-e"></i>مسائية</span></div>' +
+    vdMonthsHtml_() + '</div>';
+  const mo = box.querySelector('.vd-months');   // يفتح على أحدث شهر (طرف اليسار بالعربي)
+  if (mo) mo.scrollLeft = -mo.scrollWidth;
+}
+
 function toggleVsDetail_(i) {
   const el = document.getElementById('vsDetail_' + i);
   if (el) el.classList.toggle('hidden');
@@ -7967,6 +8070,7 @@ function vsSetFoldCount_(id, n) {
 }
 
 function renderUnvisited_() {
+  renderVsDashboard_();
   const box = document.getElementById('vsUnvisited');
   if (!box || !vsUnvReady_) return;
   const list = vsUnvisitedList_();
