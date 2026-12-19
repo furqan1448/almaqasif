@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;500;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;500;700;800&display=swap"></noscript>
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
 
@@ -951,23 +951,28 @@ function openOutDetail(k, keepScroll) {
     /* قائمة الدخل الكاملة: لا تظهر إلا عند الضغط على «عرض قائمة الدخل» */
     const inc = d.income;
     title = 'قائمة الدخل';
-    const row = function (l, v, sub, strong) {
-      return '<div style="display:flex;justify-content:space-between;padding:' + (sub ? '0 14px 4px 0;font-size:0.85rem;color:#8a7d76;' : '4px 0;') + (strong ? 'border-top:1px solid var(--gold-light);margin-top:4px;' : '') + '"><span>' + l + '</span>' +
-        (sub ? '<span>' : '<strong' + (strong ? ' style="color:var(--maroon);"' : '') + '>') + outEsc(outNum(v)) + (sub ? '</span>' : '</strong>') + '</div>';
+    const termTxt = (document.getElementById('outTermSelect') || {}).value || 'الفصل الحالي';
+    const row = function (l, v, sign, sub) {
+      const badge = sign ? '<span class="is-sign ' + (sign === '+' ? 'plus' : 'minus') + '">' + (sign === '+' ? '+' : '−') + '</span>' : '';
+      return '<div class="is-row' + (sub ? ' sub' : '') + '"><span class="lbl">' + badge + l + '</span><span class="amt">' + outEsc(outNum(v)) + (sub ? '' : '<small>ريال</small>') + '</span></div>';
     };
-    html = '<div style="margin-bottom:12px;">' +
-      row('إجمالي الإيرادات', inc.totalIncome) +
-      row('منها إشعارات الاستلام', inc.totalReceipts, true) +
-      row('منها مبالغ مستلمة أخرى', inc.manualIncome, true) +
-      (Number(inc.manualOtherProfit) ? row('أرباح أخرى مسجّلة يدويًا (+)', inc.manualOtherProfit) : '') +
-      row('(−) المصروفات', inc.totalExpenses) +
-      row('منها مصروفات من بيان الفواتير', inc.invoiceExpenses, true) +
-      row('(−) مكافأة المتعاونة', inc.totalHelperReward) +
-      row('(−) رسوم حفل تحفيظ الصغار', inc.totalFeeNotices) +
-      row('(−) إجمالي المسدَّد لشركة أعمال الإخلاص', inc.totalCompanyPaid) +
-      row('صافي الربح', inc.netProfit, false, true) +
+    const netVal = Number(inc.netProfit) || 0;
+    html = '<div class="is-sheet">' +
+      '<div class="is-head"><h4>قائمة الدخل</h4><span>' + outEsc(termTxt) + '</span></div>' +
+      '<div class="is-sec">الإيرادات</div>' +
+      row('إجمالي الإيرادات', inc.totalIncome, '+') +
+      row('منها إشعارات الاستلام', inc.totalReceipts, '', true) +
+      row('منها مبالغ مستلمة أخرى', inc.manualIncome, '', true) +
+      (Number(inc.manualOtherProfit) ? row('أرباح أخرى مسجّلة يدويًا', inc.manualOtherProfit, '+') : '') +
+      '<div class="is-sec">المصروفات والمسدَّدات</div>' +
+      row('المصروفات', inc.totalExpenses, '−') +
+      row('منها مصروفات من بيان الفواتير', inc.invoiceExpenses, '', true) +
+      row('مكافأة المتعاونة', inc.totalHelperReward, '−') +
+      row('رسوم حفل تحفيظ الصغار', inc.totalFeeNotices, '−') +
+      row('إجمالي المسدَّد لشركة أعمال الإخلاص', inc.totalCompanyPaid, '−') +
+      '<div class="is-net' + (netVal < 0 ? ' neg' : '') + '"><span class="lbl">صافي الربح</span><span class="amt">' + outEsc(outNum(netVal)) + '<small>ريال</small></span></div>' +
       '</div>' +
-      '<h4 style="color:var(--maroon);">البنود</h4>' + outTable(['البند', 'البيان', 'المبلغ', 'اليوم', 'التاريخ'], (inc.items || []).map(function (i) { return [i.cat, i.desc, outNum(i.amount), i.day, i.date]; }));
+      '<h4 class="is-items-title">البنود التفصيلية</h4>' + outTable(['البند', 'البيان', 'المبلغ', 'اليوم', 'التاريخ'], (inc.items || []).map(function (i) { return [i.cat, i.desc, outNum(i.amount), i.day, i.date]; }));
   }
   document.getElementById('outDetailTitle').textContent = title;
   document.getElementById('outDetailBody').innerHTML = html;
