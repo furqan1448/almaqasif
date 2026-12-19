@@ -133,7 +133,33 @@
 <script src="logo-config.js"></script>
 <script src="config.js?v=16"></script>
 <script>
-let OUT_DATA = null, OUT_ACTIVE = '';
+/* أرقام عربية (٠-٩) في كل نصوص الصفحة، تشمل ما يُرسم لاحقًا (لا تمس قيم الحقول ولا الروابط) */
+(function () {
+  const MAP = '٠١٢٣٤٥٦٧٨٩';
+  const SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1 };
+  function fix(node) {
+    if (node.nodeType === 3) {
+      const t = node.nodeValue;
+      if (/[0-9]/.test(t)) node.nodeValue = t.replace(/[0-9]/g, function (d) { return MAP[d]; });
+      return;
+    }
+    if (node.nodeType !== 1 || SKIP[node.tagName]) return;
+    for (let c = node.firstChild; c; c = c.nextSibling) fix(c);
+  }
+  function start() {
+    fix(document.body);
+    new MutationObserver(function (ms) {
+      ms.forEach(function (m) {
+        if (m.type === 'characterData') { const pe = m.target.parentNode; if (pe && !SKIP[pe.tagName]) fix(m.target); }
+        else m.addedNodes.forEach(fix);
+      });
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();
+
+let OUT_DATA = null, OUT_ACTIVE = '', OUT_DIFF_N = null, OUT_BACK_ = false;
+let OUT_NOTICE_CACHE_ = {};
 let isLoggedIn = sessionStorage.getItem('maqasif_supervision') === 'yes';
 let allPending = [];
 let currentNotice = null;
@@ -185,7 +211,12 @@ function showAdminTab(tabId) {
   document.querySelectorAll('.admin-tab-panel').forEach(function (el) {
     el.classList.toggle('hidden', el.id !== tabId);
   });
-  if (tabId === 'outputsTab') loadOutputs();
+  if (tabId === 'outputsTab') {
+    OUT_BACK_ = false;
+    document.getElementById('detailView').classList.add('hidden');
+    document.getElementById('listView').classList.remove('hidden');
+    loadOutputs();
+  }
   if (tabId === 'difficultiesTab') loadDifficultiesAdmin();
 }
 
@@ -327,6 +358,7 @@ function openDetail(notice) {
 }
 
 function backToList() {
+  if (OUT_BACK_) { showAdminTab('outputsTab'); return; }   // فُتح الإشعار من الإيرادات/المبالغ المسلّمة: نرجع إلى هناك
   document.getElementById('detailView').classList.add('hidden');
   document.getElementById('listView').classList.remove('hidden');
   loadPending();
@@ -568,6 +600,11 @@ function loadDifficultiesAdmin() {
       return;
     }
     box.innerHTML = '';
+    OUT_DIFF_N = list.length;
+    const cnt = document.createElement('div');
+    cnt.style.cssText = 'font-weight:700;color:var(--maroon);margin-bottom:10px;';
+    cnt.textContent = 'عدد الصعوبات والمقترحات المرسلة: ' + list.length;
+    box.appendChild(cnt);
     list.forEach(function (item) {
       const div = document.createElement('div');
       div.className = 'notice-item';
@@ -672,7 +709,7 @@ function deleteOfficeAttachmentRow(row) {
 
 /* ================= لوحة المخرجات (عرض فقط) ================= */
 function outEsc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]; }); }
-function outNum(n) { const x = Number(n) || 0; return (Math.round(x * 100) / 100).toLocaleString('en-US'); }
+function outNum(n) { const x = Number(n) || 0; return (Math.round(x * 100) / 100).toLocaleString('ar-EG'); }
 function outCred() { try { return JSON.parse(sessionStorage.getItem('maqasif_sup_cred') || 'null'); } catch (e) { return null; } }
 
 function loadOutputs(force) {
@@ -687,6 +724,7 @@ function loadOutputs(force) {
     st.textContent = '';
     OUT_DATA = r;
     renderOutTiles();
+    outLoadDiffCount_();
   }).catch(function () { st.textContent = 'تعذّر الاتصال بالخادم'; });
   if (!document.getElementById('outTermSelect').dataset.filled) {
     document.getElementById('outTermSelect').dataset.filled = '1';
@@ -695,6 +733,15 @@ function loadOutputs(force) {
       (t && t.terms || []).forEach(function (x) { const o = document.createElement('option'); o.value = x; o.textContent = x; sel.appendChild(o); });
     });
   }
+}
+
+/* عدد الصعوبات والمقترحات المرسلة (من ورقة الصعوبات، دون ملاحظات مكتب الإشراف) */
+function outLoadDiffCount_() {
+  callApi('getDifficulties', {}).then(function (r) {
+    if (!r || !r.ok) return;
+    OUT_DIFF_N = (r.items || []).filter(function (x) { return x['النوع'] !== 'ملاحظة من مكتب الإشراف'; }).length;
+    if (OUT_DATA) renderOutTiles();
+  }).catch(function () {});
 }
 
 function outNumAr(n) { const x = Number(n) || 0; return (Math.round(x * 100) / 100).toLocaleString('ar-EG'); }
@@ -706,6 +753,49 @@ const OUT_ICONS = {
   declines: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h8l4 4v14H7z"/><path d="M14 3v5h5"/><path d="M10 13l4 4M14 13l-4 4"/></svg>',
   star: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8 6.8 19.6l1-5.8-4.3-4.1 5.9-.8z"/></svg>'
 };
+
+function outNoticeCountHtml_(n) {
+  if (n == null) return '';
+  return '<div class="l" style="font-size:0.72rem;opacity:.85;margin-top:2px;">' + outEsc(outNumAr(n)) + ' إشعار</div>';
+}
+
+/* قائمة إشعارات (استلام أو تسليم) داخل تفاصيل الإيرادات / المبالغ المسلّمة، والضغط على الإشعار يفتح صورته */
+function outNoticeRow_(n) {
+  const isPending = String(n['الحالة'] || '').trim() === 'بانتظار الاطلاع';
+  const kind = String(n['النوع'] || '').trim() === 'استلام' ? 'إشعار استلام'
+    : (String(n['بيان مخصص'] || '').trim() ? 'رسوم حفل تحفيظ الصغار' : 'تسليم المكافأة');
+  const timeInfo = isPending
+    ? formatDayDateTime(n['يوم الإرسال'], n['تاريخ الإرسال'], n['وقت الإرسال'])
+    : formatDayDateTime(n['يوم اطلاع الإدارة'], n['تاريخ اطلاع الإدارة'], n['وقت اطلاع الإدارة']);
+  const div = document.createElement('div');
+  div.className = 'notice-item';
+  div.style.cursor = 'pointer';
+  div.onclick = function () { OUT_BACK_ = true; showAdminTab('noticesTab'); openDetail(n); window.scrollTo(0, 0); };
+  div.innerHTML =
+    '<div><div><strong>' + outEsc(n['اسم المركز']) + '</strong> - ' + outEsc(kind) + '</div>' +
+    '<div class="meta">' + outEsc(Number(n['المبلغ']).toFixed(2)) + ' ريال · ' + outEsc(timeInfo) + '</div></div>' +
+    '<span class="status-pill ' + (isPending ? 'pending' : 'done') + '">' + (isPending ? 'قيد المراجعة' : 'تمت المراجعة') + '</span>';
+  return div;
+}
+
+function outFillNotices_(type, forKey) {
+  const term = document.getElementById('outTermSelect').value || '';
+  const show = function (r) {
+    const box = document.getElementById('outNoticeBox');
+    if (!box || OUT_ACTIVE !== forKey) return;
+    const list = (r.pending || []).concat(r.done || []).filter(function (n) { return String(n['النوع'] || '').trim() === type; });
+    if (!list.length) { box.innerHTML = '<div style="color:#8a7d76;">لا توجد إشعارات.</div>'; return; }
+    box.innerHTML = '';
+    if (typeof buildNoticesTotalsBar_ === 'function') { const bar = buildNoticesTotalsBar_(list, true); if (bar) box.appendChild(bar); }
+    list.forEach(function (n) { box.appendChild(outNoticeRow_(n)); });
+  };
+  if (OUT_NOTICE_CACHE_[term]) { show(OUT_NOTICE_CACHE_[term]); return; }
+  callApi('getAllNotices', term ? { term: term } : {}).then(function (r) {
+    if (!r || !r.ok) { const b = document.getElementById('outNoticeBox'); if (b) b.textContent = 'تعذّر تحميل الإشعارات'; return; }
+    OUT_NOTICE_CACHE_[term] = r;
+    show(r);
+  }).catch(function () { const b = document.getElementById('outNoticeBox'); if (b) b.textContent = 'تعذّر الاتصال بالخادم'; });
+}
 
 function renderOutTiles() {
   const d = OUT_DATA; if (!d) return;
@@ -723,8 +813,8 @@ function renderOutTiles() {
   const rows = [
     { k: 'visits', n: d.visits.length, t: 'الزيارات الميدانية', s: 'تقارير الزيارات مع عرض التقرير' },
     { k: 'masoulat', n: d.masoulat.length, t: 'مسؤولات المقاصف', s: 'بياناتهن الشخصية والوظيفية' },
-    { k: 'notices', n: d.notices.total, t: 'الإشعارات', s: 'نماذج الاستلام والتسليم' },
-    { k: 'difficulties', n: d.difficulties, t: 'الصعوبات والمقترحات', s: 'ما ورد من المراكز والمسؤولات' },
+    { k: 'difficulties', n: OUT_DIFF_N == null ? '…' : OUT_DIFF_N, t: 'الصعوبات والمقترحات',
+      s: OUT_DIFF_N == null ? 'جارٍ احتساب عدد الصعوبات المرسلة...' : 'عدد الصعوبات والمقترحات المرسلة: ' + outNumAr(OUT_DIFF_N) },
     { k: 'declines', n: declines.length, t: 'لا يرغبن بالمكافأة', s: 'عدد المتعاونات اللاتي وقّعن إقرار عدم الرغبة' }
   ];
   document.getElementById('outTiles').innerHTML =
@@ -735,9 +825,9 @@ function renderOutTiles() {
         '<button type="button" class="od-link" data-k="net" ' + go('net') + '>عرض قائمة الدخل ←</button>' +
       '</div>' +
       '<div class="od-stats">' +
-        '<button type="button" class="od-stat" data-k="revenue" ' + go('revenue') + '><div class="v">' + outEsc(outNumAr(inc.totalIncome)) + '</div><div class="l">إجمالي الإيرادات</div></button>' +
+        '<button type="button" class="od-stat" data-k="revenue" ' + go('revenue') + '><div class="v">' + outEsc(outNumAr(inc.totalIncome)) + '</div><div class="l">إجمالي الإيرادات</div>' + outNoticeCountHtml_(d.notices && d.notices.receive) + '</button>' +
         '<button type="button" class="od-stat" data-k="expenses" ' + go('expenses') + '><div class="v">' + outEsc(outNumAr(inc.totalExpenses)) + '</div><div class="l">المصروفات التشغيلية</div></button>' +
-        '<button type="button" class="od-stat" data-k="delivered" ' + go('delivered') + '><div class="v">' + outEsc(outNumAr(delivered)) + '</div><div class="l">المبالغ المسلّمة</div></button>' +
+        '<button type="button" class="od-stat" data-k="delivered" ' + go('delivered') + '><div class="v">' + outEsc(outNumAr(delivered)) + '</div><div class="l">المبالغ المسلّمة</div>' + outNoticeCountHtml_(d.notices && d.notices.delivery) + '</button>' +
         '<button type="button" class="od-stat" data-k="paid" ' + go('paid') + '><div class="v">' + outEsc(outNumAr(inc.totalCompanyPaid)) + '</div><div class="l">المسدد للمؤسسة</div></button>' +
       '</div>' +
     '</section>' +
@@ -761,7 +851,7 @@ function renderOutTiles() {
       return '<button type="button" class="od-row" data-k="' + r.k + '" ' + go(r.k) + '>' +
         '<span class="od-ic">' + OUT_ICONS[r.k] + '</span>' +
         '<span><div class="t">' + outEsc(r.t) + '</div><div class="s">' + outEsc(r.s) + '</div></span>' +
-        '<span class="od-cnt">' + outEsc(outNumAr(r.n)) + '<span>‹</span></span></button>';
+        '<span class="od-cnt">' + outEsc(typeof r.n === 'number' ? outNumAr(r.n) : r.n) + '<span>‹</span></span></button>';
     }).join('');
   if (OUT_ACTIVE) openOutDetail(OUT_ACTIVE, true);
 }
@@ -823,24 +913,46 @@ function openOutDetail(k, keepScroll) {
       ['رسوم حفل تحفيظ الصغار', outNum(inc.totalFeeNotices)],
       ['إجمالي المبالغ المسلّمة', outNum(total)]
     ]) + '</div>';
-    const dl = (inc.receipts || []).filter(function (r) { return r.kindLabel !== 'استلام'; });
-    html += '<h4 style="color:var(--maroon);">إشعارات التسليم (مكافآت ورسوم)</h4>' +
-      outTable(['النوع', 'المركز', 'التاريخ', 'المبلغ', 'الحالة'], dl.map(function (r) { return [r.kindLabel, r.center, r.date, outNum(r.amount), r.status]; }));
+    html += '<h4 style="color:var(--maroon);">إشعارات تسليم المكافأة والرسوم <span style="font-weight:400;font-size:0.8rem;color:#8a7d76;">(اضغطي على الإشعار لعرضه)</span></h4>' +
+      '<div id="outNoticeBox">جاري التحميل...</div>';
     const manual = (inc.items || []).filter(function (i) { return i.cat === rewardCat; });
     if (manual.length) html += '<h4 style="color:var(--maroon);">بنود مكافأة مسجّلة يدويًا</h4>' +
       outTable(['البند', 'البيان', 'المبلغ', 'اليوم', 'التاريخ'], manual.map(function (i) { return [i.cat, i.desc, outNum(i.amount), i.day, i.date]; }));
-  } else {
+    html += '<div style="margin-top:12px;"><a href="#" class="od-link" style="color:var(--maroon);" onclick="showAdminTab(\'noticesTab\'); return false;">عرض كل الإشعارات والتصدير ←</a></div>';
+    outFillNotices_('تسليم', 'delivered');
+  } else if (k === 'revenue') {
     const inc = d.income;
-    title = 'قائمة الدخل' + (k === 'revenue' ? ' — الإيرادات' : k === 'expenses' ? ' — المصروفات التشغيلية' : k === 'paid' ? ' — المسدد للمؤسسة' : ' — صافي الربح');
+    title = 'إجمالي الإيرادات';
+    const rc = (inc.receipts || []).filter(function (r) { return r.kindLabel === 'استلام' && !r.pending; })
+      .reduce(function (s, r) { return s + (Number(r.amount) || 0); }, 0);
+    const manualInc = (Number(inc.totalIncome) || 0) - rc;
+    html = '<div style="margin-bottom:12px;">' + outTable(['البيان', 'المبلغ (ريال)'], [
+      ['مبالغ إشعارات الاستلام', outNum(rc)],
+      ['إيرادات مسجّلة يدويًا', outNum(manualInc)],
+      ['إجمالي الإيرادات', outNum(inc.totalIncome)]
+    ]) + '</div>';
+    html += '<h4 style="color:var(--maroon);">إشعارات الاستلام <span style="font-weight:400;font-size:0.8rem;color:#8a7d76;">(اضغطي على الإشعار لعرضه)</span></h4>' +
+      '<div id="outNoticeBox">جاري التحميل...</div>';
+    const items = (inc.items || []).filter(function (i) { return i.cat === 'إيراد'; });
+    if (items.length) html += '<h4 style="color:var(--maroon);">بنود الإيراد المسجّلة يدويًا</h4>' +
+      outTable(['البند', 'البيان', 'المبلغ', 'اليوم', 'التاريخ'], items.map(function (i) { return [i.cat, i.desc, outNum(i.amount), i.day, i.date]; }));
+    html += '<div style="margin-top:12px;"><a href="#" class="od-link" style="color:var(--maroon);" onclick="showAdminTab(\'noticesTab\'); return false;">عرض كل الإشعارات والتصدير ←</a></div>';
+    outFillNotices_('استلام', 'revenue');
+  } else if (k === 'expenses' || k === 'paid') {
+    const inc = d.income;
+    const isExp = k === 'expenses';
+    title = isExp ? 'المصروفات التشغيلية' : 'المسدد للمؤسسة';
+    const items = (inc.items || []).filter(function (i) { return i.cat === (isExp ? 'مصروفات' : 'تسديد شركة أعمال الإخلاص'); });
+    html = '<div style="margin-bottom:12px;">' + outTable(['البيان', 'المبلغ (ريال)'], [[title, outNum(isExp ? inc.totalExpenses : inc.totalCompanyPaid)]]) + '</div>' +
+      '<h4 style="color:var(--maroon);">البنود</h4>' + outTable(['البند', 'البيان', 'المبلغ', 'اليوم', 'التاريخ'], items.map(function (i) { return [i.cat, i.desc, outNum(i.amount), i.day, i.date]; }));
+  } else {
+    /* قائمة الدخل الكاملة: لا تظهر إلا عند الضغط على «عرض قائمة الدخل» */
+    const inc = d.income;
+    title = 'قائمة الدخل';
     const sums = [['إجمالي الإيرادات', inc.totalIncome], ['أرباح أخرى', inc.totalOtherProfit], ['المصروفات التشغيلية', inc.totalExpenses],
       ['مكافأة المتعاونة', inc.totalHelperReward], ['رسوم حفل تحفيظ الصغار', inc.totalFeeNotices], ['المسدد للمؤسسة', inc.totalCompanyPaid], ['صافي الربح', inc.netProfit]];
-    html = '<div style="margin-bottom:12px;">' + outTable(['البيان', 'المبلغ (ريال)'], sums.map(function (s) { return [s[0], outNum(s[1])]; })) + '</div>';
-    let items = inc.items;
-    if (k === 'revenue') items = items.filter(function (i) { return i.cat === 'إيراد'; });
-    if (k === 'expenses') items = items.filter(function (i) { return i.cat === 'مصروفات'; });
-    if (k === 'paid') items = items.filter(function (i) { return i.cat === 'تسديد شركة أعمال الإخلاص'; });
-    if (k === 'revenue') html += '<h4 style="color:var(--maroon);">إشعارات الاستلام</h4>' + outTable(['النوع', 'المركز', 'التاريخ', 'المبلغ', 'الحالة'], inc.receipts.filter(function (r) { return r.kindLabel === 'استلام'; }).map(function (r) { return [r.kindLabel, r.center, r.date, outNum(r.amount), r.status]; }));
-    html += '<h4 style="color:var(--maroon);">البنود</h4>' + outTable(['البند', 'البيان', 'المبلغ', 'اليوم', 'التاريخ'], items.map(function (i) { return [i.cat, i.desc, outNum(i.amount), i.day, i.date]; }));
+    html = '<div style="margin-bottom:12px;">' + outTable(['البيان', 'المبلغ (ريال)'], sums.map(function (s) { return [s[0], outNum(s[1])]; })) + '</div>' +
+      '<h4 style="color:var(--maroon);">البنود</h4>' + outTable(['البند', 'البيان', 'المبلغ', 'اليوم', 'التاريخ'], (inc.items || []).map(function (i) { return [i.cat, i.desc, outNum(i.amount), i.day, i.date]; }));
   }
   document.getElementById('outDetailTitle').textContent = title;
   document.getElementById('outDetailBody').innerHTML = html;
