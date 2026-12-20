@@ -109,6 +109,19 @@ tr.am-done td { background:#eaf6ee; }
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script src="push.js?v=4" defer></script>
+<style>
+/* معاينة الإشعار المباشرة في نموذج «إنشاء إشعار نيابةً عن المركز» */
+#anPreviewCard.np-sticky { position: sticky; top: 0; z-index: 25; padding: 8px 10px 10px; margin-bottom: 12px; box-shadow: 0 6px 16px rgba(0,0,0,0.10); background: #fff; }
+#anPreviewCard .np-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#anPreviewCard .np-head h3 { margin: 0; font-size: 1rem; color: var(--maroon); }
+#anPreviewCard .np-hint { font-size: 0.78rem; color: #8a7a6a; }
+#anPreviewCard .np-tog { border: 1.5px solid var(--gold-light); background: #fff; color: var(--maroon); border-radius: 999px; padding: 4px 12px; font: 700 0.8rem 'Tajawal', sans-serif; cursor: pointer; white-space: nowrap; }
+#anPreviewCard .notice-preview { margin-top: 6px; max-height: 34vh; max-width: 100%; object-fit: contain; background: #FBF8F3; cursor: zoom-in; display: block; margin-inline: auto; }
+#anPreviewCard.np-small .notice-preview { max-height: 15vh; }
+@media (min-width: 900px) { #anPreviewCard .notice-preview { max-height: 42vh; } }
+.np-full { position: fixed; inset: 0; z-index: 2000; background: rgba(30,15,15,0.85); display: flex; align-items: center; justify-content: center; padding: 12px; cursor: zoom-out; }
+.np-full img { max-width: 100%; max-height: 100%; border-radius: 10px; background: #fff; }
+</style>
 </head>
 <body>
 
@@ -300,6 +313,14 @@ tr.am-done td { background:#eaf6ee; }
           </div>
           <p style="margin:8px 0 0;font-size:0.88rem;color:#8a7d76;">عند تأخّر المركز في إرسال الإشعار تُنشئه الإدارة، فيظهر لكِ مباشرةً في «إشعارات بانتظار الاطلاع» كأنّ المركز سجّله، ثم تضغطين «تم الاطلاع».</p>
           <div id="anForm" class="hidden" style="margin-top:12px;">
+            <!-- الإشعار يظهر بالأعلى ويتعبّى تلقائياً أثناء الكتابة بالخانات تحته (مثل صفحة المراكز) -->
+            <div class="card np-sticky" id="anPreviewCard">
+              <div class="np-head">
+                <div><h3>الإشعار</h3><div class="np-hint">يبقى ظاهراً ويتعبّى وأنتِ تكتبين تحت · اضغطي عليه للتكبير</div></div>
+                <button type="button" class="np-tog" id="anPvToggle" onclick="anTogglepreviewSize_()">تصغير</button>
+              </div>
+              <img id="anPreviewImg" class="notice-preview" alt="الإشعار" onclick="anOpenPreviewFull_()">
+            </div>
             <label>المركز</label>
             <select id="anCenter"></select>
             <label>نوع الإشعار</label>
@@ -310,7 +331,7 @@ tr.am-done td { background:#eaf6ee; }
             </select>
             <label id="anSenderLabel">اسم المسلّمة</label>
             <input type="text" id="anSender" placeholder="اسم المسلّمة">
-            <div id="anRoleHint" style="margin:4px 0 0;font-size:0.82rem;color:#8a7d76;">في إشعار الاستلام: المركز هي «المسلّمة» (اسمها هنا، وتوقّع عليه المديرة عند وصوله إليها)، والإدارة هي «المستلمة» (اسمك في الخانة التالية).</div>
+            <div id="anRoleHint" style="margin:4px 0 0;font-size:0.82rem;color:#8a7d76;">في إشعار الاستلام: المركز هي «المسلّمة» (اسمها هنا)، والإدارة هي «المستلمة» (اسمك في الخانة التالية).</div>
             <div id="anAdminWrap">
               <label id="anAdminLabel">اسم المستلمة (الإدارة)</label>
               <input type="text" id="anAdminName" placeholder="اسمك كمستلمة">
@@ -327,7 +348,7 @@ tr.am-done td { background:#eaf6ee; }
                 <img id="anSigPad_preview" class="sig-upload-preview hidden">
               </div>
               <div class="sig-actions"><button type="button" onclick="clearSignatureWidget('anSigPad')">مسح التوقيع</button></div>
-              <div style="margin:4px 0 0;font-size:0.82rem;color:#8a7d76;">يظهر توقيعك في الإشعار، وتوقّع المديرة (المسلّمة) عليه عند وصوله إليها.</div>
+              <div style="margin:4px 0 0;font-size:0.82rem;color:#8a7d76;">يظهر توقيعك في الإشعار أعلاه مباشرةً.</div>
             </div>
             <label>المبلغ (ريال)</label>
             <input type="number" id="anAmount" placeholder="0.00" step="0.01">
@@ -340,7 +361,7 @@ tr.am-done td { background:#eaf6ee; }
             <label>تاريخ الإشعار (يُسجَّل تلقائيًا بتاريخ اليوم ويمكن تعديله)</label>
             <input type="date" id="anDate">
             <div class="error-msg" id="anError"></div>
-            <div class="success-msg" id="anSuccess">تم إنشاء الإشعار، وهو الآن بانتظار توقيع المركز ✅</div>
+            <div class="success-msg" id="anSuccess">تم إنشاء الإشعار، وهو الآن ظاهر لكِ في «إشعارات بانتظار الاطلاع» ✅</div>
             <button class="btn" id="anCreateBtn" onclick="createAdminNotice_()" style="margin-top:14px;">إنشاء الإشعار وإضافته لبانتظار الاطلاع</button>
           </div>
         </div>
@@ -3237,7 +3258,7 @@ function toggleAdminNoticeForm_() {
   const open = f.classList.contains('hidden');
   f.classList.toggle('hidden', !open);
   document.getElementById('anToggleBtn').textContent = open ? '✖ إغلاق' : '➕ إنشاء إشعار';
-  if (open) { initAdminNoticeForm_(); anTypeChanged_(); }
+  if (open) { initAdminNoticeForm_(); anTypeChanged_(); anLivePreview_(); }
 }
 
 function anTodayStr_() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -3264,12 +3285,13 @@ function anTypeChanged_() {
   document.getElementById('anSender').placeholder = isDlv ? 'اسم المستلمة' : 'اسم المسلّمة';
   const h = document.getElementById('anRoleHint');
   if (h) h.textContent = isDlv
-    ? 'في إشعار التسليم: المركز هي «المستلمة» (اسمها هنا وتوقّع عليه)، والإدارة هي «المسلّمة» (اسمك في الخانة التالية).'
-    : 'في إشعار الاستلام: المركز هي «المسلّمة» (اسمها هنا، وتوقّع عليه المديرة عند وصوله إليها)، والإدارة هي «المستلمة» (اسمك في الخانة التالية).';
+    ? 'في إشعار التسليم: المركز هي «المستلمة» (اسمها هنا)، والإدارة هي «المسلّمة» (اسمك في الخانة التالية).'
+    : 'في إشعار الاستلام: المركز هي «المسلّمة» (اسمها هنا)، والإدارة هي «المستلمة» (اسمك في الخانة التالية).';
   const al = document.getElementById('anAdminLabel'); if (al) al.textContent = isDlv ? 'اسم المسلّمة (الإدارة)' : 'اسم المستلمة (الإدارة)';
   const ai = document.getElementById('anAdminName'); if (ai) ai.placeholder = isDlv ? 'اسمك كمسلّمة' : 'اسمك كمستلمة';
   const sw = document.getElementById('anSigWrap'); if (sw) sw.style.display = isDlv ? 'none' : '';
   if (!isDlv) setupAnSig_();
+  anLivePreview_();
 }
 /* لوحة توقيع المستلمة (الإدارة) في نموذج إشعار الاستلام: تُهيَّأ مرة واحدة بعد ظهورها */
 var anSigReady_ = false;
@@ -3280,6 +3302,66 @@ function setupAnSig_() {
   anSigReady_ = true;
   setupSignatureWidget('anSigPad');
 }
+
+/* خيارات رسم الإشعار من خانات النموذج (للمعاينة المباشرة وللإنشاء) */
+function anNoticeOpts_() {
+  const tv = document.getElementById('anType').value.split('|');
+  const type = tv[0], reason = tv[1] || '';
+  const isDlv = type === 'تسليم';
+  const sender = document.getElementById('anSender').value.trim();
+  const adminName = (document.getElementById('anAdminName').value || '').trim();
+  const date = document.getElementById('anDate').value || anTodayStr_();
+  let adminSig = '';
+  if (!isDlv) { adminSig = getSignatureDataUrl('anSigPad') || ''; if (sigLooksBlank_('anSigPad', adminSig)) adminSig = ''; }
+  return {
+    type: type, center: document.getElementById('anCenter').value, amount: document.getElementById('anAmount').value,
+    sigDataUrl: '', adminSigDataUrl: adminSig,
+    adminLabel: isDlv ? 'المسلّمة' : 'المستلمة',
+    centerLabel: isDlv ? 'المستلمة' : undefined,
+    senderName: sender, receiverName: adminName,
+    day: dayNameFor(date), date: date,
+    months: getSelectedMonths('anMonthChips'), term: document.getElementById('anTerm').value, year: document.getElementById('anYear').value,
+    reason: reason
+  };
+}
+var anPvTimer_ = null, anPvSeq_ = 0;
+function anRenderPreview_() {
+  anPvTimer_ = null;
+  const seq = ++anPvSeq_;
+  try {
+    generateNoticeImage(anNoticeOpts_()).then(function (u) {
+      if (seq !== anPvSeq_) return;
+      document.getElementById('anPreviewImg').src = u;
+    }).catch(function () {});
+  } catch (e) {}
+}
+function anLivePreview_() {
+  const f = document.getElementById('anForm');
+  if (!f || f.classList.contains('hidden')) return;
+  if (anPvTimer_) clearTimeout(anPvTimer_);
+  anPvTimer_ = setTimeout(anRenderPreview_, 250);
+}
+function anTogglepreviewSize_() {
+  const c = document.getElementById('anPreviewCard');
+  const small = c.classList.toggle('np-small');
+  document.getElementById('anPvToggle').textContent = small ? 'تكبير' : 'تصغير';
+}
+function anOpenPreviewFull_() {
+  const src = document.getElementById('anPreviewImg').src;
+  if (!src) return;
+  const ov = document.createElement('div'); ov.className = 'np-full';
+  const im = document.createElement('img'); im.src = src; im.alt = 'الإشعار';
+  ov.appendChild(im); ov.onclick = function () { ov.remove(); };
+  document.body.appendChild(ov);
+}
+document.addEventListener('DOMContentLoaded', function () {
+  const f = document.getElementById('anForm'); if (!f) return;
+  ['input', 'change'].forEach(function (ev) { f.addEventListener(ev, anLivePreview_); });
+  f.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('.month-chip, .sig-mode-btn, .sig-actions button')) anLivePreview_(); });
+  ['pointerup', 'mouseup', 'touchend'].forEach(function (ev) {
+    f.addEventListener(ev, function (e) { if (e.target && e.target.id === 'anSigPad') anLivePreview_(); });
+  });
+});
 
 function createAdminNotice_() {
   const err = document.getElementById('anError');
@@ -3325,15 +3407,8 @@ function createAdminNotice_() {
   setBtnBusy(btn, true, 'جارٍ الإنشاء...');
   const isDlvNew = type === 'تسليم';
   /* نرسم صورة الإشعار هنا (كما يفعل المركز عند تسجيله) ليظهر للإدارة مباشرةً */
-  generateNoticeImage({
-    type: type, center: center, amount: amount,
-    sigDataUrl: '', adminSigDataUrl: adminSig || '',
-    adminLabel: isDlvNew ? 'المسلّمة' : 'المستلمة',
-    centerLabel: isDlvNew ? 'المستلمة' : undefined,
-    senderName: sender, receiverName: adminName,
-    day: dayNameFor(noticeDate), date: noticeDate,
-    months: months, term: term, year: year, reason: reason
-  }).then(function (img) {
+  anPvSeq_++;   // نلغي أي رسم مباشر معلّق
+  generateNoticeImage(anNoticeOpts_()).then(function (img) {
     return callApi('createAdminNotice', { center: center, type: type, reason: reason, senderName: sender, receiverName: isDlvNew ? sender : undefined, adminName: adminName, adminSignature: adminSig || undefined, noticeImage: img, amount: amount, date: noticeDate, month: months.join('، '), term: term, year: year });
   }).then(function (r) {
     setBtnBusy(btn, false);
