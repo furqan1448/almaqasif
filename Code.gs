@@ -1422,6 +1422,7 @@ function readSheetObjectsRaw_(name) {
       let val = data[i][idx];
       if (isFlag[idx]) val = (val === '' || val === null || val === undefined) ? '' : HEAVY_FLAG_;
       else if (val instanceof Date) val = formatSheetDate_(val);
+      else if (headers[idx] === 'المبلغ' && typeof val === 'string') val = parseAmountText_(val);
       obj[headers[idx]] = val;
     }
     obj._row = i + 1;
@@ -1433,7 +1434,7 @@ function readSheetObjectsRaw_(name) {
 /* يحوّل مبلغًا مكتوبًا كنص في الشيت إلى رقم: يقبل الأرقام العربية ١٢٣ والفاصلة 1,200 وكلمة «ريال».
    لو ما قدر يفهمه يرجّعه كما هو. */
 function parseAmountText_(v) {
-  const t = String(v == null ? '' : v).trim();
+  const t = String(v == null ? '' : v).replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff\u00a0]/g, '').trim();   // يحذف علامات الاتجاه الخفية التي تضيفها لوحات المفاتيح العربية
   if (!t) return v;
   const latin = t.replace(/[٠-٩]/g, function (d) { return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); })
     .replace(/[۰-۹]/g, function (d) { return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)); })

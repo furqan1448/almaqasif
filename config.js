@@ -1,5 +1,5 @@
 // ⚠️ حطي هنا رابط الـ Web app اللي طلعلك من Google Apps Script بعد الـ Deploy
-const API_URL ="https://script.google.com/macros/s/AKfycbwqFH32uaCjFB8ltiPukhWYIJQH9Ur0zdOVimO2hUZGB2glRbyES6u-afyvHN5Dmhg50A/exec";
+const API_URL ="https://script.google.com/macros/s/AKfycbx4_jCwK-HBt0F_KDG9pRsBThRc2yb6YyiRlliCAK43U6PDUhCCZYdH4mqAcLAKHdda/exec";
 
 // 📘 رابط دليل معايير تقييم مسؤولة المقصف (رابط Google Drive). الصقيه بين علامتي التنصيص.
 // يظهر زر «دليل معايير التقييم» داخل أيقونة «تقييم مسؤولة المقصف» بصفحة المراكز. لو تركتيه فاضي ما يظهر الزر.
@@ -479,6 +479,18 @@ function spaceOutDateSlashes_(str) {
 
 /* تنسيق مبلغ بأرقام عربية مع فاصلة "," بدل النقطة العشرية، عشان توضّح الفلوس عن الهللات
    مثال: 1250.5 => "١٢٥٠,٥٠" */
+/* حقول مبلغ الإشعار نصية بلوحة أرقام: نحوّل الأرقام العربية للّاتينية فورًا ونحذف أي رمز غير الرقم والنقطة،
+   لأن حقل type=number يُسقط بعض الأرقام/الرموز على بعض الجوالات (كان يضيع رقم أثناء الكتابة) */
+document.addEventListener('input', function (e) {
+  const el = e.target;
+  if (!el || (el.id !== 'noticeAmount' && el.id !== 'anAmount')) return;
+  const clean = String(el.value)
+    .replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); })
+    .replace(/[۰-۹]/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d); })
+    .replace(/[٫،,]/g, '.').replace(/[^0-9.]/g, '').replace(/^(\d*\.\d*)\..*$/, '$1');
+  if (clean !== el.value) el.value = clean;
+}, true);
+
 /* قراءة مبلغ الإشعار كرقم صحيح: تقبل الأرقام العربية والفاصلة العربية، وترجّع 0 لو غير صالح (ما تمرّر "0" كنص) */
 function parseNoticeAmount_(v) {
   const t = String(v == null ? '' : v).trim()
