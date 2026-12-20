@@ -1898,7 +1898,7 @@ function sendNotice() {
   errBox.style.display = 'none';
   const o = noticeImageOpts_();
   if (!o.senderName) return fail('أدخلي اسم ' + (currentNoticeType === 'تسليم' ? 'المستلمة' : 'المسلّمة'));
-  if (!o.amount) return fail('أدخلي المبلغ');
+  if (!(parseNoticeAmount_(o.amount) > 0)) return fail('أدخلي المبلغ بالأرقام، ويجب أن يكون أكبر من صفر');
   if (!o.months.length || !o.term || !o.year) return fail('اختاري شهر واحد أو أكثر، والفصل الدراسي، والعام');
   if (!o.sigDataUrl) return fail('التوقيع إجباري: وقّعي في خانة التوقيع أولاً');
   const btn = document.getElementById('sendNoticeBtn');
@@ -1918,7 +1918,7 @@ function sendNotice() {
 
 function sendNoticeNow_() {
   const senderName = document.getElementById('senderName').value.trim();
-  const amount = document.getElementById('noticeAmount').value;
+  const amount = parseNoticeAmount_(document.getElementById('noticeAmount').value);
   const months = getSelectedMonths('noticeMonthChips');
   const term = document.getElementById('noticeTerm').value;
   const year = document.getElementById('noticeYear').value;

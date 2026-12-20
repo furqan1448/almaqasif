@@ -479,6 +479,16 @@ function spaceOutDateSlashes_(str) {
 
 /* تنسيق مبلغ بأرقام عربية مع فاصلة "," بدل النقطة العشرية، عشان توضّح الفلوس عن الهللات
    مثال: 1250.5 => "١٢٥٠,٥٠" */
+/* قراءة مبلغ الإشعار كرقم صحيح: تقبل الأرقام العربية والفاصلة العربية، وترجّع 0 لو غير صالح (ما تمرّر "0" كنص) */
+function parseNoticeAmount_(v) {
+  const t = String(v == null ? '' : v).trim()
+    .replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); })
+    .replace(/[۰-۹]/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d); })
+    .replace(/[٬,،\s]/g, '').replace(/٫/g, '.').replace(/ريال|ر\.س|SAR/gi, '');
+  const n = Number(t);
+  return (t !== '' && isFinite(n) && n > 0) ? n : 0;
+}
+
 function toArabicAmountStr(amount) {
   const fixed = Number(amount || 0).toFixed(2);
   return toArabicDigits(fixed).replace('.', ',');

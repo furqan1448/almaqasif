@@ -3792,6 +3792,12 @@ function submitNotice_(p) {
   if (byCenter_ && !wantsDecline_ && !/^data:image\//.test(String(p.giverSignature || ''))) return { ok: false, error: 'توقيع المسلّمة إجباري' };
   const declined_ = byCenter_ && wantsDecline_;
   if (declined_) p.amount = 0;
+  else {
+    // المبلغ يُقرأ كرقم (يقبل الأرقام العربية)؛ الصفر أو الفارغ أو غير الرقمي يُرفض بدل ما يُحفظ 0
+    const amt_ = Number(parseAmountText_(p.amount));
+    if (!(isFinite(amt_) && amt_ > 0)) return { ok: false, error: 'المبلغ مطلوب ويجب أن يكون أكبر من صفر' };
+    p.amount = amt_;
+  }
   const sh = sheet_('الإشعارات');
   const id = Utilities.getUuid();
   const now = nowParts_();
