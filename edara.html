@@ -108,7 +108,7 @@ tr.am-done td { background:#eaf6ee; }
 <meta name="apple-mobile-web-app-title" content="وحدة المقاصف">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script src="push.js?v=6" defer></script>
+<script src="push.js?v=7" defer></script>
 <style>
 /* معاينة الإشعار المباشرة في نموذج «إنشاء إشعار نيابةً عن المركز» */
 #anPreviewCard.np-sticky { position: sticky; top: 0; z-index: 25; padding: 8px 10px 10px; margin-bottom: 12px; box-shadow: 0 6px 16px rgba(0,0,0,0.10); background: #fff; }
@@ -263,6 +263,10 @@ tr.am-done td { background:#eaf6ee; }
           <div class="ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="1.5"/><path d="M9 3.5h6v2H9z"/><path d="M12 9.2l.9 1.9 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.3z"/><path d="M9 18h6"/></svg></div>
           <span class="label">تقييم مسؤولات المقاصف</span>
           <div class="badge hidden" id="adminEvalBadge">0</div>
+        </div>
+        <div class="icon-btn" onclick="showAdminTab('motivTab')">
+          <div class="ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.7a4.3 4.3 0 0 1 7.5 2.8c0 5.6-7.5 10-7.5 10z"/></svg></div>
+          <span class="label">رسائل تحفيزية</span>
         </div>
       </div>
     </div>
@@ -951,6 +955,52 @@ tr.am-done td { background:#eaf6ee; }
       <div class="card">
         <h3 style="margin-top:0;color:var(--maroon);">الإشعارات الهامة المنشورة</h3>
         <div id="announcementsList">جاري التحميل...</div>
+      </div>
+    </div>
+
+    <!-- ===== تبويب: رسائل تحفيزية (تنبيه جوال فقط) ===== -->
+    <div id="motivTab" class="admin-tab-panel hidden">
+      <div class="card">
+        <h3 style="margin-top:0;color:var(--maroon);">إرسال رسالة تحفيزية</h3>
+        <p style="margin:0 0 12px;color:#6d5f58;font-size:.92rem;line-height:1.9;">تصل كتنبيه على الجوال لمن ثبّتت التطبيق وفعّلت الإشعارات (رمز الجرس 🔔) فقط، دون نافذة داخل الموقع ودون «تم الاطلاع».</p>
+        <label>العنوان (اختياري)</label>
+        <input type="text" id="motTitle" maxlength="60" placeholder="رسالة تحفيزية 🌟">
+        <label style="margin-top:10px;">نص الرسالة</label>
+        <textarea id="motText" rows="4" maxlength="240" placeholder="اكتبي الرسالة التحفيزية هنا..." oninput="motCount_()"></textarea>
+        <div id="motTextCount" style="font-size:.82rem;color:#8a7d76;margin-top:4px;">0 / 240</div>
+
+        <label style="display:flex;align-items:center;gap:8px;font-weight:normal;margin-top:14px;">
+          <input type="checkbox" id="motAllCheck" checked onchange="motToggleTargets_()">
+          <span>تُرسل إلى كل المراكز والمسؤولات</span>
+        </label>
+        <div id="motTargetsBox" class="hidden" style="margin-top:10px;">
+          <label style="display:flex;align-items:center;justify-content:space-between;">
+            <span>مراكز محددة (مديرات المراكز)</span>
+            <span style="display:flex;align-items:center;gap:6px;font-weight:normal;font-size:0.85rem;">
+              <input type="checkbox" id="motCentersAll" onchange="motGroupAll_('center')"> تحديد الكل
+            </span>
+          </label>
+          <input type="text" id="motCentersSearch" placeholder="🔍 ابحثي عن مركز..." oninput="motFilter_('center')" style="margin-bottom:6px;">
+          <div id="motCentersCount" style="font-size:.82rem;color:#8a7d76;margin-bottom:6px;"></div>
+          <div id="motCentersList" style="max-height:160px;overflow-y:auto;border:1.5px solid var(--gold-light);border-radius:8px;padding:8px 10px;margin-bottom:12px;">جارٍ التحميل...</div>
+          <label style="display:flex;align-items:center;justify-content:space-between;">
+            <span>مسؤولات محددات</span>
+            <span style="display:flex;align-items:center;gap:6px;font-weight:normal;font-size:0.85rem;">
+              <input type="checkbox" id="motMasoulatAll" onchange="motGroupAll_('masoula')"> تحديد الكل
+            </span>
+          </label>
+          <input type="text" id="motMasoulatSearch" placeholder="🔍 ابحثي عن مسؤولة..." oninput="motFilter_('masoula')" style="margin-bottom:6px;">
+          <div id="motMasoulatCount" style="font-size:.82rem;color:#8a7d76;margin-bottom:6px;"></div>
+          <div id="motMasoulatList" style="max-height:160px;overflow-y:auto;border:1.5px solid var(--gold-light);border-radius:8px;padding:8px 10px;">جارٍ التحميل...</div>
+        </div>
+
+        <button class="btn" id="motSendBtn" onclick="motSend_()" style="margin-top:14px;">إرسال الرسالة</button>
+        <div class="success-msg" id="motSuccess"></div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;color:var(--maroon);">آخر الرسائل المرسلة</h3>
+        <div id="motLog">جارٍ التحميل...</div>
       </div>
     </div>
 
@@ -2018,7 +2068,7 @@ function showDashboard() {
 /* ===== الرئيسية: بحث + أقسام + «الأخيرة» ===== */
 const ADMIN_GROUPS_ = [
   { t: 'المبيعات والمالية', l: ['قائمة الأسعار', 'المبيعات', 'الفواتير', 'قائمة الدخل', 'مبالغ المقاصف', 'المرتجعات', 'طلبات المقاصف'] },
-  { t: 'الإشعارات والمتابعة', l: ['الإشعارات', 'إشعارات هامة', 'محضر اجتماع', 'متابعة التعهدات', 'متابعة اطلاع المهام', 'الحضور', 'مواعيد التسليم', 'بطاقات التحفيز'] },
+  { t: 'الإشعارات والمتابعة', l: ['الإشعارات', 'إشعارات هامة', 'رسائل تحفيزية', 'محضر اجتماع', 'متابعة التعهدات', 'متابعة اطلاع المهام', 'الحضور', 'مواعيد التسليم', 'بطاقات التحفيز'] },
   { t: 'المراكز والمسؤولات', l: ['تقييم مسؤولات المقاصف', 'البيانات الشخصية', 'تقرير الزيارة', 'إحصائية الزيارات', 'حصر المقاصف', 'المرفقات', 'الصعوبات والمقترحات', 'ملاحظات'] },
   { t: 'الإحصائيات والإدارة', l: ['الإحصائيات', 'إحصائيات التسجيل', 'أرشفة الفصل السابق'] }
 ];
@@ -2135,6 +2185,7 @@ function showAdminTab(tabId) {
   if (tabId === 'tasksStatusTab') loadTasksStatus();
   if (tabId === 'incomeTab') loadIncomeItems();
   if (tabId === 'announcementsTab') { renderAnnounceTargetLists(); loadAnnouncementsAdmin(); }
+  if (tabId === 'motivTab') { motInit_(); }
   if (tabId === 'priceListTab') { loadPriceManagerSelect(); loadPriceItemsAdmin(); }
   if (tabId === 'visitReportTab') { initVisitReportTab_(); }
   if (tabId === 'visitStatsTab') { initVisitStatsTab_(); }
@@ -4928,6 +4979,96 @@ function loadStats() {
       wrap.appendChild(row);
     });
   });
+}
+
+
+/* -------- رسائل تحفيزية (تنبيه جوال فقط) -------- */
+function motEsc_(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]; }); }
+function motCount_() { document.getElementById('motTextCount').textContent = document.getElementById('motText').value.length + ' / 240'; }
+function motToggleTargets_() { document.getElementById('motTargetsBox').classList.toggle('hidden', document.getElementById('motAllCheck').checked); }
+function motSel_(type) { return type === 'center' ? '.mot-center-check' : '.mot-masoula-check'; }
+function motUpdateCount_(type) {
+  const all = document.querySelectorAll(motSel_(type)), on = document.querySelectorAll(motSel_(type) + ':checked');
+  document.getElementById(type === 'center' ? 'motCentersCount' : 'motMasoulatCount').textContent = 'المحدد: ' + on.length + ' من ' + all.length;
+  const allBox = document.getElementById(type === 'center' ? 'motCentersAll' : 'motMasoulatAll');
+  allBox.checked = all.length > 0 && on.length === all.length;
+}
+function motGroupAll_(type) {
+  const v = document.getElementById(type === 'center' ? 'motCentersAll' : 'motMasoulatAll').checked;
+  document.querySelectorAll(motSel_(type)).forEach(function (el) { if (el.closest('label').style.display !== 'none') el.checked = v; });
+  motUpdateCount_(type);
+}
+function motFilter_(type) {
+  const q = adminNorm_(document.getElementById(type === 'center' ? 'motCentersSearch' : 'motMasoulatSearch').value);
+  document.querySelectorAll(motSel_(type)).forEach(function (el) {
+    el.closest('label').style.display = (!q || adminNorm_(el.value).indexOf(q) >= 0) ? 'flex' : 'none';
+  });
+}
+function motRender_() {
+  function fill(boxId, list, cls, type, empty) {
+    const box = document.getElementById(boxId);
+    box.innerHTML = list.length ? '' : empty;
+    list.forEach(function (n) {
+      const l = document.createElement('label');
+      l.style.cssText = 'display:flex;align-items:center;gap:6px;font-weight:normal;margin-bottom:6px;';
+      l.innerHTML = '<input type="checkbox" class="' + cls + '" value="' + motEsc_(n) + '" onchange="motUpdateCount_(\'' + type + '\')"> <span>' + motEsc_(n) + '</span>';
+      box.appendChild(l);
+    });
+    motUpdateCount_(type);
+  }
+  fill('motCentersList', centersListCache, 'mot-center-check', 'center', 'لا يوجد مراكز');
+  fill('motMasoulatList', masoulatListCache, 'mot-masoula-check', 'masoula', 'لا يوجد مسؤولات');
+}
+function motInit_() {
+  motCount_();
+  const p = (centersListCache.length || masoulatListCache.length) ? Promise.resolve() :
+    Promise.all([callApi('getCenters'), callApi('getMasoulat')]).then(function (r) { centersListCache = r[0].centers || []; masoulatListCache = r[1].masoulat || []; });
+  p.then(motRender_).catch(function () {});
+  motLoadLog_();
+}
+function motTargetLabel_(t) {
+  if (!t || t === 'الكل') return 'الكل';
+  return t.split('|').map(function (x) { return x.split(':')[1] || x; }).join('، ');
+}
+function motLoadLog_() {
+  const box = document.getElementById('motLog');
+  callApi('getMotivationLog', { _t: Date.now() }).then(function (r) {
+    const list = (r && r.log) || [];
+    if (!list.length) { box.innerHTML = '<div style="color:#8a7d76;">لم تُرسل أي رسالة بعد.</div>'; return; }
+    box.innerHTML = list.map(function (m) {
+      return '<div style="border:1.5px solid var(--gold-light);border-radius:10px;padding:10px 12px;margin-bottom:10px;">' +
+        '<div style="font-weight:700;color:var(--maroon);">' + motEsc_(m.title) + '</div>' +
+        '<div style="margin:6px 0;white-space:pre-wrap;line-height:1.8;">' + motEsc_(m.text) + '</div>' +
+        '<div style="font-size:.82rem;color:#8a7d76;">إلى: ' + motEsc_(motTargetLabel_(m.targets)) + ' — ' + motEsc_((m.day || '') + ' ' + (m.date || '') + ' ' + (m.time || '')) +
+        ' — وصلت إلى ' + (Number(m.sent) || 0) + ' جهاز</div></div>';
+    }).join('');
+  }).catch(function () { box.innerHTML = 'تعذّر تحميل السجل.'; });
+}
+function motSend_() {
+  const text = document.getElementById('motText').value.trim();
+  if (!text) { alert('اكتبي نص الرسالة'); return; }
+  const all = document.getElementById('motAllCheck').checked;
+  const payload = { text: text, title: document.getElementById('motTitle').value.trim(), all: all };
+  if (!all) {
+    payload.centers = Array.from(document.querySelectorAll('.mot-center-check:checked')).map(function (el) { return el.value; });
+    payload.masoulat = Array.from(document.querySelectorAll('.mot-masoula-check:checked')).map(function (el) { return el.value; });
+    if (!payload.centers.length && !payload.masoulat.length) { alert('اختاري مركزًا أو مسؤولة واحدة على الأقل، أو فعّلي «تُرسل إلى كل المراكز والمسؤولات»'); return; }
+  }
+  const btn = document.getElementById('motSendBtn'), s = document.getElementById('motSuccess');
+  setBtnBusy(btn, true);
+  callApi('sendMotivation', payload).then(function (r) {
+    setBtnBusy(btn, false);
+    if (!r || !r.ok) { alert('تعذّر الإرسال:\n' + ((r && r.error) || 'خطأ غير معروف')); return; }
+    s.textContent = r.sent ? ('تم الإرسال ✅ — وصلت إلى ' + r.sent + ' جهاز') : ('لم تصل إلى أي جهاز: ' + (r.note || 'لا توجد أجهزة مفعّلة للإشعارات'));
+    s.style.display = 'block'; setTimeout(function () { s.style.display = 'none'; }, 6000);
+    if (r.sent) {
+      document.getElementById('motText').value = ''; document.getElementById('motTitle').value = ''; motCount_();
+      document.getElementById('motAllCheck').checked = true; motToggleTargets_();
+      document.querySelectorAll('.mot-center-check, .mot-masoula-check').forEach(function (el) { el.checked = false; });
+      motUpdateCount_('center'); motUpdateCount_('masoula');
+    }
+    motLoadLog_();
+  }).catch(function () { setBtnBusy(btn, false); });
 }
 
 /* -------- إشعارات هامة -------- */

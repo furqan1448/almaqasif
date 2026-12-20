@@ -473,6 +473,34 @@ function deleteAnnouncement_(p) {
   return { ok: true };
 }
 
+/* ------------------- الرسائل التحفيزية (تنبيه على الجوال فقط) -------------------
+   تصل كتنبيه لمن ثبّتت التطبيق وفعّلت الإشعارات (الجرس 🔔)، وليس لها نافذة داخل الموقع ولا «تم الاطلاع».
+   الاستهداف بنفس صيغة الإشعارات الهامة (الكل، أو مراكز/مسؤولات محددة). السجل (آخر 30 رسالة) محفوظ في ورقة «الإعدادات». */
+const MOTIV_LOG_KEY_ = 'سجل الرسائل التحفيزية';
+function sendMotivation_(p) {
+  const text = String((p && p.text) || '').trim();
+  if (!text) return { ok: false, error: 'نص الرسالة فارغ' };
+  const title = pushSnip_(String((p && p.title) || '').trim() || 'رسالة تحفيزية 🌟', 60);
+  const targets = announceTargets_(p);
+  const sent = pushNotify_(pushTokensFromTargets_(targets), title, text, 'mot');
+  const note = sent ? '' : (PUSH_LAST_ERR_ || 'لم يصل التنبيه إلى أي جهاز.');
+  const now = nowParts_();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    let log = [];
+    try { log = JSON.parse(getSettingValue_(MOTIV_LOG_KEY_) || '[]') || []; } catch (e) { log = []; }
+    log.push({ id: Utilities.getUuid(), title: title, text: text, targets: targets, day: now.day, date: now.date, time: now.time, sent: sent });
+    setSettingValue_(MOTIV_LOG_KEY_, JSON.stringify(log.slice(-30)));
+  } finally { lock.releaseLock(); }
+  return { ok: true, sent: sent, note: note };
+}
+function getMotivationLog_() {
+  let log = [];
+  try { log = JSON.parse(getSettingValue_(MOTIV_LOG_KEY_) || '[]') || []; } catch (e) { log = []; }
+  return { ok: true, log: log.reverse() };
+}
+
 /* ------------------- الإشعارات المنبثقة (نفس استهداف الإعلانات الهامة) -------------------
    إعلان «منبثق» = إعلان عادي (يبقى محفوظاً بأيقونة «إشعارات هامة») لكنه يطلع للمديرة/المسؤولة كنافذة عند الدخول
    إلى أن تضغط «تم الاطلاع». الإقرار يُحفظ بالخادم (مو بالجهاز) لكل مركز، ولكل مسؤولة باسمها. */
@@ -2226,6 +2254,8 @@ function dispatch_(p, T0_) {
     case 'updateAnnouncement': return (updateAnnouncement_(p));
     case 'getPopupAnnouncements': return (getPopupAnnouncements_(p));
     case 'ackPopupAnnouncement': return (ackPopupAnnouncement_(p));
+    case 'sendMotivation': return (sendMotivation_(p));
+    case 'getMotivationLog': return (getMotivationLog_());
     case 'getActionAlerts': return (getActionAlerts_(p));
     case 'getAdminAttention': return (getAdminAttention_(p));
     case 'ackActionAlerts': return (ackActionAlerts_(p));
