@@ -378,6 +378,7 @@ input.no-spin { -moz-appearance: textfield; appearance: textfield; }
         <div id="invoiceReturnSection">
           <label style="display:flex;align-items:center;gap:6px;font-weight:bold;margin-top:10px;"><input type="checkbox" id="invoiceHasReturn" onchange="toggleInvoiceReturn_()"> <span>يوجد رجيع</span></label>
           <div id="invoiceReturnWrap" class="hidden" style="margin-top:6px;">
+            <div style="background:var(--gold-light,#f6efe0);border:1px solid var(--gold,#C2AA85);border-radius:10px;padding:10px 12px;font-size:0.9rem;line-height:1.8;margin-bottom:4px;">⚠️ تنبيه: قيمة الرجيع تُسجَّل للإثبات فقط ولا تُخصم تلقائيًا. يتم تعديل الفاتورة بعد خصم قيمة المرتجع، فاكتبي رأس المال والربح بعد الخصم.</div>
             <div id="invoiceReturnList"></div>
             <button type="button" class="btn secondary" onclick="addInvoiceReturnRow_()" style="margin-top:6px;">+ إضافة رجيع آخر</button>
             <div id="invoiceReturnPreview" style="margin-top:8px;font-weight:bold;color:var(--maroon,#8C1A2C);"></div>
@@ -739,7 +740,7 @@ input.no-spin { -moz-appearance: textfield; appearance: textfield; }
 <canvas id="noticeCanvas" width="900" height="560" style="display:none;"></canvas>
 
 <script src="logo-config.js"></script>
-<script src="config.js?v=16"></script>
+<script src="config.js?v=17"></script>
 <script src="shell.js?v=11" defer></script>
 <script src="price-menu.js"></script>
 <script src="returns-calc.js?v=2"></script>
@@ -1021,9 +1022,9 @@ function goInvoicesFromCalc_(items) {
   document.getElementById('invoiceReturnWrap').classList.remove('hidden');
   /* نزيل الصفوف الفارغة فقط، ولا نلمس صفوفاً مكتوبة قبل */
   document.querySelectorAll('#invoiceReturnList .invoice-return-row').forEach(function (r) {
-    if (!r.querySelector('.ret-desc').value.trim() && !(Number(r.querySelector('.ret-cap').value) > 0) && !(Number(r.querySelector('.ret-profit').value) > 0)) r.parentNode.removeChild(r);
+    if (!r.querySelector('.ret-desc').value.trim() && !(Number(r.querySelector('.ret-proof').value) > 0)) r.parentNode.removeChild(r);
   });
-  items.forEach(function (it) { addInvoiceReturnRow_({ desc: it.desc, qty: it.qty, cap: it.cap, profit: it.profit }); });
+  items.forEach(function (it) { addInvoiceReturnRow_({ desc: it.desc, qty: it.qty, proof: Math.round(((Number(it.cap) || 0) + (Number(it.profit) || 0)) * 100) / 100 }); });
   updateReturnPreview_();
   const f = document.getElementById('invoiceReturnSection');
   if (f && f.scrollIntoView) f.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1332,54 +1333,34 @@ function onInvoiceEntryTypeChange() {
 }
 
 /* -------- رجيع داخل الفاتورة (يمكن أكثر من صنف) -------- */
+const RETURN_NOTICE_ = 'تنبيه: قيمة الرجيع تُسجَّل للإثبات فقط ولا تُخصم تلقائيًا. يتم تعديل الفاتورة بعد خصم قيمة المرتجع، فاكتبي رأس المال والربح بعد الخصم.';
 function addInvoiceReturnRow_(item) {
   const list = document.getElementById('invoiceReturnList');
   const it = item || {};
-  const proofMode = Number(it.proof) > 0;
+  /* رجيع مسجّل سابقًا بطريقة الخصم التلقائي: نحافظ على خصمه كما هو ولا نغيّره بدون قصد */
+  const legacy = !!it.legacy;
   const box = document.createElement('div');
   box.className = 'invoice-return-row';
   box.style.cssText = 'border:1px dashed var(--gold,#C2AA85);border-radius:10px;padding:10px;margin-top:8px;';
+  if (legacy) { box.dataset.legacy = '1'; box.dataset.cap = Number(it.cap) || 0; box.dataset.profit = Number(it.profit) || 0; }
   box.innerHTML =
-    '<label>وصف الصنف</label>' +
+    '<label>اسم الصنف</label>' +
     '<input type="text" class="ret-desc" placeholder="مثال: بطاطس ليز - كرتون" oninput="updateReturnPreview_()">' +
     '<label>الكمية</label>' +
     '<input type="number" class="ret-qty no-spin" inputmode="decimal" onwheel="this.blur()" placeholder="0" step="1">' +
-    '<label>طريقة الخصم</label>' +
-    '<select class="ret-mode" onchange="onReturnModeChange_(this)">' +
-      '<option value="split">تم جرد الفاتورة بالكامل مسبقًا — يُخصم ما أكتبه أدناه من رأس المال والربح</option>' +
-      '<option value="proof">إثبات فقط: الرجيع لم أكتب مبلغه في سجل الفواتير</option>' +
-    '</select>' +
-    '<div class="ret-split-wrap">' +
-      '<div style="font-size:0.8rem;color:#8a7d76;margin-top:4px;">أدخلي مقدار الرجيع من رأس المال ومن الربح؛ وبعد الحفظ يُخصم المبلغ المكتوب من المبلغ المسجَّل للفاتورة.</div>' +
-      '<label>خصم من رأس المال (ريال)</label>' +
-      '<input type="number" class="ret-cap no-spin" inputmode="decimal" onwheel="this.blur()" placeholder="0.00" step="0.01" oninput="updateReturnPreview_()">' +
-      '<label>خصم من الربح (ريال)</label>' +
-      '<input type="number" class="ret-profit no-spin" inputmode="decimal" onwheel="this.blur()" placeholder="0.00" step="0.01" oninput="updateReturnPreview_()">' +
-    '</div>' +
-    '<div class="ret-proof-wrap hidden">' +
-      '<label>القيمة (ريال)</label>' +
-      '<input type="number" class="ret-proof no-spin" inputmode="decimal" onwheel="this.blur()" placeholder="0.00" step="0.01" oninput="updateReturnPreview_()">' +
-      '<div style="font-size:0.8rem;color:#8a7d76;margin-top:4px;">يُسجَّل للإثبات فقط، ولا يُخصم من رأس المال ولا الربح ولا المطلوب تسليمه.</div>' +
-    '</div>' +
+    '<label>القيمة (ريال)</label>' +
+    '<input type="number" class="ret-proof no-spin" inputmode="decimal" onwheel="this.blur()" placeholder="0.00" step="0.01" oninput="updateReturnPreview_()"' + (legacy ? ' readonly' : '') + '>' +
+    (legacy ? '<div style="font-size:0.8rem;color:#8a7d76;margin-top:4px;">رجيع مسجّل سابقًا ومخصوم تلقائيًا من الفاتورة، ولا تتغير قيمته من هنا.</div>' : '') +
     '<a href="#" class="ret-remove" onclick="removeInvoiceReturnRow_(this); return false;" style="display:inline-block;margin-top:8px;">حذف هذا الرجيع</a>';
   list.appendChild(box);
   box.querySelector('.ret-desc').value = it.desc || '';
   box.querySelector('.ret-qty').value = it.qty || '';
-  box.querySelector('.ret-mode').value = proofMode ? 'proof' : 'split';
-  box.querySelector('.ret-cap').value = it.cap || '';
-  box.querySelector('.ret-profit').value = it.profit || '';
-  box.querySelector('.ret-proof').value = it.proof || '';
-  onReturnModeChange_(box.querySelector('.ret-mode'));
+  const v = legacy ? (Number(it.cap) || 0) + (Number(it.profit) || 0) : (Number(it.proof) || 0);
+  box.querySelector('.ret-proof').value = v > 0 ? Math.round(v * 100) / 100 : '';
   refreshReturnRemoveLinks_();
 }
 
-function onReturnModeChange_(sel) {
-  const box = sel.closest('.invoice-return-row');
-  const proof = sel.value === 'proof';
-  box.querySelector('.ret-split-wrap').classList.toggle('hidden', proof);
-  box.querySelector('.ret-proof-wrap').classList.toggle('hidden', !proof);
-  updateReturnPreview_();
-}
+
 
 function removeInvoiceReturnRow_(a) {
   const box = a.closest('.invoice-return-row');
@@ -1414,7 +1395,7 @@ function loadInvoiceReturnsIntoForm_(inv) {
   if (!items.length) return;
   document.getElementById('invoiceHasReturn').checked = true;
   document.getElementById('invoiceReturnWrap').classList.remove('hidden');
-  items.forEach(function (it) { addInvoiceReturnRow_(it); });
+  items.forEach(function (it) { addInvoiceReturnRow_(Object.assign({}, it, { legacy: !(it.proof > 0) && (it.cap + it.profit) > 0 })); });
   updateReturnPreview_();
 }
 
@@ -1423,15 +1404,17 @@ function readInvoiceReturns_() {
   if (!document.getElementById('invoiceHasReturn').checked) return [];
   const out = [];
   document.querySelectorAll('#invoiceReturnList .invoice-return-row').forEach(function (box) {
-    const proofMode = box.querySelector('.ret-mode').value === 'proof';
+    const legacy = box.dataset.legacy === '1';
+    const val = Number(box.querySelector('.ret-proof').value) || 0;
     const it = {
       desc: box.querySelector('.ret-desc').value.trim(),
       qty: box.querySelector('.ret-qty').value.trim(),
-      cap: proofMode ? 0 : (Number(box.querySelector('.ret-cap').value) || 0),
-      profit: proofMode ? 0 : (Number(box.querySelector('.ret-profit').value) || 0),
-      proof: proofMode ? (Number(box.querySelector('.ret-proof').value) || 0) : 0
+      cap: legacy ? (Number(box.dataset.cap) || 0) : 0,
+      profit: legacy ? (Number(box.dataset.profit) || 0) : 0,
+      proof: legacy ? 0 : val,
+      legacy: legacy
     };
-    if (!it.desc && it.cap <= 0 && it.profit <= 0 && it.proof <= 0) return;
+    if (!it.desc && !it.qty && it.cap <= 0 && it.profit <= 0 && it.proof <= 0) return;
     out.push(it);
   });
   return out;
@@ -1440,33 +1423,28 @@ function readInvoiceReturns_() {
 function updateReturnPreview_() {
   const box = document.getElementById('invoiceReturnPreview');
   const items = readInvoiceReturns_();
-  let cap = 0, prf = 0, proof = 0;
-  items.forEach(function (it) { cap += it.cap; prf += it.profit; proof += it.proof; });
-  if (cap <= 0 && prf <= 0 && proof <= 0) { box.textContent = ''; return; }
-  let txt = '';
-  if (cap > 0 || prf > 0) {
-    const capital = (Number(document.getElementById('invoiceTotal').value) || 0) - cap;
-    const profit = (Number(document.getElementById('invoiceProfit').value) || 0) - prf;
-    txt = 'بعد الرجيع: رأس المال ' + capital.toFixed(2) + ' + الربح ' + profit.toFixed(2) + ' = ' + (capital + profit).toFixed(2) + ' ريال (الخصم ' + cap.toFixed(2) + ' من رأس المال و' + prf.toFixed(2) + ' من الربح)';
-  }
-  if (proof > 0) txt += (txt ? ' — ' : '') + 'رجيع للإثبات فقط بقيمة ' + proof.toFixed(2) + ' ريال (لا يتغير المبلغ)';
-  box.textContent = txt;
+  let total = 0;
+  items.forEach(function (it) { total += it.cap + it.profit + it.proof; });
+  box.textContent = total > 0 ? 'إجمالي قيمة الرجيع: ' + total.toFixed(2) + ' ريال' : '';
 }
 
 /* يتحقق من الرجيع ويرجّع حقل الإرسال، أو null عند وجود خطأ (يظهر تنبيه) */
 function invoiceReturnPayload_(isInv) {
   const items = isInv ? readInvoiceReturns_() : [];
-  let cap = 0, prf = 0;
+  let cap = 0, prf = 0, fresh = false;
   for (let i = 0; i < items.length; i++) {
     const it = items[i];
-    if (!it.desc) { alert('اكتبي وصف الصنف المرتجع'); return null; }
+    if (!it.desc) { alert('اكتبي اسم الصنف المرتجع'); return null; }
+    if (!it.legacy && !(Number(it.qty) > 0)) { alert('اكتبي كمية الصنف المرتجع: ' + it.desc); return null; }
     if (it.cap <= 0 && it.profit <= 0 && it.proof <= 0) { alert('اكتبي قيمة الرجيع للصنف: ' + it.desc); return null; }
     cap += it.cap; prf += it.profit;
+    if (!it.legacy) fresh = true;
   }
   const capital = Number(document.getElementById('invoiceTotal').value) || 0;
   const profit = Number(document.getElementById('invoiceProfit').value) || 0;
   if (cap > capital + 0.005) { alert('مجموع خصم الرجيع من رأس المال أكبر من رأس المال'); return null; }
   if (prf > profit + 0.005) { alert('مجموع خصم الرجيع من الربح أكبر من الربح'); return null; }
+  if (fresh && !confirm(RETURN_NOTICE_ + '\n\nهل تريدين المتابعة بحفظ القيد؟')) return null;
   return { returns: items };
 }
 

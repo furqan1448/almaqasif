@@ -2467,6 +2467,24 @@ function invoiceReturnHtml_(inv) {
   return invoiceReturnItems_(inv).map(function (it) { return htmlEscape_(returnItemText_(it)); }).join('<br>');
 }
 
+/* قائمة المرتجعات الموحّدة: رجيع بيان الفواتير + المرتجعات المسجّلة سابقًا (بنفس مفاتيح شيت «المرتجعات») */
+function mergeInvoiceReturnsRows_(oldRows, invoices) {
+  const out = [];
+  (invoices || []).forEach(function (inv) {
+    invoiceReturnItems_(inv).forEach(function (it) {
+      const val = it.proof > 0 ? it.proof : it.cap + it.profit;
+      out.push({
+        'اسم المركز': inv['اسم المركز'] || '', 'اليوم': inv['اليوم'] || '', 'التاريخ': inv['التاريخ'] || '',
+        'وصف الصنف': it.desc || 'بدون وصف', 'الكمية': it.qty || '', 'القيمة': val,
+        'ملاحظات': 'من بيان الفواتير' + (inv['رقم الفاتورة'] ? ' — فاتورة ' + inv['رقم الفاتورة'] : '')
+      });
+    });
+  });
+  (oldRows || []).forEach(function (r) { out.push(r); });
+  out.sort(function (a, b) { return String(b['التاريخ'] || '').localeCompare(String(a['التاريخ'] || '')); });
+  return out;
+}
+
 /* الملاحظات كما كتبتها المسؤولة (الرجيع صار له عمود مستقل: المرتجعات) */
 function invoiceNotesText_(inv) {
   const n = String((inv && inv['ملاحظات']) || '');

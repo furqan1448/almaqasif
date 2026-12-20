@@ -131,7 +131,7 @@
   <div id="vrPdfHost" style="width:1123px;background:#fff;"></div>
 </div>
 <script src="logo-config.js"></script>
-<script src="config.js?v=16"></script>
+<script src="config.js?v=17"></script>
 <script>
 /* أرقام عربية (٠-٩) في كل نصوص الصفحة، تشمل ما يُرسم لاحقًا (لا تمس قيم الحقول ولا الروابط) */
 (function () {
@@ -421,20 +421,28 @@ function loadCenterReturns() {
   const center = document.getElementById('returnsCenterSelect').value;
   const tbody = document.getElementById('returnsTbody');
   tbody.innerHTML = '<tr><td colspan="7">جاري التحميل...</td></tr>';
-  callApi('getReturns', { center: center }).then(function (r) {
-    currentReturns = r.returns || [];
-    if (!r.ok || !currentReturns.length) {
+  /* القائمة = رجيع بيان الفواتير + المرتجعات المسجّلة سابقًا */
+  Promise.all([callApi('getReturns', { center: center }), callApi('getInvoices', { center: center })]).then(function (res) {
+    if (center !== document.getElementById('returnsCenterSelect').value) return;
+    const old = (res[0] && res[0].ok && res[0].returns) || [];
+    const invs = (res[1] && res[1].ok && res[1].invoices) || [];
+    currentReturns = mergeInvoiceReturnsRows_(old, invs);
+    if (!currentReturns.length) {
       tbody.innerHTML = '<tr><td colspan="7">لا توجد مرتجعات بعد</td></tr>';
       document.getElementById('returnsTotal').textContent = '0';
       return;
     }
     tbody.innerHTML = '';
+    let total = 0;
     currentReturns.forEach(function (rt) {
+      total += Number(rt['القيمة']) || 0;
       const tr = document.createElement('tr');
-      tr.innerHTML = '<td>' + (rt['اسم المركز'] || '') + '</td><td>' + (rt['اليوم'] || '') + '</td><td>' + toHijriStr(rt['التاريخ']) + '</td><td>' + (rt['وصف الصنف'] || '') + '</td><td>' + (rt['الكمية'] || 0) + '</td><td>' + Number(rt['القيمة']).toFixed(2) + '</td><td>' + (rt['ملاحظات'] || '') + '</td>';
+      tr.innerHTML = '<td>' + htmlEscape_(rt['اسم المركز'] || '') + '</td><td>' + htmlEscape_(rt['اليوم'] || '') + '</td><td>' + toHijriStr(rt['التاريخ']) + '</td><td>' + htmlEscape_(rt['وصف الصنف'] || '') + '</td><td>' + htmlEscape_(rt['الكمية'] || 0) + '</td><td>' + (Number(rt['القيمة']) || 0).toFixed(2) + '</td><td>' + htmlEscape_(rt['ملاحظات'] || '') + '</td>';
       tbody.appendChild(tr);
     });
-    document.getElementById('returnsTotal').textContent = r.total.toFixed(2);
+    document.getElementById('returnsTotal').textContent = total.toFixed(2);
+  }).catch(function () {
+    tbody.innerHTML = '<tr><td colspan="7">تعذّر تحميل المرتجعات، حاولي مرة أخرى.</td></tr>';
   });
 }
 
