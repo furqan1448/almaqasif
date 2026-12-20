@@ -3818,8 +3818,8 @@ function notifyAdminNewNotice_(type, center, amount, now, noticeImageUrl, sender
 }
 
 /* ------------------- إشعارات تنشئها الإدارة نيابةً عن المركز (عند التأخير) -------------------
-   نفس فكرة بطاقات التحفيز: الإدارة تُنشئ الإشعار فيظهر للمركز بحالة «بانتظار توقيع المركز»،
-   ثم توقّع عليه المديرة/المسؤولة فيتحوّل إلى «بانتظار الاطلاع» ويكمل مساره المعتاد عند الإدارة. */
+   الإدارة تُنشئ الإشعار فيظهر لها مباشرةً بحالة «بانتظار الاطلاع» (كأنّ المركز سجّله)، فتضغط «تم الاطلاع».
+   (الحالة «بانتظار توقيع المركز» باقية فقط للإشعارات القديمة المنشأة بالطريقة السابقة.) */
 const NOTICE_AWAIT_CENTER_ = 'بانتظار توقيع المركز';
 
 function ensureNoticeCol_(sh, header) {
@@ -3857,13 +3857,17 @@ function createAdminNotice_(p) {
   // إشعار الاستلام: توقيع المستلمة (الإدارة) يُحفظ عند الإنشاء، وتوقّع المسلّمة (المركز) لاحقًا
   const preSig = String(p.adminSignature || '');
   if (!isDlv && !/^data:image\//.test(preSig)) return { ok: false, error: 'توقيع المستلمة (الإدارة) مطلوب' };
+  // صورة الإشعار تُرسم في صفحة الإدارة وتُرسل هنا، ليظهر الإشعار للإدارة فورًا في «بانتظار الاطلاع» كأي إشعار يسجّله المركز
+  if (!/^data:image\//.test(String(p.noticeImage || ''))) return { ok: false, error: 'تعذّر تجهيز صورة الإشعار، حاولي مرة أخرى' };
   const sh = sheet_('الإشعارات');
   ensureNoticeCol_(sh, 'سجّل بواسطة');
+  ensureNoticeCol_(sh, 'سلّمته المديرة');
   if (isDlv) ensureNoticeCol_(sh, 'دور المركز');
   if (!isDlv) ensureNoticeCol_(sh, 'توقيع المستلمة المسبق');
   const id = Utilities.getUuid();
   const now = nowParts_();
   const sendDate = /^\d{4}-\d{2}-\d{2}$/.test(String(p.date || '')) ? String(p.date) : now.date;   // تاريخ اليوم تلقائيًا، أو التاريخ الذي عدّلته الإدارة
+  const noticeImageUrl = saveImage_(p.noticeImage, noticeFileName_('إشعار', type, center, sendDate, id), ['الإشعارات', center]);
   appendRowByHeaders_(sh, {
     'معرف': id, 'النوع': type, 'اسم المركز': center,
     'يوم الإرسال': dayNameForDateStr_(sendDate), 'تاريخ الإرسال': sendDate, 'وقت الإرسال': now.time,
@@ -3873,11 +3877,12 @@ function createAdminNotice_(p) {
     'دور المركز': isDlv ? 'مستلمة' : '', 'المبلغ': amount,
     'الشهر': p.month, 'الفصل الدراسي': p.term, 'العام': p.year,
     'بيان مخصص': p.reason || '',
-    'الحالة': NOTICE_AWAIT_CENTER_, 'سجّل بواسطة': 'الإدارة',
+    'رابط صورة الإشعار': noticeImageUrl,
+    // يظهر للإدارة مباشرةً بانتظار الاطلاع (بدون انتظار توقيع المركز)، وهو مكتمل الأسماء فيكفي «تم الاطلاع»
+    'الحالة': 'بانتظار الاطلاع', 'سجّل بواسطة': 'الإدارة', 'سلّمته المديرة': 'نعم',
     'توقيع المستلمة المسبق': isDlv ? '' : preSig
   });
   invalidateCache_('الإشعارات');
-  pushNotify_(['c:' + dlvNorm_(center), 'cm:' + dlvNorm_(center)], 'إشعار ' + type + ' بانتظار توقيعكِ', 'المبلغ: ' + amount.toFixed(2) + ' ريال — افتحي نظام المقاصف للتوقيع.', 'sign');
   return { ok: true, id: id };
 }
 

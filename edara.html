@@ -298,7 +298,7 @@ tr.am-done td { background:#eaf6ee; }
             <h3 style="margin:0;color:var(--maroon);">إنشاء إشعار نيابةً عن المركز</h3>
             <button type="button" class="btn outline" id="anToggleBtn" onclick="toggleAdminNoticeForm_()" style="width:auto;padding:8px 16px;">➕ إنشاء إشعار</button>
           </div>
-          <p style="margin:8px 0 0;font-size:0.88rem;color:#8a7d76;">عند تأخّر المركز في إرسال الإشعار تُنشئه الإدارة، فيظهر للمديرة/المسؤولة بحالة «بانتظار التوقيع»، وبعد توقيعها يصل إلى الإدارة للاطلاع كالمعتاد.</p>
+          <p style="margin:8px 0 0;font-size:0.88rem;color:#8a7d76;">عند تأخّر المركز في إرسال الإشعار تُنشئه الإدارة، فيظهر لكِ مباشرةً في «إشعارات بانتظار الاطلاع» كأنّ المركز سجّله، ثم تضغطين «تم الاطلاع».</p>
           <div id="anForm" class="hidden" style="margin-top:12px;">
             <label>المركز</label>
             <select id="anCenter"></select>
@@ -341,7 +341,7 @@ tr.am-done td { background:#eaf6ee; }
             <input type="date" id="anDate">
             <div class="error-msg" id="anError"></div>
             <div class="success-msg" id="anSuccess">تم إنشاء الإشعار، وهو الآن بانتظار توقيع المركز ✅</div>
-            <button class="btn" id="anCreateBtn" onclick="createAdminNotice_()" style="margin-top:14px;">إنشاء الإشعار وإرساله للمركز للتوقيع</button>
+            <button class="btn" id="anCreateBtn" onclick="createAdminNotice_()" style="margin-top:14px;">إنشاء الإشعار وإضافته لبانتظار الاطلاع</button>
           </div>
         </div>
         <div class="card" id="awaitingCard" style="display:none;">
@@ -3142,8 +3142,8 @@ function openDetail(notice) {
   checkRewardNotice_(notice);
   const byCenter = noticeByCenter_(notice);
   document.getElementById('byCenterNote').classList.toggle('hidden', !byCenter);
-  document.getElementById('byCenterNote').textContent = (!noticeIsDelivery_(notice) && String(notice['النوع'] || '').trim() === 'استلام')
-    ? 'أنشأته الإدارة نيابةً عن المركز، وهو موقّع من المستلمة (الإدارة) ومن المسلّمة (المركز). اضغطي «تم الاطلاع» فقط.'
+  document.getElementById('byCenterNote').textContent = (String(notice['سجّل بواسطة'] || '').trim() === 'الإدارة')
+    ? 'أنشأته الإدارة نيابةً عن المركز. اضغطي «تم الاطلاع» فقط.'
     : 'سلّمتها المديرة نيابةً عن وحدة المقاصف، والإشعار موقّع من المسلّمة والمستلمة. اضغطي «تم الاطلاع» فقط.';
   document.getElementById('adminSignFields').classList.toggle('hidden', byCenter);
   /* «إقرار عدم الرغبة» يُغلق تلقائياً ولا يُعدّل كإشعار (لا مبلغ ولا نوع تسليم) */
@@ -3319,11 +3319,23 @@ function createAdminNotice_() {
     }).catch(function (e) { setBtnBusy(eb, false); fail('تعذّر الاتصال بالخادم' + (e && e.message ? ' (' + e.message + ')' : '')); });
     return;
   }
-  ok.textContent = 'تم إنشاء الإشعار، وهو الآن بانتظار توقيع المركز ✅';
-  if (!confirm('سيُرسَل هذا الإشعار إلى مركز «' + center + '» ليوقّع عليه. هل تريدين المتابعة؟')) return;
+  ok.textContent = 'تم إنشاء الإشعار، وهو الآن ظاهر لكِ في «إشعارات بانتظار الاطلاع» ✅';
+  if (!confirm('سيُسجَّل هذا الإشعار باسم مركز «' + center + '» ويظهر لكِ في «بانتظار الاطلاع». هل تريدين المتابعة؟')) return;
   const btn = document.getElementById('anCreateBtn');
   setBtnBusy(btn, true, 'جارٍ الإنشاء...');
-  callApi('createAdminNotice', { center: center, type: type, reason: reason, senderName: sender, receiverName: type === 'تسليم' ? sender : undefined, adminName: adminName, adminSignature: adminSig || undefined, amount: amount, date: noticeDate, month: months.join('، '), term: term, year: year }).then(function (r) {
+  const isDlvNew = type === 'تسليم';
+  /* نرسم صورة الإشعار هنا (كما يفعل المركز عند تسجيله) ليظهر للإدارة مباشرةً */
+  generateNoticeImage({
+    type: type, center: center, amount: amount,
+    sigDataUrl: '', adminSigDataUrl: adminSig || '',
+    adminLabel: isDlvNew ? 'المسلّمة' : 'المستلمة',
+    centerLabel: isDlvNew ? 'المستلمة' : undefined,
+    senderName: sender, receiverName: adminName,
+    day: dayNameFor(noticeDate), date: noticeDate,
+    months: months, term: term, year: year, reason: reason
+  }).then(function (img) {
+    return callApi('createAdminNotice', { center: center, type: type, reason: reason, senderName: sender, receiverName: isDlvNew ? sender : undefined, adminName: adminName, adminSignature: adminSig || undefined, noticeImage: img, amount: amount, date: noticeDate, month: months.join('، '), term: term, year: year });
+  }).then(function (r) {
     setBtnBusy(btn, false);
     if (!r || !r.ok) return fail((r && r.error) || 'تعذّر إنشاء الإشعار');
     ok.style.display = 'block';
@@ -3474,7 +3486,7 @@ function editAwaitingNotice_(idx) {
 function endEditAwaiting_(reset) {
   editingAwaitingId_ = '';
   document.getElementById('anCenter').disabled = false; document.getElementById('anType').disabled = false;
-  document.getElementById('anCreateBtn').textContent = 'إنشاء الإشعار وإرساله للمركز للتوقيع';
+  document.getElementById('anCreateBtn').textContent = 'إنشاء الإشعار وإضافته لبانتظار الاطلاع';
   const cancel = document.getElementById('anCancelEdit'); if (cancel) cancel.style.display = 'none';
   const l = document.getElementById('anSigWrap').querySelector('label'); if (l) l.textContent = 'توقيع المستلمة (الإدارة)';
   if (reset) {
