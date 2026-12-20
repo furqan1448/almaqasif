@@ -2970,6 +2970,7 @@ function recordIncentiveEntry_(p) {
   });
   invalidateCache_('بطاقات التحفيز');
   if (byAdmin && !p.signature) pushNotify_(['c:' + dlvNorm_(p.center), 'cm:' + dlvNorm_(p.center)], 'سجل بطاقات تحفيز بانتظار توقيعكِ', 'سجّلت الإدارة ' + (p.kind || '') + ' بطاقات تحفيز باسم ' + p.recipientName + '، افتحي التطبيق للتوقيع.', 'sign');
+  if (!byAdmin) pushNotify_(['admin'], 'بطاقات تحفيز جديدة من ' + centerDisplay_(p.center), (p.kind || '') + ' — ' + (p.recipientName || '') + ' — ' + qty + ' بطاقة', 'card');
   return { ok: true, id: id };
 }
 
@@ -3037,6 +3038,7 @@ function acknowledgeIncentiveEntries_(p) {
   });
   invalidateCache_('بطاقات التحفيز');
   if (!done) return { ok: false, error: 'لا توجد سجلات معلّقة للإقرار (ربما تم الإقرار عليها من قبل)' };
+  pushNotify_(['admin'], 'تم توقيع بطاقات التحفيز', centerDisplay_(p.center) + ' — ' + done + ' سجل', 'card');
   return { ok: true, count: done };
 }
 
@@ -4815,6 +4817,7 @@ function signVisitReport_(p) {
   set('يوم التوقيع', now.day); set('تاريخ التوقيع', now.date); set('وقت التوقيع', now.time);
   set('الحالة', VR_SIGNED_);
   invalidateCache_(VISIT_REPORT_SHEET_);
+  pushNotify_(['admin'], 'تم توقيع تقرير زيارة', centerDisplay_(row['اسم المركز']) + (String(p.signerName || '').trim() ? ' — ' + String(p.signerName).trim() : ''), 'visit');
   return { ok: true };
 }
 
@@ -6389,22 +6392,29 @@ function es256_(d, msg) {
   }
   throw new Error('sign');
 }
+function vapidSub_() {   // «sub» في التوقيع: بريد حقيقي صالح (بعض خدمات الإشعارات ترفض بريدًا وهميًا مثل example.com)
+  const ok = function (m) { m = String(m || '').trim(); return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m) && m.indexOf('@example.') < 0 ? m : ''; };
+  let m = '';
+  try { m = ok(ADMIN_NOTIFY_EMAIL); } catch (e) {}
+  if (!m) { try { m = ok(Session.getEffectiveUser().getEmail()); } catch (e) {} }
+  if (!m) { try { m = ok(Session.getActiveUser().getEmail()); } catch (e) {} }
+  return m ? 'mailto:' + m : 'mailto:admin@example.com';
+}
 function vapidAuth_(endpoint, cache) {
   const aud = (/^(https:\/\/[^\/]+)/.exec(endpoint) || [])[1]; if (!aud) return null;
   const v = vapid_();
   if (!cache[aud]) {
     // التوقيع (ES256 بـ BigInt) يستغرق وقتًا طويلًا، فنحفظ الرمز لكل جهة ونعيد استخدامه ما دامت صلاحيته تزيد على 3 ساعات
-    const P = PropertiesService.getScriptProperties(), pk = 'VJ_' + pushH_(aud), nowS = Math.floor(Date.now() / 1000);
+    const P = PropertiesService.getScriptProperties(), pk = 'VK_' + pushH_(aud), nowS = Math.floor(Date.now() / 1000), sub = vapidSub_();
     try {
       const sv = JSON.parse(P.getProperty(pk) || 'null');
-      if (sv && sv.pub === v.pub && sv.exp - nowS > 3 * 3600 && sv.t) cache[aud] = sv.t;
+      if (sv && sv.pub === v.pub && sv.sub === sub && sv.exp - nowS > 3 * 3600 && sv.t) cache[aud] = sv.t;
     } catch (e) {}
     if (!cache[aud]) {
-      let sub = 'mailto:admin@example.com'; try { const m = Session.getEffectiveUser().getEmail(); if (m) sub = 'mailto:' + m; } catch (e) {}
       const exp = nowS + 12 * 3600;
       const input = b64us_(JSON.stringify({ typ: 'JWT', alg: 'ES256' })) + '.' + b64us_(JSON.stringify({ aud: aud, exp: exp, sub: sub }));
       cache[aud] = input + '.' + b64u_(es256_(v.d, input));
-      try { P.setProperty(pk, JSON.stringify({ t: cache[aud], exp: exp, pub: v.pub })); } catch (e) {}
+      try { P.setProperty(pk, JSON.stringify({ t: cache[aud], exp: exp, pub: v.pub, sub: sub })); } catch (e) {}
     }
   }
   return 'vapid t=' + cache[aud] + ', k=' + v.pub;
@@ -6468,8 +6478,12 @@ function pushNotify_(tokens, title, body, cat) {
     UrlFetchApp.fetchAll(reqs).forEach(function (r, i) {
       const c = r.getResponseCode();
       if (c >= 200 && c < 300) okN++;
-      else if (c === 404 || c === 410) { dead[used[i]] = 1; PUSH_LAST_ERR_ = 'اشتراك الجهاز منتهٍ، فعّلي الإشعارات من جديد.'; }
-      else PUSH_LAST_ERR_ = 'ردّت خدمة الإشعارات برمز ' + c + ': ' + String(r.getContentText() || '').slice(0, 120);
+      else if (c === 404 || c === 410 || (c === 400 && /BadDeviceToken|Unregistered|InvalidRegistration|NotRegistered/i.test(String(r.getContentText() || '')))) { dead[used[i]] = 1; PUSH_LAST_ERR_ = 'اشتراك الجهاز منتهٍ، اضغطي «إعادة تفعيل الجهاز» من إعدادات الجرس.'; }
+      else {
+        const host = (/^https:\/\/([^\/]+)/.exec(used[i]) || [])[1] || '';
+        PUSH_LAST_ERR_ = 'ردّت خدمة الإشعارات (' + host + ') برمز ' + c + ': ' + String(r.getContentText() || '(بدون نص)').slice(0, 300);
+        try { P.setProperty('PUSH_LAST_FAIL', new Date().toISOString() + ' | ' + PUSH_LAST_ERR_); } catch (e2) {}
+      }
     });
     if (Object.keys(dead).length) pushDrop_(dead);
     return okN;

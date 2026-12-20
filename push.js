@@ -20,7 +20,7 @@
   var CATS = {
     center: [['ann', 'إعلانات الإدارة والإشعارات الهامة ومحاضر الاجتماعات'], ['sign', 'إشعارات الاستلام والتسليم وبطاقات التحفيز بانتظار توقيعي'], ['inv', 'تسجيل أو تعديل الإدارة للفواتير في بيان الفواتير'], ['deliv', 'مواعيد تسليم المقصف (للاطلاع)'], ['visit', 'تقارير الزيارة'], ['rem', 'التذكير اليومي (الساعة 9 صباحًا)']],
     masoula: [['ann', 'إعلانات الإدارة والإشعارات الهامة ومحاضر الاجتماعات'], ['sign', 'إشعارات الاستلام والتسليم وبطاقات التحفيز بانتظار توقيعي'], ['inv', 'تسجيل أو تعديل الإدارة للفواتير في بيان الفواتير'], ['deliv', 'مواعيد تسليم المقصف (للاطلاع)'], ['rem', 'التذكير اليومي (الساعة 9 صباحًا)']],
-    admin: [['notice', 'إشعارات الاستلام والتسليم (جديدة أو موقّعة من المراكز)'], ['diff', 'الصعوبات والمقترحات'], ['eval', 'تقييمات مسؤولات المقاصف الواردة من المراكز']]
+    admin: [['notice', 'إشعارات الاستلام والتسليم (جديدة أو موقّعة من المراكز)'], ['diff', 'الصعوبات والمقترحات'], ['eval', 'تقييمات مسؤولات المقاصف الواردة من المراكز'], ['card', 'بطاقات التحفيز: تسجيل المراكز أو توقيعها'], ['visit', 'توقيع المراكز على تقارير الزيارة']]
   }[CFG.role];
 
   var API = ''; try { API = API_URL; } catch (e) {}
@@ -87,6 +87,26 @@
     }).catch(function (e) { return fail((e && e.message) ? e.message : 'تعذّر الاتصال بالخادم'); });
   }
 
+  /* إعادة تفعيل الجهاز: يمسح اشتراك الجهاز القديم (قد يكون تالفًا أو بمفتاح تنبيهات سابق) ويُنشئ اشتراكًا جديدًا */
+  function resetSub() {
+    BUSY = true; if (ui) ui.style.opacity = '.6';
+    var oldEp = endpoint();
+    return getReg().then(function (reg) {
+      return reg ? reg.pushManager.getSubscription() : null;
+    }).then(function (sub) {
+      var ep = (sub && sub.endpoint) || oldEp;
+      if (ep) api('pushUnsub', { endpoint: ep }).catch(function () {});
+      return sub ? sub.unsubscribe().catch(function () {}) : null;
+    }).then(function () {
+      try { localStorage.removeItem('mqPushEp'); localStorage.removeItem('mqStop:' + who()); } catch (e) {}
+      return ensure(true);
+    }).then(function (r) {
+      BUSY = false; if (ui) ui.style.opacity = '';
+      if (r === 'ok') { STATE = 'on'; paint(); ok('تم', ['أُعيد تفعيل الإشعارات على هذا الجهاز. جرّبي «تجربة إشعار» الآن.']); }
+      else ok('تعذّر التفعيل', [LAST_ERR || 'فعّلي الإشعارات من إعدادات الجوال ثم أعيدي المحاولة.']);
+    });
+  }
+
   /* ---------- الواجهة ---------- */
   function addCss() {
     if (document.getElementById('mqpCss')) return;
@@ -148,7 +168,8 @@
       var sp = document.createElement('span'); sp.textContent = c[1]; l.appendChild(cb); l.appendChild(sp); box.appendChild(l);
     });
     modal('إعدادات الإشعارات', ['اختاري الإشعارات التي تريدين وصولها إلى هذا الجهاز (إعداداتكِ خاصة بكِ وحدكِ):'], [
-      { t: 'تجربة إشعار', pri: true, f: function () { var e = endpoint(); if (e) api('pushTest', { endpoint: e }).then(function (r) { if (!r || !r.ok) ok('تعذّرت التجربة', [(r && r.error) || 'حاولي مرة أخرى.']); }); } },
+      { t: 'تجربة إشعار', pri: true, f: function () { var e = endpoint(); if (e) api('pushTest', { endpoint: e }).then(function (r) { if (!r || !r.ok) modal('تعذّرت التجربة', [(r && r.error) || 'حاولي مرة أخرى.', 'إن استمر الخطأ اضغطي «إعادة تفعيل الجهاز» لإنشاء اشتراك جديد.'], [{ t: 'إعادة تفعيل الجهاز', pri: true, f: resetSub }, { t: 'إغلاق' }]); }); } },
+      { t: 'إعادة تفعيل الجهاز', f: resetSub },
       { t: 'إيقاف الإشعارات', f: function () { var e = endpoint(); if (e) api('pushUnsub', { endpoint: e }).catch(function () {}); lsSet('mqStop:' + who(), '1'); STATE = 'off'; paint(); } },
       { t: 'إغلاق' }], box);
   }
