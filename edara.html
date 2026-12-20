@@ -1115,16 +1115,43 @@ tr.am-done td { background:#eaf6ee; }
       </div>
 
       <div class="card">
-        <h3 style="margin-top:0;color:var(--maroon);">قائمة الدخل</h3>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <h3 style="margin:0;color:var(--maroon);">قائمة الدخل <span id="incomeListCount" style="color:#8a7d76;font-size:0.8rem;font-weight:400;"></span></h3>
+          <button type="button" class="btn outline" id="incomeListToggle" onclick="toggleIncomeList_()" style="width:auto;padding:6px 14px;margin:0;">▾ طي القائمة</button>
+        </div>
+        <div id="incomeListBody">
         <label>عرض بيانات</label>
         <select id="incomeTermFilter" class="term-filter-select" onchange="loadIncomeItems()">
           <option value="current">الفصل الحالي</option>
           <option value="all">كل الفصول</option>
         </select>
+        <div class="select-row">
+          <div><label>فرز حسب</label>
+            <select id="incomeSort" onchange="renderIncomeItems_()">
+              <option value="default">الترتيب الأصلي</option>
+              <option value="date_desc">التاريخ: الأحدث أولاً</option>
+              <option value="date_asc">التاريخ: الأقدم أولاً</option>
+              <option value="amt_desc">المبلغ: الأعلى أولاً</option>
+              <option value="amt_asc">المبلغ: الأقل أولاً</option>
+              <option value="cat">البند</option>
+              <option value="desc">البيان</option>
+            </select></div>
+          <div><label>البند</label>
+            <select id="incomeCatFilter" onchange="renderIncomeItems_()"><option value="">كل البنود</option></select></div>
+        </div>
+        <div style="overflow-x:auto;">
         <table class="log-table" id="incomeTable">
-          <thead><tr><th>البند</th><th>البيان</th><th>المبلغ</th><th>اليوم</th><th>التاريخ</th><th>مرفق</th><th></th></tr></thead>
+          <thead><tr>
+            <th style="cursor:pointer;" onclick="incomeHeadSort_('cat')">البند <span class="ic-arr" data-k="cat"></span></th>
+            <th style="cursor:pointer;" onclick="incomeHeadSort_('desc')">البيان <span class="ic-arr" data-k="desc"></span></th>
+            <th style="cursor:pointer;" onclick="incomeHeadSort_('amt')">المبلغ <span class="ic-arr" data-k="amt"></span></th>
+            <th>اليوم</th>
+            <th style="cursor:pointer;" onclick="incomeHeadSort_('date')">التاريخ <span class="ic-arr" data-k="date"></span></th>
+            <th>مرفق</th><th></th></tr></thead>
           <tbody id="incomeTbody"><tr><td colspan="7">جاري التحميل...</td></tr></tbody>
         </table>
+        </div>
+        </div>
         <div class="card" style="background:var(--cream);box-shadow:none;margin-top:14px;">
           <label style="margin-top:0;">طريقة احتساب الربح</label>
           <select id="incomeProfitMode" onchange="renderIncomeSummary_()">
@@ -5999,18 +6026,75 @@ function loadIncomeItems() {
     renderIncomeSummary_();
     currentIncomeReceipts = r.receipts || [];
     renderIncomeReceipts_();
-    if (!currentIncomeItems.length) { tbody.innerHTML = '<tr><td colspan="7">لا توجد بنود بعد</td></tr>'; return; }
-    tbody.innerHTML = '';
-    currentIncomeItems.forEach(function (item) {
-      const tr = document.createElement('tr');
-      const fromInv = !!item.fromInvoice;
-      const attachHtml = item['رابط المرفق'] ? '<a href="' + item['رابط المرفق'] + '" target="_blank">' + (item['البند'] === COMPANY_PAYMENT_CATEGORY ? '📎 السند' : 'عرض') + '</a>' : '—';
-      tr.innerHTML = '<td>' + (item['البند'] || '') + '</td><td>' + (item['البيان'] || '') + '</td><td>' + Number(item['المبلغ']).toFixed(2) + '</td><td>' + (item['اليوم'] || '') + '</td><td>' + toHijriStr(item['التاريخ']) + '</td><td>' + attachHtml + '</td>' +
-        (fromInv ? '<td><span style="color:#8a7d76;font-size:0.8rem;">تلقائي</span></td>' : '<td><div class="row-actions"><a href="#" onclick="editIncomeItem(' + item._row + '); return false;">تعديل</a><a href="#" onclick="deleteIncomeRow(' + item._row + '); return false;">حذف</a></div></td>');
-      tbody.appendChild(tr);
-    });
+    refreshIncomeCatFilter_();
+    renderIncomeItems_();
   });
 }
+
+/* الفرز والتصفية حسب البند: تعمل على النسخة المعروضة فقط ولا تغيّر البيانات */
+function refreshIncomeCatFilter_() {
+  const sel = document.getElementById('incomeCatFilter'); if (!sel) return;
+  const cur = sel.value, cats = [];
+  currentIncomeItems.forEach(function (it) { const c = String(it['البند'] || '').trim(); if (c && cats.indexOf(c) < 0) cats.push(c); });
+  sel.innerHTML = '<option value="">كل البنود</option>';
+  cats.forEach(function (c) { const o = document.createElement('option'); o.value = c; o.textContent = c; sel.appendChild(o); });
+  sel.value = cats.indexOf(cur) >= 0 ? cur : '';
+}
+function incomeVisibleItems_() {
+  const catSel = document.getElementById('incomeCatFilter'), sortSel = document.getElementById('incomeSort');
+  const cat = catSel ? catSel.value : '', mode = sortSel ? sortSel.value : 'default';
+  let list = currentIncomeItems.filter(function (it) { return !cat || String(it['البند'] || '').trim() === cat; });
+  const num = function (it) { return Number(it['المبلغ']) || 0; };
+  const str = function (v) { return String(v || '').trim(); };
+  const cmpStr = function (a, b) { return a.localeCompare(b, 'ar'); };
+  const idx = function (it) { return currentIncomeItems.indexOf(it); };
+  const fns = {
+    date_desc: function (a, b) { return str(b['التاريخ']).localeCompare(str(a['التاريخ'])) || idx(b) - idx(a); },
+    date_asc: function (a, b) { return str(a['التاريخ']).localeCompare(str(b['التاريخ'])) || idx(a) - idx(b); },
+    amt_desc: function (a, b) { return num(b) - num(a); },
+    amt_asc: function (a, b) { return num(a) - num(b); },
+    cat: function (a, b) { return cmpStr(str(a['البند']), str(b['البند'])) || cmpStr(str(a['البيان']), str(b['البيان'])); },
+    desc: function (a, b) { return cmpStr(str(a['البيان']), str(b['البيان'])); }
+  };
+  if (fns[mode]) list = list.slice().sort(fns[mode]);
+  return list;
+}
+/* الضغط على عنوان العمود يبدّل الفرز بين تصاعدي وتنازلي */
+function incomeHeadSort_(k) {
+  const s = document.getElementById('incomeSort');
+  const pair = { date: ['date_desc', 'date_asc'], amt: ['amt_desc', 'amt_asc'], cat: ['cat', 'default'], desc: ['desc', 'default'] }[k];
+  s.value = (s.value === pair[0]) ? pair[1] : pair[0];
+  renderIncomeItems_();
+}
+function renderIncomeItems_() {
+  const tbody = document.getElementById('incomeTbody');
+  const list = incomeVisibleItems_();
+  const mode = document.getElementById('incomeSort').value;
+  document.querySelectorAll('#incomeTable .ic-arr').forEach(function (a) {
+    const k = a.getAttribute('data-k');
+    a.textContent = (k === 'date' && mode === 'date_desc') || (k === 'amt' && mode === 'amt_desc') ? '▼' : ((k === 'date' && mode === 'date_asc') || (k === 'amt' && mode === 'amt_asc') ? '▲' : (mode === k ? '▲' : ''));
+  });
+  document.getElementById('incomeListCount').textContent = '(' + list.length + (list.length !== currentIncomeItems.length ? ' من ' + currentIncomeItems.length : '') + ' بند)';
+  if (!list.length) { tbody.innerHTML = '<tr><td colspan="7">' + (currentIncomeItems.length ? 'لا توجد بنود بهذا البند' : 'لا توجد بنود بعد') + '</td></tr>'; return; }
+  tbody.innerHTML = '';
+  list.forEach(function (item) {
+    const tr = document.createElement('tr');
+    const fromInv = !!item.fromInvoice;
+    const attachHtml = item['رابط المرفق'] ? '<a href="' + item['رابط المرفق'] + '" target="_blank">' + (item['البند'] === COMPANY_PAYMENT_CATEGORY ? '📎 السند' : 'عرض') + '</a>' : '—';
+    tr.innerHTML = '<td>' + (item['البند'] || '') + '</td><td>' + (item['البيان'] || '') + '</td><td>' + Number(item['المبلغ']).toFixed(2) + '</td><td>' + (item['اليوم'] || '') + '</td><td>' + toHijriStr(item['التاريخ']) + '</td><td>' + attachHtml + '</td>' +
+      (fromInv ? '<td><span style="color:#8a7d76;font-size:0.8rem;">تلقائي</span></td>' : '<td><div class="row-actions"><a href="#" onclick="editIncomeItem(' + item._row + '); return false;">تعديل</a><a href="#" onclick="deleteIncomeRow(' + item._row + '); return false;">حذف</a></div></td>');
+    tbody.appendChild(tr);
+  });
+}
+/* طي/فتح القائمة (يُحفظ اختيارك على الجهاز) */
+function toggleIncomeList_(force) {
+  const body = document.getElementById('incomeListBody'), btn = document.getElementById('incomeListToggle');
+  const hide = typeof force === 'boolean' ? force : !body.classList.contains('hidden');
+  body.classList.toggle('hidden', hide);
+  btn.textContent = hide ? '▸ عرض القائمة' : '▾ طي القائمة';
+  try { localStorage.setItem('mq_income_list_collapsed', hide ? '1' : ''); } catch (e) {}
+}
+(function () { try { if (localStorage.getItem('mq_income_list_collapsed') === '1') toggleIncomeList_(true); } catch (e) {} })();
 
 function filteredIncomeReceipts_() {
   const k = document.getElementById('incomeNoticeKindFilter').value;
@@ -6094,8 +6178,9 @@ function deleteIncomeRow(row) {
 }
 
 function exportIncomeItems() {
-  if (!currentIncomeItems.length) { alert('لا توجد بيانات لتصديرها'); return; }
-  const rows = currentIncomeItems.map(function (item) {
+  const vis = incomeVisibleItems_();
+  if (!vis.length) { alert('لا توجد بيانات لتصديرها'); return; }
+  const rows = vis.map(function (item) {
     return { 'البند': item['البند'] || '', 'البيان': item['البيان'] || '', 'المبلغ': Number(item['المبلغ']), 'المبلغ كتابة': item['المبلغ كتابة'] || '', 'اليوم': item['اليوم'] || '', 'التاريخ': item['التاريخ'] || '' };
   });
   exportToExcel(rows, 'قائمة-الدخل', 'قائمة الدخل');
