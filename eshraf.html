@@ -490,7 +490,15 @@ function loadCenterInvoices() {
       tr.innerHTML = '<td>' + (inv['اسم المركز'] || '') + '</td><td>' + p.type + '</td><td>' + (inv['رقم الفاتورة'] || '—') + '</td><td>' + (inv['اليوم'] || '') + '</td><td>' + toHijriStr(inv['التاريخ']) + '</td><td>' + p.amount.toFixed(2) + '</td><td>' + (p.type === 'مصروفات' ? '—' : p.profit.toFixed(2)) + '</td><td dir="ltr">' + p.effect.toFixed(2) + '</td><td>' + (invoiceReturnHtml_(inv) || '—') + '</td><td>' + invoiceNotesText_(inv) + '</td>';
       tbody.appendChild(tr);
     });
-    summaryBox.innerHTML = invoiceSummaryHtml_(invoiceSummary_(currentInvoices));
+    const smE_ = invoiceSummary_(currentInvoices);
+    summaryBox.innerHTML = invoiceSummaryHtml_(smE_);
+    callApi('getCenterNotices', { center: center }).then(function (nr) {
+      if (document.getElementById('invoicesCenterSelect').value !== center) return;
+      const all_ = (nr && nr.notices) || [];
+      summaryBox.innerHTML = invoiceSummaryHtml_(smE_,
+        all_.filter(function (n) { return String(n['النوع'] || '').trim() === 'استلام'; }),
+        all_.filter(function (n) { return String(n['النوع'] || '').trim() === 'تسليم'; }));
+    }).catch(function () {});
   });
 }
 

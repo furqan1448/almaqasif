@@ -4885,7 +4885,19 @@ function renderCenterInvoices_() {
   });
   const invCenter_ = document.getElementById('invoicesCenterSelect').value;
   const invSum_ = invoiceSummary_(currentInvoices);
-  summaryBox.innerHTML = (f ? '<p style="color:var(--maroon);font-weight:bold;margin:10px 0 0;">عدد القيود المعروضة: ' + currentInvoices.length + ' من ' + allCenterInvoices_.length + '</p>' : '') + invoiceSummaryHtml_(invSum_) + invoiceRewardHtml_(invCenter_, invSum_);
+  const invHead_ = (f ? '<p style="color:var(--maroon);font-weight:bold;margin:10px 0 0;">عدد القيود المعروضة: ' + currentInvoices.length + ' من ' + allCenterInvoices_.length + '</p>' : '');
+  summaryBox.innerHTML = invHead_ + invoiceSummaryHtml_(invSum_) + invoiceRewardHtml_(invCenter_, invSum_);
+  /* إشعارات الاستلام تُقارن بقيمة كل الفواتير (لا المفلترة) لإظهار تنبيه «المبلغ المسلَّم أعلى من قيمة الفواتير» حتى للإشعارات القديمة */
+  if (invCenter_ && !f) {
+    const invTerm_ = (document.getElementById('invoicesTermFilter') || {}).value;
+    callApi('getCenterNotices', { center: invCenter_, term: invTerm_ }).then(function (nr) {
+      if (document.getElementById('invoicesCenterSelect').value !== invCenter_ || document.getElementById('invoicesReturnFilter').value) return;
+      const all_ = (nr && nr.notices) || [];
+      const rc_ = all_.filter(function (n) { return String(n['النوع'] || '').trim() === 'استلام'; });
+      const dv_ = all_.filter(function (n) { return String(n['النوع'] || '').trim() === 'تسليم'; });
+      summaryBox.innerHTML = invHead_ + invoiceSummaryHtml_(invSum_, rc_, dv_) + invoiceRewardHtml_(invCenter_, invSum_);
+    }).catch(function () {});
+  }
 }
 
 function invoicesFilterSuffix_(sep) {
