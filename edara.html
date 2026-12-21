@@ -9074,7 +9074,7 @@ function irPreview_() {
 function irSetup_(v) {
   document.getElementById('caModalExtra').innerHTML =
     '<label style="display:flex;align-items:center;gap:6px;font-weight:bold;margin-top:10px;"><input type="checkbox" id="irHas" onchange="irToggle_()"> <span>يوجد رجيع</span></label>' +
-    '<div id="irWrap" class="hidden" style="margin-top:6px;"><div style="background:var(--gold-light,#f6efe0);border:1px solid var(--gold,#C2AA85);border-radius:10px;padding:10px 12px;font-size:0.9rem;line-height:1.8;margin-bottom:4px;">⚠️ تنبيه: قيمة الرجيع تُسجَّل للإثبات فقط ولا تُخصم تلقائيًا. يتم تعديل الفاتورة بعد خصم قيمة المرتجع، فاكتبي رأس المال والربح بعد الخصم.</div><div id="irList"></div>' +
+    '<div id="irWrap" class="hidden" style="margin-top:6px;"><div style="background:var(--gold-light,#f6efe0);border:1px solid var(--gold,#C2AA85);border-radius:10px;padding:10px 12px;font-size:0.9rem;line-height:1.8;margin-bottom:4px;">⚠️ تنبيه:<br>بما أن الفاتورة سبق جردها وتسجيل رأس المال والربح قبل حدوث المرتجع، فيلزم إعادة احتساب الفاتورة بعد خصم قيمة المرتجع، ثم إعادة إدخال رأس المال والربح بالقيم الجديدة بعد الخصم.<br>كما يرجى تسجيل قيمة الرجيع في خانتها المخصصة بشكل مستقل؛ لتوثيقها وإثباتها، علمًا بأنها لا تُخصم تلقائيًا من رأس المال والربح.</div><div id="irList"></div>' +
     '<button type="button" class="btn secondary" onclick="irAddRow_()" style="margin-top:6px;">+ إضافة رجيع آخر</button>' +
     '<div id="irPreview" style="margin-top:8px;font-weight:bold;color:var(--maroon,#8C1A2C);"></div></div>';
   const items = invoiceReturnItems_(v);
