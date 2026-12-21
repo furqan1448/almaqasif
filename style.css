@@ -249,7 +249,7 @@ table.log-table tbody tr {
   contain-intrinsic-size: auto 42px;
 }
 /* فاتورة برقم مكرر */
-table.log-table tbody tr.dup-invoice td { background: #fbeef0 !important; }
+table.log-table tbody tr.dup-invoice td { background: #fbeef0 !important; color: var(--maroon) !important; }
 table.log-table tbody tr.dup-invoice td:first-child { box-shadow: inset -4px 0 0 #e9c3c8; }
 table.log-table th { background: var(--gold-light); color: var(--maroon-dark); font-weight: 700; }
 table.log-table tfoot td { font-weight: 900; color: var(--maroon); background: #fbf3ec; }
