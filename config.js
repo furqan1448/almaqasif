@@ -2565,7 +2565,15 @@ function invoiceSummaryHtml_(s, receiptNotices, deliveryNotices) {
     h += '<div style="font-size:0.8rem;color:#8a7d76;margin-top:6px;">هذا المبلغ (المطلوب تسليمه) هو نفسه المبلغ اللي يُكتب في إشعار «الاستلام»</div>';
   }
   /* لو تساوى إشعارات الاستلام السابقة مع المبلغ المستحق، ما يショー شيء للتوثيق */
-  if (amountToDocument <= 0) {
+  const overDelivered_ = Math.round((receiptSum - deliverable) * 100) / 100;   // الزيادة: المبلغ المسلَّم − قيمة الفواتير
+  if (overDelivered_ > 0) {
+    h += '<div style="font-size:0.8rem;color:#8a7d76;margin-top:6px;">المبلغ المستحق وفق الفواتير: <b>' + deliverable.toFixed(2) + ' ريال</b></div>';
+    h += '<div style="font-size:0.8rem;color:#8a7d76;margin-top:6px;">إشعارات الاستلام المسجّلة: <b>' + receiptSum.toFixed(2) + ' ريال</b></div>';
+    h += '<div style="font-size:0.9rem;color:#b8321f;font-weight:800;margin-top:6px;border-top:1px solid #C2AA85;padding-top:6px;">⚠ المبلغ المسلَّم أعلى من قيمة الفواتير، والفرق: <b dir="ltr">' + overDelivered_.toFixed(2) + ' ريال</b></div>';
+    if (unreviewedReceipts_.length) {
+      h += '<div style="font-size:0.8rem;color:#b8321f;font-weight:700;margin-top:6px;">⏳ من إشعارات الاستلام ما هو بانتظار اطلاع الإدارة (' + unreviewedSum.toFixed(2) + ' ريال) وهو محسوب في المبلغ المسلَّم.</div>';
+    }
+  } else if (amountToDocument <= 0) {
     h += '<div style="font-size:0.9rem;color:#1f6b40;font-weight:800;margin-top:6px;border-top:1px solid #C2AA85;padding-top:6px;">✔ تم التسليم بالكامل — لا يوجد مبلغ متبقي.</div>';
   } else {
     h += '<div style="font-size:0.8rem;color:#8a7d76;margin-top:6px;">المبلغ المستحق وفق الفواتير: <b>' + deliverable.toFixed(2) + ' ريال</b></div>';
