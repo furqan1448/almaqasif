@@ -2150,6 +2150,13 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 /* بعد تحديث الصفحة: نرجع المستخدمة إلى القسم نفسه بدل الرئيسية (بعد اكتمال تحميل الصفحة حتى تكون كل المتغيرات جاهزة) */
 function restoreAdminTab_() {
   if (!isLoggedIn || !ADMIN_TAB_SAVED_) return;
+  /* «حساب المركز»: نرجع لنفس المركز الذي كانت تعرضه، فإن لم يوجد نرجع لجدول مبالغ المقاصف */
+  if (ADMIN_TAB_SAVED_ === 'centerAcctTab') {
+    let c = '';
+    try { c = sessionStorage.getItem('maqasif_ca_center') || ''; } catch (e) {}
+    if (c && typeof caShowCenter_ === 'function') { caShowCenter_(c); } else { showAdminTab('amountsTab'); }
+    return;
+  }
   const p = document.getElementById(ADMIN_TAB_SAVED_);
   if (p && p.classList.contains('admin-tab-panel')) showAdminTab(ADMIN_TAB_SAVED_);
 }
@@ -8838,6 +8845,7 @@ function caEsc_(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, funct
 function caDate_(v) { const m = String(v || '').match(/\d{4}-\d{2}-\d{2}/); return m ? m[0] : ''; }
 function caShowCenter_(c) {
   caCenter_ = c;
+  try { sessionStorage.setItem('maqasif_ca_center', c); } catch (e) {}   /* لنرجع لنفس المركز بعد تحديث الصفحة */
   showAdminTab('centerAcctTab');
   document.getElementById('caTitle').textContent = 'حساب مركز: ' + c;
   caLoad_();
@@ -8854,7 +8862,7 @@ function caOpenNotice_(i) {
   window.scrollTo(0, 0);
 }
 
-function caBack_() { showAdminTab('amountsTab'); }
+function caBack_() { try { sessionStorage.removeItem('maqasif_ca_center'); } catch (e) {} showAdminTab('amountsTab'); }
 function caLoad_() {
   const c = caCenter_, term = document.getElementById('caTerm').value || 'current';
   const wait = function (id, n) { document.getElementById(id).innerHTML = '<tr><td colspan="' + n + '">جاري التحميل...</td></tr>'; };
