@@ -1843,7 +1843,7 @@ tr.am-done td { background:#eaf6ee; }
 
 <script>window.PDF_LIBS_ENABLED = true; /* مكتبات الـPDF تتحمّل بالخلفية - انظر config.js */</script>
 <script src="logo-config.js"></script>
-<script src="config.js?v=17"></script>
+<script src="config.js?v=18"></script>
 <script src="shell.js?v=11" defer></script>
 <script src="price-menu.js"></script>
 <script src="returns-calc.js?v=2"></script>
@@ -4085,6 +4085,7 @@ function loadCenterReturns() {
     currentReturns.forEach(function (rt) {
       total += Number(rt['القيمة']) || 0;
       const tr = document.createElement('tr');
+      if (rt._dup) { tr.className = 'dup-invoice'; tr.title = 'رقم الفاتورة مكرر'; }
       tr.innerHTML = '<td>' + htmlEscape_(rt['اسم المركز'] || '') + '</td><td>' + htmlEscape_(rt['اليوم'] || '') + '</td><td>' + toHijriStr(rt['التاريخ']) + '</td><td>' + htmlEscape_(rt['وصف الصنف'] || '') + '</td><td>' + htmlEscape_(rt['الكمية'] || 0) + '</td><td>' + (Number(rt['القيمة']) || 0).toFixed(2) + '</td><td>' + htmlEscape_(rt['ملاحظات'] || '') + '</td>';
       tbody.appendChild(tr);
     });
@@ -4867,8 +4868,10 @@ function renderCenterInvoices_() {
     return;
   }
   tbody.innerHTML = '';
+  const dupInv_ = dupInvoiceNumbers_(allCenterInvoices_);
   currentInvoices.forEach(function (inv, idx) {
     const tr = document.createElement('tr');
+    if (isDupInvoice_(dupInv_, inv)) { tr.className = 'dup-invoice'; tr.title = 'رقم الفاتورة مكرر'; }
     const p = invoiceRowParts_(inv);
     tr.innerHTML = '<td>' + (inv['اسم المركز'] || '') + '</td><td>' + p.type + '</td><td>' + (inv['رقم الفاتورة'] || '—') + '</td><td>' + (inv['مصدر الفاتورة'] || '—') + '</td><td>' + (inv['اليوم'] || '') + '</td><td>' + toHijriStr(inv['التاريخ']) + '</td><td>' + p.amount.toFixed(2) + '</td><td>' + (p.type === 'مصروفات' ? '—' : p.profit.toFixed(2)) + '</td><td dir="ltr">' + p.effect.toFixed(2) + '</td><td>' + (invoiceReturnHtml_(inv) || '—') + '</td><td>' + invoiceNotesText_(inv) + '</td><td><div class="row-actions"><a href="#" onclick="editInvoiceFromStatement_(' + idx + '); return false;">تعديل</a></div></td>';
     tbody.appendChild(tr);

@@ -2467,16 +2467,33 @@ function invoiceReturnHtml_(inv) {
   return invoiceReturnItems_(inv).map(function (it) { return htmlEscape_(returnItemText_(it)); }).join('<br>');
 }
 
+/* ---- تظليل الفواتير المكررة: نفس رقم الفاتورة مكتوب أكثر من مرة لنفس المركز ---- */
+function invoiceDupKey_(inv) {
+  let n = String((inv && inv['رقم الفاتورة']) == null ? '' : inv['رقم الفاتورة']).trim();
+  if (!n || n === '—') return '';
+  n = n.replace(/[٠-٩]/g, function (d) { return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); }).replace(/\s+/g, '').toLowerCase();
+  return String(inv['اسم المركز'] || '').trim() + '|' + n;
+}
+function dupInvoiceNumbers_(invoices) {
+  const cnt = {}, dups = {};
+  (invoices || []).forEach(function (inv) { const k = invoiceDupKey_(inv); if (k) cnt[k] = (cnt[k] || 0) + 1; });
+  Object.keys(cnt).forEach(function (k) { if (cnt[k] > 1) dups[k] = true; });
+  return dups;
+}
+function isDupInvoice_(dups, inv) { const k = invoiceDupKey_(inv); return !!(k && dups && dups[k]); }
+
 /* قائمة المرتجعات الموحّدة: رجيع بيان الفواتير + المرتجعات المسجّلة سابقًا (بنفس مفاتيح شيت «المرتجعات») */
 function mergeInvoiceReturnsRows_(oldRows, invoices) {
   const out = [];
+  const dups_ = dupInvoiceNumbers_(invoices);
   (invoices || []).forEach(function (inv) {
     invoiceReturnItems_(inv).forEach(function (it) {
       const val = it.proof > 0 ? it.proof : it.cap + it.profit;
       out.push({
         'اسم المركز': inv['اسم المركز'] || '', 'اليوم': inv['اليوم'] || '', 'التاريخ': inv['التاريخ'] || '',
         'وصف الصنف': it.desc || 'بدون وصف', 'الكمية': it.qty || '', 'القيمة': val,
-        'ملاحظات': 'من بيان الفواتير' + (inv['رقم الفاتورة'] ? ' — فاتورة ' + inv['رقم الفاتورة'] : '')
+        'ملاحظات': 'من بيان الفواتير' + (inv['رقم الفاتورة'] ? ' — فاتورة ' + inv['رقم الفاتورة'] : ''),
+        _dup: isDupInvoice_(dups_, inv)
       });
     });
   });

@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;500;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;500;700;800&display=swap"></noscript>
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 <link rel="stylesheet" href="shell.css?v=10">
 <style>
 /* حقول المبالغ: بدون أسهم الزيادة/النقصان، ولا تتغير القيمة بعجلة الماوس */
@@ -769,7 +769,7 @@ input.no-spin { -moz-appearance: textfield; appearance: textfield; }
 
 <script>window.PDF_LIBS_ENABLED = true; /* مكتبات الـPDF تتحمّل بالخلفية - انظر config.js */</script>
 <script src="logo-config.js"></script>
-<script src="config.js?v=17"></script>
+<script src="config.js?v=18"></script>
 <script src="shell.js?v=11" defer></script>
 <script src="price-menu.js"></script>
 <script src="returns-calc.js?v=2"></script>
@@ -1512,8 +1512,10 @@ function loadInvoices() {
       return;
     }
     tbody.innerHTML = '';
+    const dupInv_ = dupInvoiceNumbers_(currentInvoicesData);
     currentInvoicesData.forEach(function (inv) {
       const tr = document.createElement('tr');
+      if (isDupInvoice_(dupInv_, inv)) { tr.className = 'dup-invoice'; tr.title = 'رقم الفاتورة مكرر'; }
       const p = invoiceRowParts_(inv);
       const actions = isReadOnlyCenter ? '<td></td>' : '<td><div class="row-actions"><a href="#" onclick="editInvoice(' + inv._row + '); return false;">تعديل</a><a href="#" onclick="deleteInvoiceRow(' + inv._row + '); return false;">حذف</a></div></td>';
       tr.innerHTML = actions + '<td>' + p.type + '</td><td>' + (inv['رقم الفاتورة'] || '—') + '</td><td>' + (inv['مصدر الفاتورة'] || '—') + '</td><td>' + (inv['اليوم'] || '') + '</td><td>' + toHijriStr(inv['التاريخ']) + '</td><td>' + p.amount.toFixed(2) + '</td><td>' + (p.type === 'مصروفات' ? '—' : p.profit.toFixed(2)) + '</td><td dir="ltr">' + p.effect.toFixed(2) + '</td><td>' + (invoiceReturnHtml_(inv) || '—') + '</td><td>' + invoiceNotesText_(inv) + '</td><td>' + adminNoteHtml_(inv) + '</td>';
@@ -1640,9 +1642,11 @@ function loadReturns() {
     const oldRows = (res[0] && res[0].ok && res[0].returns) || [];
     const invs = (res[1] && res[1].ok && res[1].invoices) || [];
     const rows = [];
+    const dupRet_ = dupInvoiceNumbers_(invs);
     invs.forEach(function (inv) {
       invoiceReturnItems_(inv).forEach(function (it) {
         rows.push({
+          dup: isDupInvoice_(dupRet_, inv),
           day: inv['اليوم'] || '', date: inv['التاريخ'] || '', item: it.desc || 'بدون وصف', qty: it.qty || '',
           value: it.proof > 0 ? it.proof : it.cap + it.profit,
           source: inv['رقم الفاتورة'] ? 'فاتورة ' + inv['رقم الفاتورة'] : 'بيان الفواتير',
@@ -1667,7 +1671,7 @@ function loadReturns() {
     let total = 0;
     tbody.innerHTML = rows.map(function (x) {
       total += x.value;
-      return '<tr><td>' + esc(x.day) + '</td><td>' + esc(toHijriStr(x.date)) + '</td><td>' + esc(x.item) + '</td><td>' + esc(x.qty) + '</td><td>' +
+      return '<tr' + (x.dup ? ' class="dup-invoice" title="رقم الفاتورة مكرر"' : '') + '><td>' + esc(x.day) + '</td><td>' + esc(toHijriStr(x.date)) + '</td><td>' + esc(x.item) + '</td><td>' + esc(x.qty) + '</td><td>' +
         x.value.toFixed(2) + '</td><td>' + esc(x.source) + '</td><td>' + esc(x.notes) + '</td></tr>';
     }).join('');
     document.getElementById('returnsTotal').textContent = total.toFixed(2);

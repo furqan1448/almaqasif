@@ -131,7 +131,7 @@
   <div id="vrPdfHost" style="width:1123px;background:#fff;"></div>
 </div>
 <script src="logo-config.js"></script>
-<script src="config.js?v=17"></script>
+<script src="config.js?v=18"></script>
 <script>
 /* أرقام عربية (٠-٩) في كل نصوص الصفحة، تشمل ما يُرسم لاحقًا (لا تمس قيم الحقول ولا الروابط) */
 (function () {
@@ -437,6 +437,7 @@ function loadCenterReturns() {
     currentReturns.forEach(function (rt) {
       total += Number(rt['القيمة']) || 0;
       const tr = document.createElement('tr');
+      if (rt._dup) { tr.className = 'dup-invoice'; tr.title = 'رقم الفاتورة مكرر'; }
       tr.innerHTML = '<td>' + htmlEscape_(rt['اسم المركز'] || '') + '</td><td>' + htmlEscape_(rt['اليوم'] || '') + '</td><td>' + toHijriStr(rt['التاريخ']) + '</td><td>' + htmlEscape_(rt['وصف الصنف'] || '') + '</td><td>' + htmlEscape_(rt['الكمية'] || 0) + '</td><td>' + (Number(rt['القيمة']) || 0).toFixed(2) + '</td><td>' + htmlEscape_(rt['ملاحظات'] || '') + '</td>';
       tbody.appendChild(tr);
     });
@@ -481,8 +482,10 @@ function loadCenterInvoices() {
       return;
     }
     tbody.innerHTML = '';
+    const dupInv_ = dupInvoiceNumbers_(currentInvoices);
     currentInvoices.forEach(function (inv) {
       const tr = document.createElement('tr');
+      if (isDupInvoice_(dupInv_, inv)) { tr.className = 'dup-invoice'; tr.title = 'رقم الفاتورة مكرر'; }
       const p = invoiceRowParts_(inv);
       tr.innerHTML = '<td>' + (inv['اسم المركز'] || '') + '</td><td>' + p.type + '</td><td>' + (inv['رقم الفاتورة'] || '—') + '</td><td>' + (inv['اليوم'] || '') + '</td><td>' + toHijriStr(inv['التاريخ']) + '</td><td>' + p.amount.toFixed(2) + '</td><td>' + (p.type === 'مصروفات' ? '—' : p.profit.toFixed(2)) + '</td><td dir="ltr">' + p.effect.toFixed(2) + '</td><td>' + (invoiceReturnHtml_(inv) || '—') + '</td><td>' + invoiceNotesText_(inv) + '</td>';
       tbody.appendChild(tr);
