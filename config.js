@@ -2552,7 +2552,8 @@ function invoiceSummaryHtml_(s, receiptNotices, deliveryNotices) {
   /* إشعار الاستلام يُخصم من المطلوب تسليمه بمجرد أن توقّعه المديرة وتُرسله (بانتظار الاطلاع أو تم الاطلاع)،
      بغض النظر عن اطلاع الإدارة، لأنها سلّمت المبلغ فعلاً ولتعرف الصافي المتبقي. يبقى إشعار الإدارة «بانتظار توقيع المركز» خارج الخصم */
   const allReceipts_ = (receiptNotices || []).filter(function (n) { return String((n && n['النوع']) || '').trim() === 'استلام'; });
-  const countedReceipts_ = allReceipts_.filter(function (n) { const st = String((n && n['الحالة']) || '').trim(); return st === 'تم الاطلاع' || st === 'بانتظار الاطلاع'; });
+  /* أي إشعار سجّلته الإدارة يُحسب دائمًا (اطّلعت عليه أو لا، وُقّع أو لا) لأن مبلغه موثّق من الإدارة */
+  const countedReceipts_ = allReceipts_.filter(function (n) { const st = String((n && n['الحالة']) || '').trim(); return st === 'تم الاطلاع' || st === 'بانتظار الاطلاع' || String((n && n['سجّل بواسطة']) || '').trim() === 'الإدارة'; });
   const unreviewedReceipts_ = countedReceipts_.filter(function (n) { return String((n && n['الحالة']) || '').trim() === 'بانتظار الاطلاع'; });
   const unreviewedSum = unreviewedReceipts_.reduce(function (sum, n) { return sum + (Number(n['المبلغ']) || 0); }, 0);
   const receiptSum = countedReceipts_.reduce(function (sum, n) { return sum + (Number(n['المبلغ']) || 0); }, 0);
