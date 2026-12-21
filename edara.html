@@ -68,6 +68,7 @@
 table.am-table thead th{position:sticky;top:0;z-index:3;box-shadow:0 1px 0 var(--gold-light);}
 .dlv-done-row td{background:#eaf6ee;}
 tr.am-done td { background:#eaf6ee; }
+tr.am-focus td { background:#fff1c9 !important; box-shadow:inset 0 2px 0 var(--gold,#C2AA85), inset 0 -2px 0 var(--gold,#C2AA85); transition:background .6s; }
 </style>
 <style id="canteenSurveyStyles">
 .vs-unv-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 4px; border-bottom: 1px dashed var(--gold-light); font-size: 0.88rem; }
@@ -8848,6 +8849,27 @@ function renderAmounts_() {
       '<button class="btn outline" onclick="exportAmountsExcel_()">⬇️ Excel</button>' +
       '<button class="btn outline" onclick="printAmounts_()">⬇️ PDF</button>' +
     '</div></div>';
+  amFocusRow_();
+}
+
+/* بعد الرجوع من «حساب المركز»: نمرّر الجدول إلى صف المركز نفسه ونميّزه لحظات */
+let amFocus_ = '';
+function amFocusRow_() {
+  const c = amFocus_;
+  if (!c) return;
+  const find = function () {
+    return [].slice.call(document.querySelectorAll('#amBody a.am-link')).filter(function (a) { return a.getAttribute('data-c') === rsEsc_(c) || a.textContent === c; })[0];
+  };
+  let a = find();
+  if (!a && amQuery_) { amQuery_ = ''; renderAmounts_(); return; }   /* كان البحث يخفيه: نلغي البحث ونعيد الرسم (تعيد renderAmounts_ استدعاء هذه الدالة) */
+  amFocus_ = '';
+  if (!a) return;
+  const tr = a.closest('tr');
+  setTimeout(function () {
+    tr.scrollIntoView({ block: 'center' });
+    tr.classList.add('am-focus');
+    setTimeout(function () { tr.classList.remove('am-focus'); }, 3500);
+  }, 50);
 }
 
 /* البحث يعيد رسم الجدول فقط (دون فقدان التركيز في خانة البحث) */
@@ -8874,7 +8896,12 @@ function caOpenNotice_(i) {
   window.scrollTo(0, 0);
 }
 
-function caBack_() { try { sessionStorage.removeItem('maqasif_ca_center'); } catch (e) {} showAdminTab('amountsTab'); }
+function caBack_() {
+  const c = caCenter_;
+  try { sessionStorage.removeItem('maqasif_ca_center'); } catch (e) {}
+  amFocus_ = c;   /* نرجع لصف المركز الذي فُتح داخل جدول مبالغ المقاصف */
+  showAdminTab('amountsTab');
+}
 function caLoad_() {
   const c = caCenter_, term = document.getElementById('caTerm').value || 'current';
   const wait = function (id, n) { document.getElementById(id).innerHTML = '<tr><td colspan="' + n + '">جاري التحميل...</td></tr>'; };
