@@ -2567,15 +2567,15 @@ function invoiceSummaryHtml_(s, receiptNotices, deliveryNotices) {
   }
   /* لو تساوى إشعارات الاستلام السابقة مع المبلغ المستحق، ما يショー شيء للتوثيق */
   const overDelivered_ = Math.round((receiptSum - deliverable) * 100) / 100;   // الزيادة: المبلغ المسلَّم − قيمة الفواتير
-  if (overDelivered_ > 0) {
+  if (overDelivered_ >= 1) {   /* فرق أقل من ريال = تقريب في كتابة المبلغ، لا يُعدّ زيادة */
     h += '<div style="font-size:0.8rem;color:#8a7d76;margin-top:6px;">المبلغ المستحق وفق الفواتير: <b>' + deliverable.toFixed(2) + ' ريال</b></div>';
     h += '<div style="font-size:0.8rem;color:#8a7d76;margin-top:6px;">إشعارات الاستلام المسجّلة: <b>' + receiptSum.toFixed(2) + ' ريال</b></div>';
     h += '<div style="font-size:0.9rem;color:#b8321f;font-weight:800;margin-top:6px;border-top:1px solid #C2AA85;padding-top:6px;">⚠ المبلغ المسلَّم أعلى من قيمة الفواتير، والفرق: <b dir="ltr">' + overDelivered_.toFixed(2) + ' ريال</b></div>';
     if (unreviewedReceipts_.length) {
       h += '<div style="font-size:0.8rem;color:#b8321f;font-weight:700;margin-top:6px;">⏳ من إشعارات الاستلام ما هو بانتظار اطلاع الإدارة (' + unreviewedSum.toFixed(2) + ' ريال) وهو محسوب في المبلغ المسلَّم.</div>';
     }
-  } else if (amountToDocument <= 0) {
-    h += '<div style="font-size:0.9rem;color:#1f6b40;font-weight:800;margin-top:6px;border-top:1px solid #C2AA85;padding-top:6px;">✔ تم التسليم بالكامل — لا يوجد مبلغ متبقي.</div>';
+  } else if (amountToDocument < 1) {   /* المتبقي أقل من ريال يُعدّ مكتملًا (التقريب في كتابة المبلغ) */
+    h += '<div style="font-size:0.9rem;color:#1f6b40;font-weight:800;margin-top:6px;border-top:1px solid #C2AA85;padding-top:6px;">✔ تم التسليم بالكامل — لا يوجد مبلغ متبقي.' + (amountToDocument > 0 ? ' <span style="font-weight:400;font-size:0.8rem;color:#8a7d76;">(فرق التقريب ' + amountToDocument.toFixed(2) + ' ريال)</span>' : '') + '</div>';
   } else {
     h += '<div style="font-size:0.8rem;color:#8a7d76;margin-top:6px;">المبلغ المستحق وفق الفواتير: <b>' + deliverable.toFixed(2) + ' ريال</b></div>';
     if (receiptSum > 0) {
@@ -2587,7 +2587,7 @@ function invoiceSummaryHtml_(s, receiptNotices, deliveryNotices) {
     }
     if (deliverySum > 0) {
       h += '<div style="font-size:0.8rem;color:#8a7d76;margin-top:6px;">− إشعارات التسليم (مكافأة / رسوم حفل): <b>' + deliverySum.toFixed(2) + ' ريال</b></div>';
-      h += '<div style="font-size:0.9rem;color:var(--maroon);font-weight:800;margin-top:6px;">صافي المبلغ المتبقي للتسليم: <b>' + netRemaining.toFixed(2) + ' ريال</b></div>';
+      if (netRemaining > 0) h += '<div style="font-size:0.9rem;color:var(--maroon);font-weight:800;margin-top:6px;">صافي المبلغ المتبقي للتسليم: <b>' + netRemaining.toFixed(2) + ' ريال</b></div>';
     }
   }
   if (s.proofReturns > 0) {
