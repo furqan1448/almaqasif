@@ -388,6 +388,7 @@ tr.am-focus td { background:#fff1c9 !important; box-shadow:inset 0 2px 0 var(--g
 
       <div id="detailView" class="hidden">
         <a class="back-link" onclick="backToList()">⟵ رجوع للقائمة</a>
+        <button type="button" class="btn outline" onclick="ntOpenCenterAcct_()" style="margin-bottom:10px;">💰 مبالغ المقاصف — حساب هذا المركز</button>
         <div class="card">
           <h3 style="margin-top:0;color:var(--maroon);">معاينة الإشعار المستلم من المركز</h3>
           <div id="rewardCheckBox" class="hidden" style="margin:0 0 12px;border:1px solid var(--gold-light);border-radius:12px;overflow:hidden;background:#fff;">
@@ -843,6 +844,7 @@ tr.am-focus td { background:#fff1c9 !important; box-shadow:inset 0 2px 0 var(--g
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
           <h3 style="margin:0;color:var(--maroon);" id="caTitle">حساب المركز</h3>
           <button class="btn outline" style="width:auto;padding:6px 14px;" onclick="caBack_()">↩ مبالغ المقصف</button>
+          <button class="btn outline" type="button" id="caToNoticeBtn" onclick="caBackToNotice_()" style="width:auto;padding:6px 14px;display:none;">↩ الرجوع للإشعار</button>
           <button class="btn" type="button" onclick="amWa_(caCenter_)" style="width:auto;padding:6px 14px;background:#1f8f4e;border-color:#1f8f4e;"><i class="fa-brands fa-whatsapp" aria-hidden="true" style="font-size:1.25em;vertical-align:-0.12em;margin-inline-end:6px;"></i>إرسال واتساب</button>
         </div>
         <div class="select-row" style="margin-top:10px;">
@@ -2171,6 +2173,7 @@ function restoreAdminTab_() {
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', restoreAdminTab_); else restoreAdminTab_();
 
 function showAdminTab(tabId) {
+  if (tabId !== 'centerAcctTab') caFromNotice_ = null;
   if (tabId !== 'noticesTab' && tabId !== 'centerAcctTab') ntReturnToCenter_ = false;
   try { if (tabId) sessionStorage.setItem('maqasif_admin_tab', tabId); else sessionStorage.removeItem('maqasif_admin_tab'); } catch (e) {}
   if (tabId) adminRecordRecent_(tabId); else setTimeout(renderAdminRecent_, 0);
@@ -8954,6 +8957,7 @@ function caShowCenter_(c) {
   caCenter_ = c;
   try { sessionStorage.setItem('maqasif_ca_center', c); } catch (e) {}   /* لنرجع لنفس المركز بعد تحديث الصفحة */
   showAdminTab('centerAcctTab');
+  document.getElementById('caToNoticeBtn').style.display = caFromNotice_ ? '' : 'none';
   document.getElementById('caTitle').textContent = 'حساب مركز: ' + c;
   caLoad_();
   window.scrollTo(0, 0);
@@ -8964,6 +8968,24 @@ function caOpenNotice_(i) {
   const n = caNt_[i];
   if (!n) return;
   ntReturnToCenter_ = true;
+  showAdminTab('noticesTab');
+  openDetail(n);
+  window.scrollTo(0, 0);
+}
+
+/* من شاشة الإشعار إلى حساب نفس المركز في «مبالغ المقاصف»، ثم الرجوع للإشعار */
+var caFromNotice_ = null;
+function ntOpenCenterAcct_() {
+  const n = currentNotice;
+  const c = n ? String(n['اسم المركز'] || '').trim() : '';
+  if (!c) { alert('تعذّر تحديد المركز'); return; }
+  showAdminTab('centerAcctTab');
+  caFromNotice_ = n;
+  caShowCenter_(c);
+}
+function caBackToNotice_() {
+  const n = caFromNotice_;
+  if (!n) return;
   showAdminTab('noticesTab');
   openDetail(n);
   window.scrollTo(0, 0);
@@ -9282,6 +9304,7 @@ let amOpenName_ = '';
 function amOpenCenter_(el) {
   const c = el.getAttribute('data-c') || '';
   amOpenName_ = c;
+  caFromNotice_ = null;
   caShowCenter_(c);
   return false;
 }
