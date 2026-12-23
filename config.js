@@ -211,6 +211,7 @@ async function callApi(action, data) {
   if (isRead && _apiInFlight_.has(key)) return _apiInFlight_.get(key);
 
   const payload = Object.assign({ action: action }, data || {});
+  if (!isRead) payload.deferPush = 1;      // الخادم يرد بعد الحفظ مباشرة، والإشعار يُرسل بطلب منفصل
   const requestPromise = isRead ? _queueRead_(payload) : _fetchWithRetry_(API_URL, {
     method: "POST",
     body: JSON.stringify(payload)
@@ -221,6 +222,9 @@ async function callApi(action, data) {
     // أي طلب حفظ/تعديل/حذف: نفرّغ كل الكاش فور نجاحه عشان الشاشات التالية تجيب بيانات محدّثة
     return requestPromise.then(function (result) {
       _apiCache_.clear();
+      if (result && result._push) {   // لا ننتظر الرد؛ keepalive يكمل الطلب حتى لو انتقلت للصفحة التالية
+        fetch(API_URL, { method: "POST", keepalive: true, body: JSON.stringify({ action: 'flushPush' }) }).catch(function () {});
+      }
       return result;
     });
   }

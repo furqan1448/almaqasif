@@ -1578,6 +1578,7 @@ function warmCache() {
 /* إبقاء الخادم «صاحياً»: خادم Apps Script ينام بعد دقائق بلا طلبات، وأول طلب بعد النوم يأخذ ثانيتين وأكثر.
    هذي الدالة (كل 5 دقائق) ترسل طلب ping خفيف لرابط الموقع نفسه فيبقى جاهزاً لأول ضغطة. لو فشلت لأي سبب ما يتأثر شي. */
 function keepAlivePing() {
+  try { flushPush_(); } catch (e) {}   // احتياط: إشعار بقي بالطابور (أُغلقت الصفحة قبل طلب الإرسال)
   try {
     const url = ScriptApp.getService().getUrl();
     if (!url) return;
@@ -2137,7 +2138,11 @@ function handleRequest_(p) {
     if (aliasMaps.any) p = mapStringsDeep_(p, aliasMaps.toReal);   // الاسم المعروض -> الأصلي قبل المعالجة
     resetTouched_();   // قراءة «المراكز» لأسماء العرض أعلاه ما تُحسب كاعتماد للردّ
     if (p && p.action === 'batch') return json_(runBatch_(p, T0_));
-    return json_(tagSheets_(p && p.action, dispatch_(p, T0_)));
+    PUSH_QUEUED_ = false;
+    PUSH_DEFER_ = !!(p && p.deferPush) && PUSH_NOW_ACTIONS_.indexOf(p.action) === -1;
+    const res = dispatch_(p, T0_);
+    if (PUSH_QUEUED_ && res) res._push = 1;
+    return json_(tagSheets_(p && p.action, res));
   } catch (err) {
     return json_({ ok: false, error: friendlyErr_(err.message) });
   }
@@ -2358,6 +2363,7 @@ function dispatch_(p, T0_) {
 
     case 'debugInfo': return (debugInfo_());
 
+    case 'flushPush': return (flushPush_());
     case 'vapid': return ({ ok: true, pub: vapid_().pub });
     case 'pushSub': return (pushSubscribe_(p));
     case 'pushUnsub': return (pushUnsubscribe_(p));
@@ -6521,7 +6527,38 @@ function pushTokensFromTargets_(targets) {   // من صيغة استهداف ا�
 
 var PUSH_LAST_FOUND_ = 0;   // عدد الأجهزة المستهدفة في آخر إرسال (للتشخيص)
 /* يسجّل الإشعار أولاً (لأن الجوال يستدعي pushFetch فور وصول التنبيه) ثم يرسل التنبيه لكل الأجهزة المعنية دفعة واحدة */
+/* ⚡ تأجيل الإرسال: الحفظ يسجّل الإشعار بالطابور ويرد فوراً، وبعدها المتصفح يطلب flushPush فيُرسل.
+   (مجموعة لكل تنفيذ: PUSH_DEFER_ يُضبط في handleRequest_) */
+let PUSH_DEFER_ = false, PUSH_QUEUED_ = false;
+const PUSH_NOW_ACTIONS_ = ['sendMotivation', 'testMotivation', 'pushTest'];   // تحتاج نتيجة الإرسال بنفس الرد
+
+function flushPush_() {
+  const P = PropertiesService.getScriptProperties();
+  const jobs = [];
+  const lock = pushLock_();
+  if (!lock.tryLock(5000)) return { ok: false };
+  try {
+    const all = P.getProperties();
+    Object.keys(all).filter(function (k) { return k.indexOf('PQ_') === 0; }).sort().slice(0, 20).forEach(function (k) {
+      P.deleteProperty(k);
+      try { jobs.push(JSON.parse(all[k])); } catch (e) {}
+    });
+  } finally { lock.releaseLock(); }
+  jobs.forEach(function (j) { pushNotify_(j.k, j.t, j.b, j.c); });
+  return { ok: true, sent: jobs.length };
+}
+
 function pushNotify_(tokens, title, body, cat) {
+  if (PUSH_DEFER_) {
+    try {
+      const list = (tokens || []).filter(Boolean);
+      if (!list.length) return 0;
+      PropertiesService.getScriptProperties().setProperty('PQ_' + Date.now() + '_' + Math.floor(Math.random() * 1e6),
+        JSON.stringify({ k: list, t: pushSnip_(title, 100), b: pushSnip_(body, 240), c: cat || '' }));
+      PUSH_QUEUED_ = true;
+      return 0;
+    } catch (e) {}   // تعذّر التسجيل بالطابور: نرسل مباشرة كالسابق
+  }
   try {
     PUSH_LAST_ERR_ = ''; PUSH_LAST_FOUND_ = 0;
     tokens = (tokens || []).filter(Boolean);
@@ -6529,9 +6566,10 @@ function pushNotify_(tokens, title, body, cat) {
     const P = PropertiesService.getScriptProperties(), now = Date.now();
     P.setProperty('PN_' + now + '_' + Math.floor(Math.random() * 1e6), JSON.stringify({ t: now, k: tokens.join('|'), c: cat || '', a: pushSnip_(title, 100), b: pushSnip_(body, 240) }));
     const all = P.getProperties(), want = {}, eps = [];
+    let cleaned = 0;
     tokens.forEach(function (t) { want[t] = 1; });
     Object.keys(all).forEach(function (key) {
-      if (key.indexOf('PN_') === 0) { const t = Number(key.split('_')[1]); if (t && now - t > PUSH_KEEP_MS_) P.deleteProperty(key); return; }   // تنظيف القديم
+      if (key.indexOf('PN_') === 0) { const t = Number(key.split('_')[1]); if (t && now - t > PUSH_KEEP_MS_ && cleaned < 5) { cleaned++; P.deleteProperty(key); } return; }   // تنظيف القديم
       if (key.indexOf('PS_') !== 0) return;
       pushList_(all[key]).forEach(function (s) {
         if ((s.x || []).indexOf(cat) >= 0) return;   // هذه المستخدمة أوقفت هذا النوع من إعداداتها
