@@ -484,6 +484,7 @@ function sendMotivation_(p) {
   const targets = announceTargets_(p);
   const sent = pushNotify_(pushTokensFromTargets_(targets), title, text, 'mot');
   const note = sent ? '' : (PUSH_LAST_ERR_ || 'لم يصل التنبيه إلى أي جهاز.');
+  const found = PUSH_LAST_FOUND_, why = sent < found ? (PUSH_LAST_ERR_ || 'تعذّر توقيع التنبيه لبعض الأجهزة.') : '';
   pushNotify_(['admin'], title, text, 'mot');   // نسخة للإدارة لترى كيف ظهرت الرسالة (لا تُحتسب ضمن عدد المستلمات)
   const now = nowParts_();
   const lock = LockService.getScriptLock();
@@ -491,7 +492,7 @@ function sendMotivation_(p) {
   try {
     let log = [];
     try { log = JSON.parse(getSettingValue_(MOTIV_LOG_KEY_) || '[]') || []; } catch (e) { log = []; }
-    log.push({ id: Utilities.getUuid(), title: title, text: text, targets: targets, day: now.day, date: now.date, time: now.time, sent: sent });
+    log.push({ id: Utilities.getUuid(), title: title, text: text, targets: targets, day: now.day, date: now.date, time: now.time, sent: sent, found: found, why: why });
     setSettingValue_(MOTIV_LOG_KEY_, JSON.stringify(log.slice(-30)));
   } finally { lock.releaseLock(); }
   return { ok: true, sent: sent, note: note };
@@ -6518,10 +6519,11 @@ function pushTokensFromTargets_(targets) {   // من صيغة استهداف ا�
   return out;
 }
 
+var PUSH_LAST_FOUND_ = 0;   // عدد الأجهزة المستهدفة في آخر إرسال (للتشخيص)
 /* يسجّل الإشعار أولاً (لأن الجوال يستدعي pushFetch فور وصول التنبيه) ثم يرسل التنبيه لكل الأجهزة المعنية دفعة واحدة */
 function pushNotify_(tokens, title, body, cat) {
   try {
-    PUSH_LAST_ERR_ = '';
+    PUSH_LAST_ERR_ = ''; PUSH_LAST_FOUND_ = 0;
     tokens = (tokens || []).filter(Boolean);
     if (!tokens.length) return 0;
     const P = PropertiesService.getScriptProperties(), now = Date.now();
@@ -6537,6 +6539,7 @@ function pushNotify_(tokens, title, body, cat) {
       });
     });
     if (!eps.length) { PUSH_LAST_ERR_ = 'لا يوجد جهاز مسجّل لهذا الإشعار (فعّلي الإشعارات من الجرس أولًا).'; return 0; }
+    PUSH_LAST_FOUND_ = eps.length;
     const cache = {}, reqs = [], used = [];
     eps.forEach(function (e) {
       const auth = vapidAuth_(e, cache); if (!auth) return;

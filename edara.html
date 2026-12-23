@@ -5112,7 +5112,8 @@ function motLoadLog_() {
         '<div style="font-weight:700;color:var(--maroon);">' + motEsc_(m.title) + '</div>' +
         '<div style="margin:6px 0;white-space:pre-wrap;line-height:1.8;">' + motEsc_(m.text) + '</div>' +
         '<div style="font-size:.82rem;color:#8a7d76;">إلى: ' + motEsc_(motTargetLabel_(m.targets)) + ' — ' + motEsc_((m.day || '') + ' ' + (m.date || '') + ' ' + (m.time || '')) +
-        ' — وصلت إلى ' + (Number(m.sent) || 0) + ' جهاز</div></div>';
+        ' — وصلت إلى ' + (Number(m.sent) || 0) + (m.found !== undefined ? ' من ' + m.found + ' جهاز مسجّل' : ' جهاز') + '</div>' +
+        (m.why ? '<div style="font-size:.82rem;color:#b8321f;direction:rtl;word-break:break-word;">سبب عدم الوصول للبقية: ' + motEsc_(m.why) + '</div>' : '') + '</div>';
     }).join('');
   }).catch(function () { box.innerHTML = 'تعذّر تحميل السجل.'; });
 }
