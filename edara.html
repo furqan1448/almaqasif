@@ -3203,10 +3203,26 @@ function renderNoticeLists() {
     }
     const doneBoxTotals = buildNoticesTotalsBar_(doneFiltered, true);
     if (doneBoxTotals) doneBox.appendChild(doneBoxTotals);
-    doneFiltered.forEach(function (n) {
-      doneBox.appendChild(buildNoticeRow_(n, false));
-    });
+    appendDoneRows_(doneBox, doneFiltered);
   }
+}
+
+/* للسرعة: نرسم «تم الاطلاع» على دفعات. طلبات التعديل/الحذف تظهر دائمًا، والإجمالي يُحسب من الكل */
+const DONE_STEP_ = 30;
+var doneLimit_ = DONE_STEP_;
+function appendDoneRows_(box, list) {
+  let shown = 0, hidden = 0;
+  list.forEach(function (n) {
+    if (String(n['نوع الطلب'] || '').trim() || shown++ < doneLimit_) box.appendChild(buildNoticeRow_(n, false));
+    else hidden++;
+  });
+  if (!hidden) return;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'btn outline';
+  btn.textContent = 'عرض المزيد (باقي ' + hidden + ')';
+  btn.onclick = function () { doneLimit_ += DONE_STEP_; renderNoticeLists(); };
+  box.appendChild(btn);
 }
 
 function buildNoticeRow_(n, isPending) {
