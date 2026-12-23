@@ -8808,10 +8808,39 @@ function amPrepare_(r) {
 
 function amRowHtml_(m) {
   const c = rsEsc_(m.center);
-  return '<tr class="' + (m.amDone ? 'am-done' : '') + '"><td style="text-align:right;font-weight:700;"><a href="#" class="am-link" data-c="' + c + '" onclick="return amOpenCenter_(this)">' + c + '</a></td>' +
+  return '<tr class="' + (m.amDone ? 'am-done' : '') + '"><td style="text-align:right;font-weight:700;"><a href="#" class="am-link" data-c="' + c + '" onclick="return amOpenCenter_(this)">' + c + '</a>' +
+    ' <button type="button" data-c="' + c + '" onclick="amWa_(this)" title="إرسال واتساب" aria-label="إرسال واتساب إلى ' + c + '" style="background:#1f8f4e;color:#fff;border:0;border-radius:8px;padding:2px 7px;cursor:pointer;font-size:0.72rem;font-family:inherit;white-space:nowrap;">واتساب</button></td>' +
     AM_COLS_.map(function (col) { return '<td>' + amCell_(m[col.key]) + '</td>'; }).join('') +
     '<td><input type="text" class="am-note" maxlength="300" data-c="' + c + '" value="' + rsEsc_(m.amNote || '') + '" placeholder="ملاحظة..." onchange="amSaveNote_(this)" style="width:130px;min-width:100px;padding:5px 6px;font-size:0.76rem;margin:0;"></td>' +
     '<td><input type="checkbox" data-c="' + c + '" ' + (m.amDone ? 'checked' : '') + ' onchange="amToggleDone_(this)" style="width:20px;height:20px;margin:0;accent-color:#1f6b40;"></td></tr>';
+}
+
+/* مراسلة مديرة المركز بالواتساب من جدول «مبالغ المقاصف»: الرسالة تكتبها المستخدمة، والإرسال من داخل الواتساب */
+function amWa_(btn) {
+  const center = btn.getAttribute('data-c') || '';
+  const ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto;';
+  ov.innerHTML = '<div class="card" style="width:100%;max-width:420px;margin:auto;">' +
+    '<h3 style="margin-top:0;color:var(--maroon);font-size:1rem;"></h3>' +
+    '<label>جوال المديرة</label><input type="tel" class="wa-phone" placeholder="05xxxxxxxx">' +
+    '<label>الرسالة</label><textarea class="wa-text" rows="6"></textarea>' +
+    '<button type="button" class="btn wa-go" style="background:#1f8f4e;border-color:#1f8f4e;">فتح في واتساب</button>' +
+    '<button type="button" class="btn outline wa-x" style="margin-top:8px;">إغلاق</button></div>';
+  ov.querySelector('h3').textContent = 'رسالة واتساب — ' + center;
+  const phone = ov.querySelector('.wa-phone'), text = ov.querySelector('.wa-text');
+  text.value = 'السلام عليكم ورحمة الله وبركاته\n\n';
+  ov.querySelector('.wa-x').onclick = function () { ov.remove(); };
+  ov.querySelector('.wa-go').onclick = function () {
+    const num = vrWaPhone_(phone.value);
+    if (!num) { alert('اكتبي رقم جوال صحيح'); return; }
+    window.open('https://wa.me/' + num + '?text=' + encodeURIComponent(text.value), '_blank');
+  };
+  document.body.appendChild(ov);
+  phone.placeholder = 'جارٍ البحث عن الرقم...';
+  Promise.resolve(rsLoadDirectors_()).then(function (list) {
+    const d = rsMatchDirectors_(center, list || [])[0];
+    if (d && d.phone && !phone.value) phone.value = d.phone;
+  }).catch(function () {}).then(function () { phone.placeholder = '05xxxxxxxx'; });
 }
 
 function amFindCenter_(name) {
