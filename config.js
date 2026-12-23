@@ -149,6 +149,43 @@ async function _fetchWithRetry_(url, opts, attempts, isRead) {
   throw lastErr;
 }
 
+/* حماية الحفظ (صفحتا المراكز والمسؤولات): شاشة «جاري الحفظ» حتى يؤكد الخادم، وتنبيه عند محاولة الخروج */
+var _savingCount_ = 0, _saveBox_ = null, _saveTimer_ = null, _saveFailed_ = false;
+function _saveScreen_(text, closable) {
+  clearTimeout(_saveTimer_);
+  if (!_saveBox_) {
+    _saveBox_ = document.createElement('div');
+    _saveBox_.setAttribute('role', 'alert');
+    _saveBox_.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,0.65);display:flex;align-items:center;justify-content:center;padding:20px;';
+  }
+  _saveBox_.innerHTML = '<div style="background:#fff;color:#3a2a2a;border-radius:14px;padding:22px;max-width:320px;text-align:center;font-weight:700;line-height:1.9;"></div>';
+  _saveBox_.firstChild.textContent = text;
+  if (closable) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn'; b.textContent = 'حسنًا'; b.style.marginTop = '12px';
+    b.onclick = function () { _saveBox_.remove(); };
+    _saveBox_.firstChild.appendChild(b);
+  }
+  if (!_saveBox_.parentNode) document.body.appendChild(_saveBox_);
+}
+function _guardSave_(action, request) {
+  if (!/(marakez|masoulat)(\.html)?$/.test(location.pathname)) return;
+  if (!/^(record|save|submit|sign|update|delete|add|set|centerSign|requestNotice|acknowledge)/.test(action)) return;
+  if (!_savingCount_++) _saveFailed_ = false;
+  _saveScreen_('⏳ جاري الحفظ… لا تغلقين الصفحة حتى تظهر «تم الحفظ»');
+  const done = function (ok) {
+    if (!ok) _saveFailed_ = true;
+    if (--_savingCount_) return;
+    if (_saveFailed_) { _saveScreen_('⚠️ لم يتأكد الحفظ. تأكدي من الاتصال، وشوفي السجل قبل إعادة المحاولة.', true); return; }
+    _saveScreen_('✅ تم الحفظ');
+    _saveTimer_ = setTimeout(function () { _saveBox_.remove(); }, 1200);
+  };
+  request.then(function (r) { done(!!(r && r.ok)); }, function () { done(false); });
+}
+window.addEventListener('beforeunload', function (e) {
+  if (_savingCount_) { e.preventDefault(); e.returnValue = ''; }
+});
+
 async function callApi(action, data) {
   const isRead = action.indexOf('get') === 0;
   const key = isRead ? _apiCacheKey_(action, data) : null;
@@ -180,6 +217,7 @@ async function callApi(action, data) {
   }, 2, false).then(function (res) { return res.json(); });
 
   if (!isRead) {
+    _guardSave_(action, requestPromise);
     // أي طلب حفظ/تعديل/حذف: نفرّغ كل الكاش فور نجاحه عشان الشاشات التالية تجيب بيانات محدّثة
     return requestPromise.then(function (result) {
       _apiCache_.clear();
