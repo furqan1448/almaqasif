@@ -7147,22 +7147,33 @@ async function saveVisitReportToSystem() {
   const btn = document.getElementById('vrSaveSystemBtn');
   setBtnBusy(btn, true);
   try {
-    // تقرير جديد: نحدّث الإحصائية من الخادم مباشرة (بحدٍّ أقصى ١٥ ثانية) ليُحسب رقم الزيارة على أحدث البيانات
-    if (!vrEditingId_) {
-      const numInput = document.getElementById('vrVisitNumber');
-      await vrWithTimeout_(vrLoadStats_(true), 15000, null);
-      if (!numInput.value || numInput.value === vrAutoNum_) vrUpdateVisitNumber_();
-    }
     const headSig = await vrShrinkSignature_(vrSignatureDataUrl);
     if (vrSignatureDataUrl && !headSig) { alert('تعذّر حفظ صورة توقيع الرئيسة لكبر حجمها؛ سيُستخدم التوقيع الافتراضي إن وُجد.'); }
-    // تسجيل الزيارة بالإحصائية بحدٍّ أقصى ٣٠ ثانية: الخادم يمنع التكرار، فلا ضرر لو وصل الطلب متأخرًا
-    const statId = await vrWithTimeout_(vrSyncVisitStat_(), 30000, '');
     const form = vrReadForm_();
-    form.statId = statId || vrEditStatId_ || '';
+    form.statId = vrEditStatId_ || '';
     const payload = { center: target, data: JSON.stringify(form), headSignature: headSig };
     if (vrEditingId_) payload.id = vrEditingId_;
+    // الإحصائية ورقم الزيارة يتمّان على الخادم ضمن نفس طلب الحفظ
+    const v = vrStatData_();
+    if (v.ok) {
+      payload.stat = { center: v.center, period: v.period, hijriDate: v.hijriDate, dateKey: v.dateKey };
+      if (vrEditingId_ && vrEditStatId_) payload.stat.id = vrEditStatId_;
+      payload.autoNumber = !vrEditingId_ && (!form.visitNumber || form.visitNumber === vrAutoNum_);
+    }
     const r = await callApi('saveVisitReport', payload);
     if (!r || !r.ok) { alert('تعذّر الحفظ: ' + ((r && r.error) || 'خطأ غير معروف')); return; }
+    const msgEl = document.getElementById('vrStatMsg');
+    if (r.stat) {
+      msgEl.textContent = r.stat.ok
+        ? '✅ الزيارة مسجّلة في الإحصائية — ' + r.stat.center + ': ' + vsCountLabel_(r.stat.count)
+        : 'تعذّر تسجيل الزيارة في الإحصائية' + (r.stat.error ? ': ' + r.stat.error : '');
+      msgEl.style.display = 'block';
+      msgEl.style.color = r.stat.ok ? '' : '#b3261e';
+      if (r.visitNumber) document.getElementById('vrVisitNumber').value = r.visitNumber;
+      vrLoadStats_(true);   // في الخلفية
+    } else if (payload.stat) {
+      vrSyncVisitStat_();   // الخادم لم يُحدَّث بعد: نسجّل الإحصائية بالطريقة القديمة
+    }
     const wasEdit = !!vrEditingId_;
     const panel = document.getElementById('vrSystemPanel');
     document.getElementById('vrSystemMsg').innerHTML = (wasEdit ? '✅ حُفظ التعديل وأُعيد التقرير' : '✅ حُفظ التقرير وأُرسل') +

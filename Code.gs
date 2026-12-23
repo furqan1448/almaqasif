@@ -4771,7 +4771,31 @@ function findVisitReport_(id) {
 }
 
 /* إنشاء (بدون p.id) أو تعديل (مع p.id). التعديل يلغي توقيع المديرة. */
+/* ⚡ طلب واحد: يسجّل الزيارة في الإحصائية ويحسب رقمها ثم يحفظ التقرير (بدل ٣ طلبات متتالية من المتصفح) */
 function saveVisitReport_(p) {
+  if (!p.stat || !String(p.center || '').trim()) return saveVisitReportCore_(p);
+  const s = p.stat;
+  const res = (s.id ? updateVisitStat_(s) : recordVisitStat_(s)) || {};
+  let form = {};
+  try { form = JSON.parse(p.data || '{}'); } catch (e) { form = {}; }
+  form.statId = s.id || res.id || '';
+  if (p.autoNumber && res.ok) {
+    const norm = function (x) {
+      return String(x || '').replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
+    };
+    const keys = sheetToObjects_(VISIT_STATS_SHEET_).filter(function (r) {
+      return String(r['الفترة'] || '') === s.period && norm(r['اسم المركز']) === norm(s.center);
+    }).map(function (r) { return String(r['مفتاح التاريخ'] || ''); }).sort();
+    const i = keys.indexOf(s.dateKey);
+    if (i >= 0) form.visitNumber = String(i + 1);
+  }
+  const out = saveVisitReportCore_(Object.assign({}, p, { data: JSON.stringify(form) }));
+  out.stat = { ok: !!res.ok, error: res.error || '', existed: !!res.existed, center: res.center || s.center, count: res.count, id: form.statId };
+  out.visitNumber = form.visitNumber || '';
+  return out;
+}
+
+function saveVisitReportCore_(p) {
   const center = String(p.center || '').trim();
   if (!center) return { ok: false, error: 'اختاري المركز الذي يظهر له التقرير' };
   const data = typeof p.data === 'string' ? p.data : JSON.stringify(p.data || {});
