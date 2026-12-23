@@ -1001,6 +1001,7 @@ tr.am-focus td { background:#fff1c9 !important; box-shadow:inset 0 2px 0 var(--g
           <div id="motMasoulatList" style="max-height:160px;overflow-y:auto;border:1.5px solid var(--gold-light);border-radius:8px;padding:8px 10px;">جارٍ التحميل...</div>
         </div>
 
+        <button type="button" class="btn outline" id="motTestBtn" onclick="motTest_()" style="margin-bottom:8px;">🔔 تجربة على جهازي فقط</button>
         <button class="btn" id="motSendBtn" onclick="motSend_()" style="margin-top:14px;">إرسال الرسالة</button>
         <div class="success-msg" id="motSuccess"></div>
       </div>
@@ -5106,6 +5107,18 @@ function motLoadLog_() {
         ' — وصلت إلى ' + (Number(m.sent) || 0) + ' جهاز</div></div>';
     }).join('');
   }).catch(function () { box.innerHTML = 'تعذّر تحميل السجل.'; });
+}
+/* تجربة شكل التنبيه على جهاز الإدارة فقط (إجراء مستقل حتى لا يُرسل للمراكز أبدًا) */
+function motTest_() {
+  const text = document.getElementById('motText').value.trim();
+  if (!text) { alert('اكتبي نص الرسالة'); return; }
+  const btn = document.getElementById('motTestBtn');
+  setBtnBusy(btn, true);
+  callApi('testMotivation', { text: text, title: document.getElementById('motTitle').value.trim() }).then(function (r) {
+    setBtnBusy(btn, false);
+    if (!r || !r.ok) { alert('تعذّرت التجربة. تأكدي من نشر إصدار جديد من Code.gs.\n' + ((r && r.error) || '')); return; }
+    alert(r.sent ? 'أُرسلت التجربة لأجهزة الإدارة المفعّلة ✅' : ('لم تصل: ' + (r.note || 'فعّلي الإشعارات من الجرس 🔔 على هذا الجهاز أولًا.')));
+  }).catch(function () { setBtnBusy(btn, false); alert('تعذّر الاتصال بالخادم'); });
 }
 function motSend_() {
   const text = document.getElementById('motText').value.trim();

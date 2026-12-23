@@ -484,6 +484,7 @@ function sendMotivation_(p) {
   const targets = announceTargets_(p);
   const sent = pushNotify_(pushTokensFromTargets_(targets), title, text, 'mot');
   const note = sent ? '' : (PUSH_LAST_ERR_ || 'لم يصل التنبيه إلى أي جهاز.');
+  pushNotify_(['admin'], title, text, 'mot');   // نسخة للإدارة لترى كيف ظهرت الرسالة (لا تُحتسب ضمن عدد المستلمات)
   const now = nowParts_();
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
@@ -494,6 +495,14 @@ function sendMotivation_(p) {
     setSettingValue_(MOTIV_LOG_KEY_, JSON.stringify(log.slice(-30)));
   } finally { lock.releaseLock(); }
   return { ok: true, sent: sent, note: note };
+}
+/* تجربة: تصل لأجهزة الإدارة فقط، ولا تُرسل للمراكز ولا تُسجَّل */
+function testMotivation_(p) {
+  const text = String((p && p.text) || '').trim();
+  if (!text) return { ok: false, error: 'نص الرسالة فارغ' };
+  const title = pushSnip_(String((p && p.title) || '').trim() || 'رسالة تحفيزية 🌟', 60);
+  const sent = pushNotify_(['admin'], title, text, 'mot');
+  return { ok: true, sent: sent, note: sent ? '' : PUSH_LAST_ERR_ };
 }
 function getMotivationLog_() {
   let log = [];
@@ -2256,6 +2265,7 @@ function dispatch_(p, T0_) {
     case 'getPopupAnnouncements': return (getPopupAnnouncements_(p));
     case 'ackPopupAnnouncement': return (ackPopupAnnouncement_(p));
     case 'sendMotivation': return (sendMotivation_(p));
+    case 'testMotivation': return (testMotivation_(p));
     case 'getMotivationLog': return (getMotivationLog_());
     case 'getActionAlerts': return (getActionAlerts_(p));
     case 'getAdminAttention': return (getAdminAttention_(p));
