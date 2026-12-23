@@ -1009,6 +1009,11 @@ tr.am-focus td { background:#fff1c9 !important; box-shadow:inset 0 2px 0 var(--g
       </div>
 
       <div class="card">
+        <h3 style="margin-top:0;color:var(--maroon);">من فعّلت الإشعارات؟</h3>
+        <button type="button" class="btn outline" id="motStatusBtn" onclick="motStatus_()">عرض القائمة</button>
+        <div id="motStatus" style="margin-top:10px;line-height:2;"></div>
+      </div>
+      <div class="card">
         <h3 style="margin-top:0;color:var(--maroon);">آخر الرسائل المرسلة</h3>
         <div id="motLog">جارٍ التحميل...</div>
       </div>
@@ -5122,6 +5127,25 @@ function motTest_() {
     if (!r || !r.ok) { alert('تعذّرت التجربة. تأكدي من نشر إصدار جديد من Code.gs.\n' + ((r && r.error) || '')); return; }
     alert(r.sent ? 'أُرسلت التجربة لأجهزة الإدارة المفعّلة ✅' : ('لم تصل: ' + (r.note || 'فعّلي الإشعارات من الجرس 🔔 على هذا الجهاز أولًا.')));
   }).catch(function () { setBtnBusy(btn, false); alert('تعذّر الاتصال بالخادم'); });
+}
+function motStatus_() {
+  const pw = aevPw_(true); if (!pw) return;
+  const btn = document.getElementById('motStatusBtn'), box = document.getElementById('motStatus');
+  setBtnBusy(btn, true);
+  callApi('getPushStatus', { password: pw, _t: Date.now() }).then(function (r) {
+    setBtnBusy(btn, false);
+    if (!r || !r.ok) { aevAuthFailed_(r); box.textContent = 'تعذّر جلب القائمة. تأكدي من نشر إصدار جديد من Code.gs. ' + ((r && r.error) || ''); return; }
+    const group = function (title, list) {
+      const part = function (state, head, color) {
+        const l = list.filter(function (x) { return x.state === state; });
+        return l.length ? '<details class="collapse-card" style="font-size:0.9rem;"' + (state === 'off' ? ' open' : '') + '><summary style="color:' + color + ';"><span>' + head + '</span><span class="collapse-count">' + l.length + '</span></summary><div>' + l.map(function (x) { return motEsc_(x.name); }).join('<br>') + '</div></details>' : '';
+      };
+      const n = list.filter(function (x) { return x.state === 'on'; }).length;
+      return '<div style="font-weight:700;margin-top:10px;">' + title + ': ' + n + ' من ' + list.length + ' تصلها الرسائل</div>' +
+        part('off', '❌ ما فعّلت', '#b8321f') + part('motoff', '🔕 مفعّلة الإشعارات وموقفة التحفيزية', '#b45309') + part('on', '✅ مفعّلة', '#1f8f4e');
+    };
+    box.innerHTML = group('المراكز', r.centers || []) + group('المسؤولات', r.masoulat || []);
+  }).catch(function () { setBtnBusy(btn, false); box.textContent = 'تعذّر الاتصال بالخادم'; });
 }
 function motSend_() {
   const text = document.getElementById('motText').value.trim();

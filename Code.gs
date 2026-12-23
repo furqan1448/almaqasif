@@ -504,6 +504,28 @@ function testMotivation_(p) {
   const sent = pushNotify_(['admin'], title, text, 'mot');
   return { ok: true, sent: sent, note: sent ? '' : PUSH_LAST_ERR_ };
 }
+/* من فعّلت الإشعارات ومن لا (للإدارة فقط): يُقرأ من الأجهزة المسجّلة PS_ */
+function getPushStatus_(p) {
+  const a = loginAdmin_({ password: p && p.password }); if (!a.ok) return a;
+  const on = {}, mot = {};   // on = فعّلت الجرس، mot = تستقبل الرسائل التحفيزية
+  const all = PropertiesService.getScriptProperties().getProperties();
+  Object.keys(all).forEach(function (key) {
+    if (key.indexOf('PS_') !== 0) return;
+    pushList_(all[key]).forEach(function (s) {
+      String(s.k).split('|').forEach(function (t) {
+        on[t] = 1;
+        if ((s.x || []).indexOf('mot') < 0) mot[t] = 1;
+      });
+    });
+  });
+  function rows(names, prefix) {
+    return names.filter(Boolean).map(function (n) {
+      const t = prefix + dlvNorm_(n);
+      return { name: String(n), state: mot[t] ? 'on' : (on[t] ? 'motoff' : 'off') };
+    });
+  }
+  return { ok: true, centers: rows(getCenters_().centers, 'c:'), masoulat: rows(getMasoulat_().masoulat, 'm:') };
+}
 function getMotivationLog_() {
   let log = [];
   try { log = JSON.parse(getSettingValue_(MOTIV_LOG_KEY_) || '[]') || []; } catch (e) { log = []; }
@@ -2266,6 +2288,7 @@ function dispatch_(p, T0_) {
     case 'ackPopupAnnouncement': return (ackPopupAnnouncement_(p));
     case 'sendMotivation': return (sendMotivation_(p));
     case 'testMotivation': return (testMotivation_(p));
+    case 'getPushStatus': return (getPushStatus_(p));
     case 'getMotivationLog': return (getMotivationLog_());
     case 'getActionAlerts': return (getActionAlerts_(p));
     case 'getAdminAttention': return (getAdminAttention_(p));
