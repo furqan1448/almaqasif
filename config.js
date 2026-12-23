@@ -2531,7 +2531,8 @@ function mergeInvoiceReturnsRows_(oldRows, invoices) {
         'اسم المركز': inv['اسم المركز'] || '', 'اليوم': inv['اليوم'] || '', 'التاريخ': inv['التاريخ'] || '',
         'وصف الصنف': it.desc || 'بدون وصف', 'الكمية': it.qty || '', 'القيمة': val,
         'ملاحظات': 'من بيان الفواتير' + (inv['رقم الفاتورة'] ? ' — فاتورة ' + inv['رقم الفاتورة'] : ''),
-        _dup: isDupInvoice_(dups_, inv)
+        _dup: isDupInvoice_(dups_, inv),
+        _inv: inv
       });
     });
   });
