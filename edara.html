@@ -12,6 +12,8 @@
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;500;700;800&display=swap"></noscript>
 <link rel="stylesheet" href="style.css?v=23">
 <link rel="stylesheet" href="shell.css?v=10">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/fontawesome.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/brands.min.css">
 <style id="gradesStyles">
 /* درجات المسؤولات */
 .grade-hint { color:#8a7d76; font-size:0.88rem; margin:0 0 4px; }
@@ -841,6 +843,7 @@ tr.am-focus td { background:#fff1c9 !important; box-shadow:inset 0 2px 0 var(--g
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
           <h3 style="margin:0;color:var(--maroon);" id="caTitle">حساب المركز</h3>
           <button class="btn outline" style="width:auto;padding:6px 14px;" onclick="caBack_()">↩ مبالغ المقصف</button>
+          <button class="btn" type="button" onclick="amWa_(caCenter_)" style="width:auto;padding:6px 14px;background:#1f8f4e;border-color:#1f8f4e;"><i class="fa-brands fa-whatsapp" aria-hidden="true" style="font-size:1.25em;vertical-align:-0.12em;margin-inline-end:6px;"></i>إرسال واتساب</button>
         </div>
         <div class="select-row" style="margin-top:10px;">
           <div><label>الفصل الدراسي</label>
@@ -8808,16 +8811,15 @@ function amPrepare_(r) {
 
 function amRowHtml_(m) {
   const c = rsEsc_(m.center);
-  return '<tr class="' + (m.amDone ? 'am-done' : '') + '"><td style="text-align:right;font-weight:700;"><a href="#" class="am-link" data-c="' + c + '" onclick="return amOpenCenter_(this)">' + c + '</a>' +
-    ' <button type="button" data-c="' + c + '" onclick="amWa_(this)" title="إرسال واتساب" aria-label="إرسال واتساب إلى ' + c + '" style="background:#1f8f4e;color:#fff;border:0;border-radius:8px;padding:2px 7px;cursor:pointer;font-size:0.72rem;font-family:inherit;white-space:nowrap;">واتساب</button></td>' +
+  return '<tr class="' + (m.amDone ? 'am-done' : '') + '"><td style="text-align:right;font-weight:700;"><a href="#" class="am-link" data-c="' + c + '" onclick="return amOpenCenter_(this)">' + c + '</a></td>' +
     AM_COLS_.map(function (col) { return '<td>' + amCell_(m[col.key]) + '</td>'; }).join('') +
     '<td><input type="text" class="am-note" maxlength="300" data-c="' + c + '" value="' + rsEsc_(m.amNote || '') + '" placeholder="ملاحظة..." onchange="amSaveNote_(this)" style="width:130px;min-width:100px;padding:5px 6px;font-size:0.76rem;margin:0;"></td>' +
     '<td><input type="checkbox" data-c="' + c + '" ' + (m.amDone ? 'checked' : '') + ' onchange="amToggleDone_(this)" style="width:20px;height:20px;margin:0;accent-color:#1f6b40;"></td></tr>';
 }
 
-/* مراسلة مديرة المركز بالواتساب من جدول «مبالغ المقاصف»: الرسالة تكتبها المستخدمة، والإرسال من داخل الواتساب */
-function amWa_(btn) {
-  const center = btn.getAttribute('data-c') || '';
+/* مراسلة مديرة المركز بالواتساب من صفحة المركز: الرسالة تكتبها المستخدمة، والإرسال من داخل الواتساب */
+function amWa_(center) {
+  if (!center) return;
   const ov = document.createElement('div');
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto;';
   ov.innerHTML = '<div class="card" style="width:100%;max-width:420px;margin:auto;">' +
