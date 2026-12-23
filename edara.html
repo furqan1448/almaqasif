@@ -861,7 +861,8 @@ tr.am-focus td { background:#fff1c9 !important; box-shadow:inset 0 2px 0 var(--g
         <div class="table-scroll"><table class="log-table"><thead><tr><th>اليوم</th><th>التاريخ</th><th>وصف الصنف</th><th>الكمية</th><th>القيمة</th><th>ملاحظات</th></tr></thead><tbody id="caRetBody"></tbody></table></div>
         <div id="caRetTotal" style="margin-top:8px;font-weight:700;color:var(--maroon);"></div></div>
       <div class="card"><h3 style="margin-top:0;color:var(--maroon);font-size:1rem;">📊 المبيعات <span id="caSalesCount" style="color:#8a7d76;font-size:0.8rem;"></span></h3>
-        <div class="table-scroll"><table class="log-table"><thead><tr><th>اليوم</th><th>التاريخ</th><th>المبلغ</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody id="caSalesBody"></tbody></table></div></div>
+        <div class="table-scroll"><table class="log-table"><thead><tr><th>اليوم</th><th>التاريخ</th><th>المبلغ</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody id="caSalesBody"></tbody></table></div>
+        <div id="caSalesTotal" style="margin-top:8px;font-weight:700;color:var(--maroon);"></div></div>
     </div>
 
     <div id="amountsTab" class="admin-tab-panel hidden">
@@ -9027,6 +9028,7 @@ function caLoad_() {
   const wait = function (id, n) { document.getElementById(id).innerHTML = '<tr><td colspan="' + n + '">جاري التحميل...</td></tr>'; };
   wait('caNtBody', 6); wait('caInvBody', 11); wait('caSalesBody', 5); wait('caRetBody', 6);
   document.getElementById('caRetCount').textContent = ''; document.getElementById('caRetTotal').textContent = '';
+  document.getElementById('caSalesTotal').textContent = '';
   callApi('getCenterNotices', { center: c, term: term }).then(function (r) { caNt_ = (r && r.notices) || []; caRenderNt_(); });
   const invReq = callApi('getInvoices', { center: c, term: term });
   invReq.then(function (r) { caInv_ = sortInvoicesNewestFirst_((r && r.invoices) || []); caRenderInv_(); });
@@ -9102,6 +9104,8 @@ function caRenderSales_() {
   document.getElementById('caSalesBody').innerHTML = list.length ? list.map(function (v, i) {
     return '<tr><td>' + caEsc_(v['اليوم']) + '</td><td>' + caEsc_(toHijriStr(v['التاريخ'])) + '</td><td>' + (Number(v['المبلغ']) || 0).toFixed(2) + '</td><td>' + caEsc_(v['ملاحظات'] || '') + '</td><td>' + caActs_('sale', i) + '</td></tr>';
   }).join('') : caEmpty_(5, 'لا توجد مبيعات');
+  const sum = list.reduce(function (t, v) { return t + (Number(v['المبلغ']) || 0); }, 0);
+  document.getElementById('caSalesTotal').textContent = list.length ? 'إجمالي المبيعات: ' + sum.toFixed(2) + ' ريال' : '';
 }
 function caRenderReturns_(list) {
   let total = 0;
