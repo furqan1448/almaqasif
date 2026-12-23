@@ -370,10 +370,10 @@ tr.am-focus td { background:#fff1c9 !important; box-shadow:inset 0 2px 0 var(--g
             <button class="btn" id="anCreateBtn" onclick="createAdminNotice_()" style="margin-top:14px;">إنشاء الإشعار وإضافته لبانتظار الاطلاع</button>
           </div>
         </div>
-        <div class="card" id="awaitingCard" style="display:none;">
-          <h3 style="margin-top:0;color:var(--maroon);">إشعارات بانتظار توقيع المركز</h3>
+        <details class="card collapse-card" id="awaitingCard" style="display:none;" open>
+          <summary><span>إشعارات بانتظار توقيع المركز</span> <span class="collapse-count" id="awaitingCount"></span></summary>
           <div id="awaitingList"></div>
-        </div>
+        </details>
         <div class="card">
           <h3 style="margin-top:0;color:var(--maroon);">إشعارات بانتظار الاطلاع</h3>
           <div id="pendingList">جاري التحميل...</div>
@@ -852,6 +852,9 @@ tr.am-focus td { background:#fff1c9 !important; box-shadow:inset 0 2px 0 var(--g
         <div class="table-scroll"><table class="log-table"><thead><tr><th>النوع</th><th>المبلغ</th><th>المسلّمة</th><th>التاريخ</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody id="caNtBody"></tbody></table></div></div>
       <div class="card"><h3 style="margin-top:0;color:var(--maroon);font-size:1rem;">📄 الفواتير <span id="caInvCount" style="color:#8a7d76;font-size:0.8rem;"></span> <button class="btn outline" type="button" onclick="caAddInv_()" style="width:auto;padding:4px 12px;font-size:0.85rem;margin-inline-start:8px;">➕ إضافة فاتورة</button></h3>
         <div class="table-scroll"><table class="log-table"><thead><tr><th>النوع</th><th>رقم الفاتورة</th><th>المصدر</th><th>التاريخ</th><th>رأس المال</th><th>الربح</th><th>المبلغ الإجمالي</th><th>ملاحظات</th><th>ملاحظات الإدارة</th><th>حالة المراجعة</th><th>إجراء</th></tr></thead><tbody id="caInvBody"></tbody></table></div><div id="caInvSum"></div></div>
+      <div class="card"><h3 style="margin-top:0;color:var(--maroon);font-size:1rem;">↩️ المرتجعات <span id="caRetCount" style="color:#8a7d76;font-size:0.8rem;"></span></h3>
+        <div class="table-scroll"><table class="log-table"><thead><tr><th>اليوم</th><th>التاريخ</th><th>وصف الصنف</th><th>الكمية</th><th>القيمة</th><th>ملاحظات</th></tr></thead><tbody id="caRetBody"></tbody></table></div>
+        <div id="caRetTotal" style="margin-top:8px;font-weight:700;color:var(--maroon);"></div></div>
       <div class="card"><h3 style="margin-top:0;color:var(--maroon);font-size:1rem;">📊 المبيعات <span id="caSalesCount" style="color:#8a7d76;font-size:0.8rem;"></span></h3>
         <div class="table-scroll"><table class="log-table"><thead><tr><th>اليوم</th><th>التاريخ</th><th>المبلغ</th><th>ملاحظات</th><th>إجراء</th></tr></thead><tbody id="caSalesBody"></tbody></table></div></div>
     </div>
@@ -3530,6 +3533,15 @@ function seenStatusHtml_(seen) {
 }
 
 var awaitingShown_ = [];
+/* طي قسم «بانتظار توقيع المركز»: نتذكر اختيار المستخدمة على هذا الجهاز */
+(function () {
+  const card = document.getElementById('awaitingCard');
+  if (!card) return;
+  try { if (localStorage.getItem('mq_awaiting_collapsed') === '1') card.open = false; } catch (e) {}
+  card.addEventListener('toggle', function () {
+    try { localStorage.setItem('mq_awaiting_collapsed', card.open ? '' : '1'); } catch (e) {}
+  });
+})();
 /* عرض الإشعار الذي ينتظر توقيع المركز (يُرسم من بياناته، وفيه توقيع المستلمة إن وُجد) */
 function previewAwaitingNotice_(idx) {
   const n = awaitingShown_[idx];
@@ -3568,6 +3580,7 @@ function renderAwaitingNotices_(list) {
   const box = document.getElementById('awaitingList');
   if (!card || !box) return;
   card.style.display = list.length ? '' : 'none';
+  document.getElementById('awaitingCount').textContent = list.length || '';
   box.innerHTML = '';
   const awaitTotals = buildNoticesTotalsBar_(list, true);   /* مبالغها تُحتسب ضمن إجمالي الاستلام/التسليم */
   if (awaitTotals) box.appendChild(awaitTotals);
@@ -8905,9 +8918,19 @@ function caBack_() {
 function caLoad_() {
   const c = caCenter_, term = document.getElementById('caTerm').value || 'current';
   const wait = function (id, n) { document.getElementById(id).innerHTML = '<tr><td colspan="' + n + '">جاري التحميل...</td></tr>'; };
-  wait('caNtBody', 6); wait('caInvBody', 11); wait('caSalesBody', 5);
+  wait('caNtBody', 6); wait('caInvBody', 11); wait('caSalesBody', 5); wait('caRetBody', 6);
+  document.getElementById('caRetCount').textContent = ''; document.getElementById('caRetTotal').textContent = '';
   callApi('getCenterNotices', { center: c, term: term }).then(function (r) { caNt_ = (r && r.notices) || []; caRenderNt_(); });
-  callApi('getInvoices', { center: c, term: term }).then(function (r) { caInv_ = sortInvoicesNewestFirst_((r && r.invoices) || []); caRenderInv_(); });
+  const invReq = callApi('getInvoices', { center: c, term: term });
+  invReq.then(function (r) { caInv_ = sortInvoicesNewestFirst_((r && r.invoices) || []); caRenderInv_(); });
+  /* المرتجعات = رجيع بيان الفواتير + المرتجعات المسجّلة سابقًا (نفس تبويب «المرتجعات») */
+  Promise.all([callApi('getReturns', { center: c, term: term }), invReq]).then(function (res) {
+    if (c !== caCenter_ || term !== document.getElementById('caTerm').value) return;
+    if (!res[0] || !res[0].ok || !res[1] || !res[1].ok) throw new Error('returns');
+    caRenderReturns_(mergeInvoiceReturnsRows_(res[0].returns || [], res[1].invoices || []));
+  }).catch(function () {
+    if (c === caCenter_) document.getElementById('caRetBody').innerHTML = caEmpty_(6, 'تعذّر تحميل المرتجعات، حاولي مرة أخرى.');
+  });
   callApi('getSales', { center: c, term: term }).then(function (r) { caSales_ = (r && r.sales) || []; caRenderSales_(); });
 }
 function caEmpty_(n, t) { return '<tr><td colspan="' + n + '" style="color:#8a7d76;">' + t + '</td></tr>'; }
@@ -8972,6 +8995,15 @@ function caRenderSales_() {
   document.getElementById('caSalesBody').innerHTML = list.length ? list.map(function (v, i) {
     return '<tr><td>' + caEsc_(v['اليوم']) + '</td><td>' + caEsc_(toHijriStr(v['التاريخ'])) + '</td><td>' + (Number(v['المبلغ']) || 0).toFixed(2) + '</td><td>' + caEsc_(v['ملاحظات'] || '') + '</td><td>' + caActs_('sale', i) + '</td></tr>';
   }).join('') : caEmpty_(5, 'لا توجد مبيعات');
+}
+function caRenderReturns_(list) {
+  let total = 0;
+  document.getElementById('caRetCount').textContent = '(' + list.length + ')';
+  document.getElementById('caRetBody').innerHTML = list.length ? list.map(function (v) {
+    total += Number(v['القيمة']) || 0;
+    return '<tr' + (v._dup ? ' class="dup-invoice" title="رقم الفاتورة مكرر"' : '') + '><td>' + caEsc_(v['اليوم']) + '</td><td>' + caEsc_(toHijriStr(v['التاريخ'])) + '</td><td>' + caEsc_(v['وصف الصنف']) + '</td><td>' + caEsc_(v['الكمية'] || 0) + '</td><td>' + (Number(v['القيمة']) || 0).toFixed(2) + '</td><td>' + caEsc_(v['ملاحظات'] || '') + '</td></tr>';
+  }).join('') : caEmpty_(6, 'لا توجد مرتجعات');
+  document.getElementById('caRetTotal').textContent = list.length ? 'إجمالي المرتجعات: ' + total.toFixed(2) + ' ريال' : '';
 }
 function caModalClose_() { document.getElementById('caModalOv').style.display = 'none'; }
 function caModal_(title, fields, onSave, afterSave, setup) {
