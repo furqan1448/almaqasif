@@ -655,6 +655,11 @@ function ackActionAlerts_(p) {
   if (!center || !keys.length) return { ok: false, error: 'بيانات ناقصة' };
   const live = {};   // ننظّف إقرارات ما تم توقيعه/حذفه حتى لا يكبر الحقل (الحساب خارج القفل لتقصير مدته)
   actionAlertItems_('', 'مديرة').forEach(function (it) { live[it.key] = true; });
+  actionAlertItems_(center, role).forEach(function (it) {
+    if (it.kind !== 'notice' || keys.indexOf(it.key) === -1) return;
+    pushNotify_(['admin'], (role === 'مسؤولة' ? 'اطّلعت مسؤولة المقصف' : 'اطّلعت مديرة المركز') + ' على الإشعار',
+      centerDisplay_(center) + (name ? ' — ' + name : '') + ' — ' + it.text, 'notice');
+  });
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
@@ -4005,7 +4010,16 @@ function centerSignNotice_(p) {
     ensureNoticeCol_(sh, 'سلّمته المديرة');
     setNoticeCell_(sh, row, 'سلّمته المديرة', 'نعم');
   }
-  setNoticeCell_(sh, row, 'الحالة', 'بانتظار الاطلاع');
+  // الإدارة هي التي أنشأته: بعد توقيع المركز يصير «تم الاطلاع» مباشرةً (إلا استلام ينقصه توقيع الإدارة)
+  const c_ = colIndex_(sh, 'سلّمته المديرة');
+  const complete_ = isDlvT_ || (c_ > 0 && String(sh.getRange(row, c_).getValue()).trim() === 'نعم');
+  if (complete_) {
+    setNoticeCell_(sh, row, 'رابط صورة الإشعار الموقع', imageUrl);
+    setNoticeCell_(sh, row, 'يوم اطلاع الإدارة', now.day);
+    setNoticeCell_(sh, row, 'تاريخ اطلاع الإدارة', now.date);
+    setNoticeCell_(sh, row, 'وقت اطلاع الإدارة', now.time);
+  }
+  setNoticeCell_(sh, row, 'الحالة', complete_ ? 'تم الاطلاع' : 'بانتظار الاطلاع');
   invalidateCache_('الإشعارات');
   notifyAdminNewNotice_(target['النوع'], target['اسم المركز'], target['المبلغ'], now, imageUrl, centerPerson_);
   pushNotify_(['admin'], 'تم توقيع إشعار ' + target['النوع'], centerDisplay_(target['اسم المركز']) + ' — ' + target['المبلغ'] + ' ريال', 'notice');
@@ -4310,7 +4324,37 @@ function dismissNoticeRequest_(p) {
   return { ok: true };
 }
 
+/* مرة واحدة فقط: ما أنشأته الإدارة سابقًا وبقي «بانتظار الاطلاع» يصير «تم الاطلاع».
+   (إشعار الاستلام الذي ليس فيه توقيع المستلمة يبقى حتى توقّعه الإدارة. ولأنها مرة واحدة، ما يعدّله المركز لاحقًا يرجع للاطلاع كالمعتاد.) */
+function closeOldAdminNotices_() {
+  const KEY = 'closedOldAdminNotices';
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty(KEY)) return;
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return;
+  try {
+    if (props.getProperty(KEY)) return;
+    const sh = sheet_('الإشعارات');
+    const now = nowParts_();
+    sheetToObjects_('الإشعارات').forEach(function (r) {
+      if (r['الحالة'] !== 'بانتظار الاطلاع' || String(r['سجّل بواسطة'] || '').trim() !== 'الإدارة') return;
+      if (String(r['النوع']).trim() === 'استلام' && String(r['سلّمته المديرة'] || '').trim() !== 'نعم') return;
+      setNoticeCell_(sh, r._row, 'رابط صورة الإشعار الموقع', r['رابط صورة الإشعار'] || '');
+      setNoticeCell_(sh, r._row, 'يوم اطلاع الإدارة', now.day);
+      setNoticeCell_(sh, r._row, 'تاريخ اطلاع الإدارة', now.date);
+      setNoticeCell_(sh, r._row, 'وقت اطلاع الإدارة', now.time);
+      setNoticeCell_(sh, r._row, 'الحالة', 'تم الاطلاع');
+    });
+    SpreadsheetApp.flush();
+    invalidateCache_('الإشعارات');
+    props.setProperty(KEY, now.date);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function getPendingNotices_() {
+  closeOldAdminNotices_();
   const rows = sheetToObjects_('الإشعارات').filter(function (r) {
     return r['الحالة'] === 'بانتظار الاطلاع';
   });
@@ -4320,6 +4364,7 @@ function getPendingNotices_() {
 /* نسخة خفيفة من getPendingNotices_ - ترجع رقم العدد بس (بدون كل بيانات الإشعارات)
    تُستخدم لتحديث نقطة العداد على الشاشة الرئيسية بدون تحميل كل سجل الإشعارات كامل. */
 function getPendingNoticesCount_() {
+  closeOldAdminNotices_();
   const rows = sheetToObjects_('الإشعارات');
   let count = 0;
   for (let i = 0; i < rows.length; i++) {
@@ -4343,6 +4388,7 @@ function getCenterPendingCount_(p) {
 // ترجع جميع إشعارات الاستلام والتسليم (بانتظار الاطلاع + تم الاطلاع) - تُستخدم بلوحة الإدارة
 // افتراضياً فصل حالي بس (زي بقية شاشات الفصل الدراسي)؛ p.term = "all" أو اسم فصل سابق يوسّع النطاق
 function getAllNotices_(p) {
+  closeOldAdminNotices_();
   const rows = getRowsForTerm_('الإشعارات', p && p.term, 'فصل الأرشفة').slice().reverse();
   const pending = rows.filter(function (r) { return r['الحالة'] === 'بانتظار الاطلاع'; });
   const acksSeen = actionAcksRead_();
