@@ -318,7 +318,7 @@ tr.am-focus td { background:#fff1c9 !important; box-shadow:inset 0 2px 0 var(--g
             <h3 style="margin:0;color:var(--maroon);">إنشاء إشعار نيابةً عن المركز</h3>
             <button type="button" class="btn outline" id="anToggleBtn" onclick="toggleAdminNoticeForm_()" style="width:auto;padding:8px 16px;">➕ إنشاء إشعار</button>
           </div>
-          <p style="margin:8px 0 0;font-size:0.88rem;color:#8a7d76;">عند تأخّر المركز في إرسال الإشعار تُنشئه الإدارة، فيظهر لكِ مباشرةً في «إشعارات بانتظار الاطلاع» كأنّ المركز سجّله، ثم تضغطين «تم الاطلاع».</p>
+          <p style="margin:8px 0 0;font-size:0.88rem;color:#8a7d76;">عند تأخّر المركز في إرسال الإشعار تُنشئه الإدارة، ويُحفظ مباشرةً في «تم الاطلاع» بدون خطوة اطلاع ثانية.</p>
           <div id="anForm" class="hidden" style="margin-top:12px;">
             <!-- الإشعار يظهر بالأعلى ويتعبّى تلقائياً أثناء الكتابة بالخانات تحته (مثل صفحة المراكز) -->
             <div class="card np-sticky" id="anPreviewCard">
@@ -368,8 +368,8 @@ tr.am-focus td { background:#fff1c9 !important; box-shadow:inset 0 2px 0 var(--g
             <label>تاريخ الإشعار (يُسجَّل تلقائيًا بتاريخ اليوم ويمكن تعديله)</label>
             <input type="date" id="anDate">
             <div class="error-msg" id="anError"></div>
-            <div class="success-msg" id="anSuccess">تم إنشاء الإشعار، وهو الآن ظاهر لكِ في «إشعارات بانتظار الاطلاع» ✅</div>
-            <button class="btn" id="anCreateBtn" onclick="createAdminNotice_()" style="margin-top:14px;">إنشاء الإشعار وإضافته لبانتظار الاطلاع</button>
+            <div class="success-msg" id="anSuccess">تم إنشاء الإشعار وحفظه في «تم الاطلاع» ✅</div>
+            <button class="btn" id="anCreateBtn" onclick="createAdminNotice_()" style="margin-top:14px;">إنشاء الإشعار</button>
           </div>
         </div>
         <details class="card collapse-card" id="awaitingCard" style="display:none;" open>
@@ -3519,8 +3519,8 @@ function createAdminNotice_() {
     }).catch(function (e) { setBtnBusy(eb, false); fail('تعذّر الاتصال بالخادم' + (e && e.message ? ' (' + e.message + ')' : '')); });
     return;
   }
-  ok.textContent = 'تم إنشاء الإشعار، وهو الآن ظاهر لكِ في «إشعارات بانتظار الاطلاع» ✅';
-  if (!confirm('سيُسجَّل هذا الإشعار باسم مركز «' + center + '» ويظهر لكِ في «بانتظار الاطلاع». هل تريدين المتابعة؟')) return;
+  ok.textContent = 'تم إنشاء الإشعار وحفظه في «تم الاطلاع» ✅';
+  if (!confirm('سيُسجَّل هذا الإشعار باسم مركز «' + center + '» ويُحفظ مباشرةً في «تم الاطلاع». هل تريدين المتابعة؟')) return;
   const btn = document.getElementById('anCreateBtn');
   setBtnBusy(btn, true, 'جارٍ الإنشاء...');
   const isDlvNew = type === 'تسليم';
