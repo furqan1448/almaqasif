@@ -214,6 +214,9 @@
     banner(c, false);
   }
 
+  /* لمسح مسودة شاشة من خارج هذا الملف (مثلاً بعد حذف الإشعار) */
+  window.autosaveClear_ = function (id) { var c = document.getElementById(id); if (c) clearView(c); };
+
   function wire(c) {
     var s = st(c.id);
     var later = function () { clearTimeout(s.timer); s.timer = setTimeout(function () { saveNow(c); }, 500); };

@@ -744,7 +744,7 @@ input.no-spin { -moz-appearance: textfield; appearance: textfield; }
 <script src="shell.js?v=11" defer></script>
 <script src="price-menu.js"></script>
 <script src="returns-calc.js?v=2"></script>
-<script src="autosave.js?v=2"></script>
+<script src="autosave.js?v=3"></script>
 <script src="orders.js?v=2"></script>
 <script>
 let currentName = sessionStorage.getItem('maqasif_masoula') || '';
@@ -2102,6 +2102,16 @@ function editNotice(row, currentAmount, currentSender, isRecv, id) {
   });
 }
 
+/* بعد حذف إشعار: لو النموذج ما زال يعرض إشعارًا مُرسلًا، نفتحه من جديد فاضيًا (خانات وتوقيع ومعاينة) */
+function resetSentNoticeForm_() {
+  const view = document.getElementById('noticeFormView');
+  const btn = document.getElementById('sendNoticeBtn');
+  if (!view || view.classList.contains('hidden') || !btn.classList.contains('hidden')) return;   // ما كتبته لإشعار لم يُرسل يبقى
+  clearSig();
+  if (window.autosaveClear_) window.autosaveClear_('noticeFormView');
+  openNoticeForm(currentNoticeType, currentNoticeReason);
+}
+
 function deleteNoticeRow(row, id, el) {
   if (!confirm('متأكدة تبين تحذفين هذا الإشعار؟ لا يمكن التراجع.')) return;
   // يختفي من الشاشة فوراً، وبعدها تتحدّث القائمة من السيرفر تلقائياً (بدون ما تحدّثين الصفحة)
@@ -2110,6 +2120,7 @@ function deleteNoticeRow(row, id, el) {
   callApi('deleteNotice', { row: row, id: id }).then(function (r) {
     if (!(r && r.ok)) { if (item) item.style.display = ''; alert((r && r.error) || 'تعذّر الحذف'); }
     refreshNoticeViews_(); refreshPendingBadge();
+    if (r && r.ok) resetSentNoticeForm_();
   }).catch(function () {
     if (item) item.style.display = '';
     alert('تعذّر الاتصال بالخادم'); refreshNoticeViews_();
